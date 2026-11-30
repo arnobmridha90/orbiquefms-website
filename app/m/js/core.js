@@ -372,6 +372,13 @@ function calcBooking(b) {
 }
 /* old name: some screens still call priceOf; it returns calcBooking plus the old keys */
 function priceOf(b) { var m = calcBooking(b); m.total = m.charges; m.balance = m.due; m.paid = m.received; m.depPaid = m.depositReceived; m.cover = m.coverTotal; return m; }
+/* 'Paid RM 300.00 · Due RM 380.00' for every staff member who can see bookings (no amounts permission needed) */
+function paidDueLine(b) {
+  if (b.bookingStatus === 'Cancelled') return '';
+  var m = calcBooking(b), paid = m.received + m.extra;
+  return '<span class="bal pd-paid">Paid <b class="money">' + rm(paid) + '</b></span><span class="pd-dot">·</span>' +
+    (m.overpaid ? '<span class="bal extra">Extra <b class="money">' + rm(m.overpaid) + '</b></span>' : m.due ? '<span class="bal due">Due <b class="money">' + rm(m.due) + '</b></span>' : '<span class="bal paid">Nothing due</span>');
+}
 function moneyLine(b) { /* 'RM 680.00 due' / 'Paid' / 'RM 20.00 extra' as a small coloured span */
   if (b.bookingStatus === 'Cancelled') return '';
   var m = calcBooking(b);
