@@ -30,6 +30,8 @@
 .bk-dates span + span { color: var(--muted); }
 .bk-money { margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--line); text-align: center; font-size: 13px; }
 .bk-money .bal { font-weight: 700; }
+.bk-money .pd-paid { color: var(--text); }
+.bk-money .pd-dot { color: var(--faint); margin: 0 7px; }
 /* filters sheet */
 .bk-multi button { height: 36px; font-size: 13.5px; }
 .bk-range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }

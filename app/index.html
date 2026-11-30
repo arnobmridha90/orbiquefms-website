@@ -1597,6 +1597,7 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .bkx-amt small{font-size:11.5px;font-weight:600;color:rgb(var(--c));white-space:nowrap}
 .bkx-amt.t-ok{--c:var(--success-rgb)}.bkx-amt.t-warn{--c:var(--warning-rgb)}.bkx-amt.t-bad{--c:var(--error-rgb)}.bkx-amt.t-info{--c:var(--info-rgb)}
 .bkx-amt.t-ok small{color:rgb(var(--success-rgb))}
+.bkx-amt .bkx-paid{font-size:11.5px;font-weight:500;color:var(--text2);white-space:nowrap}
 .bkx-bar{display:block;width:92px;height:4px;border-radius:4px;background:var(--track);overflow:hidden}
 .bkx-bar i{display:block;height:100%;border-radius:4px;background:rgb(var(--c))}
 .bkx-ics{display:flex;align-items:center;gap:0;white-space:nowrap}
@@ -1674,6 +1675,7 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .bkx-sts .bkx-stb .ui-st{height:26px}
 .bkx-mon{--c:var(--grey-rgb);position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 10px 14px;border-radius:8px;background:rgb(var(--c) / .08)}
 .bkx-mon.t-ok{--c:var(--success-rgb)}.bkx-mon.t-warn{--c:var(--warning-rgb)}.bkx-mon.t-bad{--c:var(--error-rgb)}.bkx-mon.t-info{--c:var(--info-rgb)}
+.bkx-mon.bkx-mon2{grid-template-columns:1fr 1fr}
 .bkx-mon div{display:flex;flex-direction:column;min-width:0}
 .bkx-mon span{font-size:11.5px;color:var(--text2)}
 .bkx-mon b{font-size:13.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -10203,7 +10205,7 @@ function bkOpenBooking(code, prefill) {
       UI.select({ key: 'pkg', label: 'Damage cover', options: pkgOpts, value: v.pkg, disabled: !amt, style: 'grid-column:span 2' }) + money('others', 'Others') +
       '<div class="bkx-man full" ' + (v.pkg === 'manual' ? '' : 'hidden') + '><div class="bkx-g3">' + UI.input({ key: 'covName', label: 'Coverage name', value: v.covName, readonly: !amt }) + UI.input({ key: 'covDaily', label: 'Coverage per day', type: 'number', value: v.covDaily, readonly: !amt, prefix: 'RM' }) + UI.input({ key: 'covMax', label: 'Max coverage', type: 'number', value: v.covMax, readonly: !amt, prefix: 'RM' }) + '</div></div>' +
       '<div class="full bkx-calc" id="bkx-calc"></div></div>', { id: 'bkx-s-price' })
-      : '<p class="b2 bkx-hidamt">Amounts are hidden for you.</p>';
+      : '<p class="b2 bkx-hidamt">Prices are hidden for you. Paid and due show under Status.</p>';
     /* 4. pick-up and return */
     var hHand = sect('Pick-up and return', 'map-pin', '<div class="bkx-g">' + UI.select({ key: 'startOpt', label: 'Start of rental', options: bkHandoverOpts('start', v.startOpt), value: v.startOpt, style: 'grid-column:span 2' }) + UI.select({ key: 'endOpt', label: 'End of rental', options: bkHandoverOpts('end', v.endOpt), value: v.endOpt, style: 'grid-column:span 2' }) +
       (seeAmt ? money('deliv', 'Delivery charge') + money('ret', 'Return charge') + '<p class="b2 bkx-feehint" style="grid-column:span 2">Picking a place fills its delivery or return charge from Settings.</p>' : '') +
@@ -10243,7 +10245,7 @@ function bkOpenBooking(code, prefill) {
     var ln = function (icon, label, sub, acts) { return '<div class="bkx-ln"><span class="bkx-ln-ic">' + i(icon) + '</span><div class="grow"><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><div class="bkx-ln-a">' + acts + '</div></div>'; };
     var ib = function (icon, label, act, val, dis) { return UI.iconBtn(icon, label, { size: 'sm', disabled: dis, attrs: { 'data-bs': act, 'data-v': val || '' } }); };
     var out = '<div class="bkx-card"><div class="bkx-card-h">Status</div><div class="bkx-sts">' + (chSt ? '<button type="button" class="bkx-stb" data-bs="st" title="Change the booking status">' + UI.status('booking', x.status) + i('chevron-down') + '</button><button type="button" class="bkx-stb" data-bs="pay" title="Change the payment status">' + UI.status('payment', x.pay || 'None') + i('chevron-down') + '</button>' : UI.status('booking', x.status) + UI.status('payment', x.pay || 'None')) + '</div>' +
-      (seeAmt && x.status !== 'Cancelled' ? bkMoneyBox(m) : '') + '</div>';
+      (x.status !== 'Cancelled' ? bkMoneyBox(m, !seeAmt) : '') + '</div>';
     out += '<div class="bkx-card"><div class="bkx-card-h">Documents</div>' +
       ln('link', 'Booking form link', '<span class="ellip" title="' + esc(siteLink(x, '')) + '">' + esc(siteLink(x, '').replace('https://', '')) + '</span>', ib('brand-whatsapp', 'Send the booking form', 'send') + ib('copy', 'Copy Link', 'copy') + ib('external-link', 'Open the booking form', 'bf')) +
       (can('bookings.view_documents') ? ln('file-certificate', 'Rental agreement', x.submitted ? 'Signed ' + UI.fmt.dateTime(x.submittedAt || x.created) : 'Not signed yet', ib('file-type-pdf', 'View PDF', 'pdf') + ib('copy', 'Copy agreement link', 'pdflink')) : '');
@@ -10711,8 +10713,9 @@ function bkSendForm(x) {
       } }] });
 }
 /* the money box: total, received, still due, with a bar */
-function bkMoneyBox(m) {
-  return '<div class="bkx-mon t-' + m.tone + '"><div><span>Total</span><b>' + UI.money(m.total) + '</b></div><div><span>Received</span><b>' + UI.money(m.rec) + '</b></div><div><span>' + (m.due > 0 ? 'Still due' : m.over > 0 ? 'To give back' : m.due < 0 ? 'Extra charges paid' : 'Paid') + '</span><b>' + (m.due === 0 ? 'Paid in full' : UI.money(m.due > 0 ? m.due : m.over > 0 ? m.over : -m.due)) + '</b></div><i style="--w:' + m.pct + '%"></i></div>';
+/* noTotal: staff without the amounts access still see what is received and what is still due */
+function bkMoneyBox(m, noTotal) {
+  return '<div class="bkx-mon t-' + m.tone + (noTotal ? ' bkx-mon2' : '') + '">' + (noTotal ? '' : '<div><span>Total</span><b>' + UI.money(m.total) + '</b></div>') + '<div><span>Received</span><b>' + UI.money(m.rec) + '</b></div><div><span>' + (m.due > 0 ? 'Still due' : m.over > 0 ? 'To give back' : m.due < 0 ? 'Extra charges paid' : 'Paid') + '</span><b>' + (m.due === 0 ? 'Paid in full' : UI.money(m.due > 0 ? m.due : m.over > 0 ? m.over : -m.due)) + '</b></div><i style="--w:' + m.pct + '%"></i></div>';
 }
 /* ---------------- the read-only summary a phone card opens ---------------- */
 function bkSummary(x) {
@@ -10725,7 +10728,7 @@ function bkSummary(x) {
       row('car', esc(x.car.plate) + ' · ' + esc(carName(x.car)), esc(x.car.color)) +
       row('calendar', UI.fmt.dt(x.start) + ' to ' + UI.fmt.dt(x.end), esc(dur)) +
       row('map-pin', esc((x.startOpt || 'Not chosen').replace('Pick-up from our location', 'Pick-up at ' + (x.pickup || 'our location'))), esc((x.endOpt || 'Not chosen').replace('Drop-off at our location', 'Drop-off at ' + (x.drop || 'our location')))) +
-      (seeAmt && x.status !== 'Cancelled' ? bkMoneyBox(m) : '') + '</div>',
+      (x.status !== 'Cancelled' ? bkMoneyBox(m, !seeAmt) : '') + '</div>',
     buttons: [{ label: 'Close', kind: 'g' }, { label: can('bookings.edit') ? 'Edit' : 'Open', icon: can('bookings.edit') ? 'pencil' : 'eye', onClick: function () { setTimeout(function () { bkOpenBooking(x.code); }, 0); } }] });
   UI.on(dl.el, 'click', '[data-sm]', function (ev, el) { var k = el.getAttribute('data-sm'); dl.close(true); bkStatusDialog(x, k); });
   return dl;
@@ -10791,7 +10794,8 @@ PAGES['bookings'] = {
     var amount = function (x) {
       if (x.status === 'Cancelled') return '<span class="faint">Cancelled</span>';
       var m = bkMoney(x), tip = 'Total ' + UI.fmt.money(m.total) + ' · Received ' + UI.fmt.money(m.rec) + ' · ' + (m.due > 0 ? 'Still due ' + UI.fmt.money(m.due) : m.over > 0 ? 'Paid ' + UI.fmt.money(m.over) + ' more than the total: give it back' : m.due < 0 ? 'Paid in full, plus ' + UI.fmt.money(-m.due) + ' of extra charges' : 'Paid in full');
-      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '"><b class="num">' + UI.fmt.money(m.total) + '</b><span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><small class="num">' + bkDueText(m) + '</small></div>';
+      if (!seeAmt) tip = 'Received ' + UI.fmt.money(m.rec) + ' · ' + bkDueText(m);
+      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small></div>';
     };
     var docsCell = function (x) {
       var inv = bkInvoice(x.code), nr = bkReceipts(x.code).length;
@@ -10805,7 +10809,7 @@ PAGES['bookings'] = {
       { key: 'cust', label: 'Customer', sort: function (x) { return x.cust.name; }, render: function (x) { var fl = (x.cust.blacklist ? 'bad' : cuFlags(x.cust).careful ? 'warn' : cuFlags(x.cust).vip ? 'info' : ''); return '<div class="bkx-cu"><b class="ellip" title="' + esc(x.cust.name) + '">' + (fl && can2('customer_notes.view') ? '<span class="bkx-fl ' + fl + '" title="' + (fl === 'bad' ? 'Blacklisted' : fl === 'warn' ? 'Be careful' : 'VIP') + '"></span>' : '') + esc(x.cust.name) + '</b>' + UI.phone(x.cust.phone) + '</div>'; } },
       { key: 'car', label: 'Car & period', sort: function (x) { return x.start; }, render: function (x) { return '<div class="bkx-car"><div><b>' + esc(x.car.plate) + '</b> <span>' + esc(x.car.model.split(' ')[0]) + ' · ' + esc(x.car.color) + '</span></div><div class="bkx-per" title="Pick-up ' + UI.fmt.dateTime(x.start) + ', return ' + UI.fmt.dateTime(x.end) + '">' + bkWhen(x.start) + i('arrow-right') + bkWhen(x.end) + '</div></div>'; } },
       { key: 'status', label: 'Status', sort: function (x) { return LISTS.bookingStatus.indexOf(x.status); }, render: function (x) { return '<div class="bkx-sts2">' + stChip(x, 'st') + stChip(x, 'pay') + '</div>'; } },
-      { key: 'payable', label: 'Amount', money: true, sort: true, hidden: !seeAmt, render: amount },
+      { key: 'payable', label: seeAmt ? 'Amount' : 'Paid and due', money: true, sort: seeAmt ? true : function (x) { return x.status === 'Cancelled' ? -1 : bkMoney(x).due; }, render: amount },
       { key: 'agent', label: 'Handover', sort: function (x) { return bkAgents(x).join(', '); }, render: function (x) { var a = bkAgents(x); return '<div class="bkx-ho">' + (can2('inspections.view') ? insCell(x) : '') + (a.length ? '<span class="bkx-ag ellip" title="Agent: ' + esc(a.join(', ')) + '">' + i('user') + esc(a.map(function (n) { return n.split(' ')[0]; }).join(', ')) + '</span>' : '<span class="bkx-ag faint">' + i('user') + 'No agent yet</span>') + '</div>'; } },
       { key: 'docs', label: 'Documents', render: function (x) { return '<div class="bkx-ics">' + docsCell(x) + (can2('tasks.create') ? UI.iconBtn('calendar-plus', 'Assign Task', { size: 'sm', attrs: { 'data-bk': 'task' } }) : '') + '</div>'; } }
     ];
@@ -10826,7 +10830,7 @@ PAGES['bookings'] = {
         return '<div class="bkx-cd"><div class="bkx-cd-h"><b class="bkx-id">' + x.code + '</b><span class="bkx-sts2 row">' + stChip(x, 'st') + stChip(x, 'pay') + '</span></div>' +
           '<div class="bkx-cd-r"><span class="ellip t1c fw5">' + esc(x.cust.name) + '</span>' + UI.phone(x.cust.phone) + '</div>' +
           '<div class="bkx-cd-r"><span><b class="t1c">' + esc(x.car.plate) + '</b> ' + esc(x.car.model.split(' ')[0]) + '</span><span class="bkx-per">' + bkWhen(x.start) + i('arrow-right') + bkWhen(x.end) + '</span></div>' +
-          (seeAmt && x.status !== 'Cancelled' ? '<div class="bkx-cd-m t-' + m.tone + '"><span class="num"><b>' + UI.fmt.money(m.total) + '</b></span><span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><small class="num">' + bkDueText(m) + '</small></div>' : '') +
+          (x.status !== 'Cancelled' ? '<div class="bkx-cd-m t-' + m.tone + '"><span class="num">' + (seeAmt ? '<b>' + UI.fmt.money(m.total) + '</b> · ' : '') + 'Paid ' + UI.fmt.money(m.rec) + '</span><span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><small class="num">' + bkDueText(m) + '</small></div>' : '') +
           '<div class="bkx-cd-f">' + bkCardActs(x, m, can2) +
           '<span class="grow"></span>' + UI.iconBtn('dots-vertical', 'More for ' + x.code, { attrs: { 'data-bk': 'more' } }) + '</div></div>';
       }

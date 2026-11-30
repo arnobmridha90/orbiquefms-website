@@ -133,7 +133,7 @@ function bkCard(b) {
     '<div class="bk-chips">' + statusChip(b) + payChip(b) + '</div>' +
     '<div class="bk-l3"><span class="car">' + carSVG(c.color, c.shape) + '</span><span class="bk-plate"><b>' + esc(c.plate || '') + '</b><small>' + esc(c.model || '') + '</small></span>' +
     '<span class="bk-dates"><span>' + bkWhen(b.start) + '</span><span>→ ' + bkWhen(b.end) + '</span></span></div>' +
-    (b.bookingStatus !== 'Cancelled' && can('bookings.see_amounts') ? '<div class="bk-money">' + moneyLine(b) + '</div>' : '') + '</a>';
+    (b.bookingStatus !== 'Cancelled' ? '<div class="bk-money">' + paidDueLine(b) + '</div>' : '') + '</a>';
 }
 
 /* ---------------- filters sheet ---------------- */
@@ -235,7 +235,12 @@ function bkCarBanner(b, c) {
   return '<div class="banner red bk-cb">' + I('car') + '<div><b>Check the car ' + esc(c.plate) + '</b><ul>' + out.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div></div>';
 }
 function bkMoneyCard(b, p) {
-  if (!can('bookings.see_amounts')) return '<div class="card muted small bk-hidden">' + I('lock') + 'Amounts hidden for your role</div>';
+  if (!can('bookings.see_amounts')) { /* everyone sees what is paid and what is still due; the price breakdown stays with the amounts permission */
+    if (b.bookingStatus === 'Cancelled') return '<div class="card muted small bk-hidden">Cancelled. Nothing more is due.</div>';
+    var paid = p.received + p.extra;
+    return '<div class="list bk-money-card"><div class="sumline"><span>Paid so far</span><span class="money">' + rm(paid) + '</span></div>' +
+      '<div class="bk-bar tone-' + p.tone + '" role="status">' + (p.overpaid ? '<b>Paid in full, ' + rm(p.overpaid) + ' extra</b>' : p.settled || p.payable <= 0 || !p.due ? '<b>Paid in full</b>' : '<span>Still due <b class="money">' + rm(p.due) + '</b></span>') + '</div></div>';
+  }
   var st = b.bookingStatus;
   var line = function (label, v, neg, cls) { return '<div class="sumline' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><span class="money">' + (neg ? rm(-v) : rm(v)) + '</span></div>'; };
   var status = st === 'Cancelled' ? '<span>Cancelled. Nothing more is due.</span>' :
@@ -403,7 +408,7 @@ VIEWS.booking = function (r) {
   if (typeof Deposit !== 'undefined' && (b.paymentStatus === 'Refund Pending' || b.paymentStatus === 'Deposit Refunded')) { try { Deposit.sync(b.id); } catch (e) { console.error(e); } }
   var c = car(b.car) || {}, cu = cust(b.cust), p = calcBooking(b), st = b.bookingStatus, seeAmt = can('bookings.see_amounts');
   var step = bkNextStep(b), canEdit = can('bookings.edit') && st !== 'Cancelled' && st !== 'Completed';
-  var dueTag = !seeAmt || st === 'Cancelled' ? '' : p.overpaid ? '<span class="small b bal extra">' + rm(p.overpaid) + ' overpaid, to refund</span>' : p.due > 0 ? '<span class="small b bal due">' + rm(p.due) + ' to collect</span>' : '<span class="small b bal paid">Paid in full</span>';
+  var dueTag = st === 'Cancelled' ? '' : p.overpaid ? '<span class="small b bal extra">' + rm(p.overpaid) + ' overpaid, to refund</span>' : p.due > 0 ? '<span class="small b bal due">' + rm(p.due) + ' to collect</span>' : '<span class="small b bal paid">Paid in full</span>';
   var pays = activePays(b).concat((b.payments || []).filter(function (x) { return x.voided; }));
   var payBtn = st === 'Cancelled' ? (p.received + p.extra > 0 && can('deposits.refund') ? '<button class="btn sm" onclick="Deposit.open(\'' + b.id + '\')">' + I('cash') + 'Refund money paid</button>' : '') :
     can('billing.record_payment') ? '<button class="btn sm" onclick="Pay.open(\'' + b.id + '\')">' + I('cash') + 'Record payment</button>' : '';
