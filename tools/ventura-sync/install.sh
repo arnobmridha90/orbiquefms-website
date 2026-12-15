@@ -7,7 +7,8 @@
 #   bash install.sh --start    one real run now, then every 5 minutes from cron
 #   bash install.sh --stop     stops the 5-minute runs (FMS keeps what it has)
 #   bash install.sh --remove   stops it and removes the program, its settings and the read-only MySQL login
-#   bash install.sh --two-way  also write changes staff make in FMS (bookings, payments, customers, tasks) into Ventura,
+#   bash install.sh --two-way  also write changes staff make in FMS (bookings, payments, customers, tasks, cars, car papers,
+#                              company settings) into Ventura,
 #                              through Ventura's own admin API with a Ventura staff login made for the sync (asks for it)
 #   bash install.sh --one-way  back to one way (FMS changes are no longer written into Ventura)
 #   bash install.sh --act-as   also write expenses, staff income, bank-ins and deposit refunds, credited to the FMS staff
@@ -20,7 +21,7 @@
 #   /etc/cron.d/ventura-sync (only after --start), /var/log/ventura-sync.log, MySQL login 'fms_sync' (SELECT only).
 set -u -o pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run it as root (or with sudo)."; exit 1; }
-COMMIT=3ab287ba49977df10d62ea25e52b55e720211c83
+COMMIT=d82e47118b8d4d467be7efbada6f295f3d77810e
 RAW=https://raw.githubusercontent.com/arnobmridha90/orbiquefms-website/$COMMIT/tools
 DIR=/opt/ventura-sync; CONF=/etc/ventura-sync; STATE=/var/lib/ventura-sync
 PY="/usr/bin/python3 -I $DIR/ventura-sync/ventura_sync.py --config $CONF/env"
@@ -84,8 +85,8 @@ while read -r sum path; do
   echo "$sum  $dest.new" | sha256sum -c --quiet || { echo "FAILED: $path is not the expected file"; rm -f "$dest.new"; exit 1; }
   mv "$dest.new" "$dest"
 done <<'SUMS'
-05fe1edb16270578762d9a8685804188dfd50c07df6a9af1b8a1148d8aaebbaa ventura-sync/ventura_sync.py
-f0bb2d2deda1a1a76fdabeb0ed9bd569aa5555332bea2a12a76218c93b91754f ventura-sync/ventura_writeback.py
+a7df920b574a8a325dd59d841bbb1113508aacd698f703b4ade7bdb798508092 ventura-sync/ventura_sync.py
+6f0d67c297714cc98bc89b10d01a062281398f527a00ee2e95467fa73514a4db ventura-sync/ventura_writeback.py
 4de15da4c61dc132f4fb9ab763063e693d521a80fd0e87943b9a453dd4c19d6c ventura-sync/vendor/PyMySQL-1.1.1-py3-none-any.whl
 325d2986f7b2b238b97b52cf69d71e6ad8bb64b001a472fc09800356b5c82f88 ventura-import/ventura_export.py
 SUMS
