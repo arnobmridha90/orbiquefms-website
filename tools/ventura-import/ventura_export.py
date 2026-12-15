@@ -597,6 +597,17 @@ def export(conn, company_code):
         if not e['deleted_at']:
             exp_src += decimal.Decimal(str(e['amount']))
         x.src('expenses', eid, 'expenses_expense', e['id'])
+    # ---------- bank-ins: cash a staff member paid into the bank, with the slip
+    C['bankIns'] = []
+    for bi in x.rows('expenses_bankin'):
+        bid = 'bi%d' % bi['id']
+        C['bankIns'].append({'id': bid, 'staff': who(bi['staff_id']), 'staffName': txt(bi.get('staff_name')), 'amt': money(bi['amount']),
+                             'at': iso(bi['banked_at']), 'ref': txt(bi['reference']) or '', 'note': txt(bi['note']) or '',
+                             'slip': file_ref(bi['slip'], True, x.files), 'slipHash': bi.get('slip_sha256') or None,
+                             'by': who(bi['created_by_id']) or 'Ventura', 'created': iso(bi['created_at']),
+                             'voided': bool(bi['voided_at']), 'voidedAt': iso(bi['voided_at']), 'voidedBy': who(bi.get('voided_by_id')),
+                             'voidReason': txt(bi.get('void_reason')) or None})
+        x.src('bankIns', bid, 'expenses_bankin', bi['id'])
     C['instalments'] = [{'id': 'in%d' % i['id'], 'car': car_id(i['car_id']), 'due': iso(i['due_date']), 'amt': money(i['amount']),
                          'paidAt': iso(i['paid_on']), 'paidAmt': money(i['amount']) if i['paid_on'] else None,
                          'expenseId': ('x%d' % i['expense_id']) if i['expense_id'] else None} for i in x.rows('expenses_carinstallment')]

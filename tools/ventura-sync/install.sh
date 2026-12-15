@@ -10,13 +10,17 @@
 #   bash install.sh --two-way  also write changes staff make in FMS (bookings, payments, customers, tasks) into Ventura,
 #                              through Ventura's own admin API with a Ventura staff login made for the sync (asks for it)
 #   bash install.sh --one-way  back to one way (FMS changes are no longer written into Ventura)
+#   bash install.sh --act-as   also write expenses, staff income, bank-ins and deposit refunds, credited to the FMS staff
+#                              member who made them (needs Ventura's integration-login change; the sync login must be
+#                              marked as the integration login in Ventura)
+#   bash install.sh --no-act-as  stop writing those four
 #
 # It never changes Ventura's app, code, database tables or files. The only things it adds on this server:
 #   /opt/ventura-sync (program), /etc/ventura-sync (settings, root only), /var/lib/ventura-sync (what was sent),
 #   /etc/cron.d/ventura-sync (only after --start), /var/log/ventura-sync.log, MySQL login 'fms_sync' (SELECT only).
 set -u -o pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run it as root (or with sudo)."; exit 1; }
-COMMIT=60efb37fe88d152886718c39e1e13efbbd47c354
+COMMIT=3ab287ba49977df10d62ea25e52b55e720211c83
 RAW=https://raw.githubusercontent.com/arnobmridha90/orbiquefms-website/$COMMIT/tools
 DIR=/opt/ventura-sync; CONF=/etc/ventura-sync; STATE=/var/lib/ventura-sync
 PY="/usr/bin/python3 -I $DIR/ventura-sync/ventura_sync.py --config $CONF/env"
@@ -35,7 +39,10 @@ case "${1:-}" in
   --stop)  rm -f /etc/cron.d/ventura-sync; echo "STOPPED (FMS keeps what it has)."; exit 0 ;;
   --two-way)
     [ -s $CONF/env ] || { echo "Run bash $0 first."; exit 1; }
-    read -r -p "Ventura admin address [https://admin.venturacars.my]: " API; API=${API:-https://admin.venturacars.my}
+    while :; do
+      read -r -p "Ventura admin address [https://admin.venturacars.my]: " API; API=${API:-https://admin.venturacars.my}
+      case "$API" in http://*|https://*) break ;; *) echo "   That is not a web address (it must start with https://). Press Enter for the usual one." ;; esac
+    done
     read -r -p "Ventura username made for the sync (Owner role): " VU
     read -r -s -p "Its password (not shown): " VP; echo
     [ -n "$VU" ] && [ -n "$VP" ] || { echo "FAILED: username and password are both needed"; exit 1; }
@@ -54,6 +61,11 @@ except Exception:
     [ "$code" = 200 ] || { echo "FAILED: Ventura did not accept that login (answer $code). Nothing else changed; run --two-way again."; sed -i '/^TWO_WAY=/d' $CONF/env; exit 1; }
     echo "TWO-WAY ON: from the next run (within 5 minutes) changes made in FMS go into Ventura. Log: tail /var/log/ventura-sync.log"; exit 0 ;;
   --one-way) sed -i '/^TWO_WAY=/d' $CONF/env; echo "ONE-WAY again: FMS changes are no longer written into Ventura."; exit 0 ;;
+  --act-as)
+    grep -q '^TWO_WAY=1' $CONF/env 2>/dev/null || { echo "Run bash $0 --two-way first."; exit 1; }
+    sed -i '/^VENTURA_ACT_AS=/d' $CONF/env; echo 'VENTURA_ACT_AS=1' >> $CONF/env
+    echo "ACT-AS ON: from the next run, expenses, staff income, bank-ins and deposit refunds made in FMS go into Ventura too."; exit 0 ;;
+  --no-act-as) sed -i '/^VENTURA_ACT_AS=/d' $CONF/env; echo "ACT-AS OFF: those four are no longer written into Ventura."; exit 0 ;;
   --remove)
     rm -f /etc/cron.d/ventura-sync; rm -rf $DIR $CONF $STATE
     q "DROP USER IF EXISTS 'fms_sync'@'localhost';" && echo "REMOVED: program, settings and the read-only login are gone."; exit 0 ;;
@@ -72,10 +84,10 @@ while read -r sum path; do
   echo "$sum  $dest.new" | sha256sum -c --quiet || { echo "FAILED: $path is not the expected file"; rm -f "$dest.new"; exit 1; }
   mv "$dest.new" "$dest"
 done <<'SUMS'
-6b49ea252978173a60ead89726f6da101aa2cfe1181bb773d12534cba9782b3c ventura-sync/ventura_sync.py
-fabdedd4a4775ae2942247e6d44dcdc02c359473e6da2251bc24342ff48a5dbd ventura-sync/ventura_writeback.py
+05fe1edb16270578762d9a8685804188dfd50c07df6a9af1b8a1148d8aaebbaa ventura-sync/ventura_sync.py
+f0bb2d2deda1a1a76fdabeb0ed9bd569aa5555332bea2a12a76218c93b91754f ventura-sync/ventura_writeback.py
 4de15da4c61dc132f4fb9ab763063e693d521a80fd0e87943b9a453dd4c19d6c ventura-sync/vendor/PyMySQL-1.1.1-py3-none-any.whl
-1c3bb36378e377a16647a59af5cbb27b2acf4a103ee8b129c1a6bf4a763c7cb8 ventura-import/ventura_export.py
+325d2986f7b2b238b97b52cf69d71e6ad8bb64b001a472fc09800356b5c82f88 ventura-import/ventura_export.py
 SUMS
 chmod -R go-w $DIR; echo "   ok"
 
