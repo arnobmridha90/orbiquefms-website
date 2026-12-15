@@ -4325,6 +4325,26 @@ button.dsh-legi:hover{background:var(--hover)}
 .pg-tracking .tr-who .inv-link{min-height:32px}
 .pg-tracking .tr-mc .tr-who{margin:2px 0}
 
+/* ---- pages/transactions.css ---- */
+/* Transactions page styles (prefix every rule with .pg-transactions) */
+.pg-transactions .tx{display:flex;flex-direction:column;gap:18px;max-width:1100px}
+.pg-transactions .tx-step{display:flex;flex-direction:column;gap:10px}
+.pg-transactions .tx-q{margin:0;font-size:12.5px;font-weight:600;letter-spacing:.5px;color:var(--text3)}
+.pg-transactions .tx-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.pg-transactions .tx-tile{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--divider);border-radius:8px;background:var(--paper);text-align:left;font:inherit;color:var(--text);cursor:pointer;min-height:64px}
+.pg-transactions .tx-tile:hover{border-color:rgb(var(--c));background:rgb(var(--c) / .04)}
+.pg-transactions .tx-tile.on{border:2px solid rgb(var(--c));padding:11px}
+.pg-transactions .tx-tile.away{opacity:.6}
+.pg-transactions .tx-ic{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:6px;flex:none;background:rgb(var(--c) / .16);color:rgb(var(--c));font-size:20px}
+.pg-transactions .tx-t{display:flex;flex-direction:column;min-width:0}
+.pg-transactions .tx-t b{font-weight:600;line-height:1.25}
+.pg-transactions .tx-t small{font-size:12.5px;color:var(--text2);line-height:1.3}
+.pg-transactions .tx-back{display:inline-flex;align-items:center;gap:6px;font-weight:600;min-height:36px}
+.pg-transactions .tx-find{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:560px}
+.pg-transactions .tx-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:1100px){.pg-transactions .tx-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.pg-transactions .tx-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* ---- pages/website.css ---- */
 /* Website feeds (builder 5): FAQs, reviews, logos, social buttons and WhatsApp inside every design.
    The designs have their own fixed palettes, so these blocks take the design's colours through currentColor. */
@@ -6925,7 +6945,7 @@ function extendData(B, d, seed) {
 
 /* ---------------- the default menu (reference sidebar, section 0) ---------------- */
 var DEFAULT_MENU = [
-  { label: 'Bookings', items: ['bookings', 'customers', 'leads', 'signatures', 'damage-packages', 'reports', 'invoices', 'staff-reports', 'expenses', 'income', 'summons', 'deposits'] },
+  { label: 'Bookings', items: ['bookings', 'customers', 'leads', 'signatures', 'damage-packages', 'reports', 'invoices', 'transactions', 'staff-reports', 'expenses', 'income', 'summons', 'deposits'] },
   { label: 'Operations', items: ['tasks', 'calendar'] },
   { label: 'Fleet Management', items: ['cars', 'availability', 'maintenance', 'schedules', 'instalments'] },
   { label: 'System Settings', items: ['faqs', 'reviews', 'home-settings'] },
@@ -8589,6 +8609,7 @@ var PAGE_META = {
   'damage-packages': ['Damage Packages', 'shield-check', 'damage_packages.view'],
   'reports': ['Reports', 'report-analytics', 'reports.view'],
   'invoices': ['Invoices', 'file-invoice', 'billing.view'],
+  'transactions': ['Transactions', 'arrows-exchange', null],
   'staff-reports': ['Staff income and expenses', 'user-dollar', 'expenses.view'],
   'expenses': ['Expenses', 'receipt-2', 'expenses.view'],
   'income': ['Income', 'coins', 'expenses.view'],
@@ -8793,6 +8814,8 @@ function drawerFrame(h, body, foot) { return '<div class="ov" role="dialog" aria
 /* ---------------- the shell ---------------- */
 function menuGroups() {
   var groups = (D().settings && D().settings.menu) || DEFAULT_MENU;
+  /* Transactions (15 Dec 2026) goes next to Invoices in a menu saved before it existed */
+  if (!groups.some(function (g) { return g.items.indexOf('transactions') >= 0; })) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k + 1, 0, 'transactions'); });
   return groups.map(function (g) { return { label: g.label, items: g.items.filter(function (id) { return PAGE_META[id] && pageAllowed(id); }) }; }).filter(function (g) { return g.items.length; });
 }
 function navItem(id) {
@@ -8921,7 +8944,7 @@ UI.userMenu = function (anchor) {
   ].concat(others.map(function (x) { var r = byId(D().roles, x.role); return { label: x.name, hint: x.superAdmin ? 'Owner' : r ? r.name : '', checked: x.id === u.id, onClick: function () { S.user[B().id] = x.id; render(); UI.toast('You now see what ' + x.name + ' may see.', { tone: 'info' }); } }; })).concat([
     { divider: true },
     { label: T('Settings'), icon: 'settings', onClick: function () { go('settings'); } },
-    { label: T('Logout'), icon: 'logout', danger: true, onClick: function () { UI.leave(function () { DB.log('Signed out', 'Team member', u.id, u.name + ' signed out'); UI.closeAll(); UI.clearToasts(0); S.sec = 'login'; S.drawer = null; render(); window.scrollTo(0, 0); }); } }
+    { label: T('Logout'), icon: 'logout', danger: true, onClick: function () { UI.leave(function () { DB.log('Signed out', 'Team member', u.id, u.name + ' signed out'); UI.closeAll(); UI.clearToasts(0); if (window.cloudSignOut) { window.cloudSignOut(); return; } S.sec = 'login'; S.drawer = null; render(); window.scrollTo(0, 0); }); } }
   ]), { width: 270 });
 };
 
@@ -12386,6 +12409,7 @@ PAGES['dashboard'] = {
       var html = '<div class="vd dsh">' +
         '<div class="col gap16"><div class="vd-head"><div><h1 class="h4">' + greet + ', ' + esc((u ? u.name : b.owner).split(' ')[0]) + '</h1><div class="muted">' + UI.fmt.long(NOW()) + '</div></div>' +
         '<div class="row wrap gap8 dsh-quick"><span class="cap">Updated ' + tm(st.updated) + ' · refreshes every minute</span>' +
+        (typeof txAllowed === 'function' && txAllowed().length ? UI.btn('Transaction', { kind: 'c', size: 'sm', icon: 'arrows-exchange', attrs: { 'data-act': 'tx' } }) : '') +
         (can0('bookings.create') ? UI.btn('New booking', { kind: 'c', size: 'sm', icon: 'plus', attrs: { 'data-act': 'newbooking' } }) : '') +
         (can0('billing.record_payment') ? UI.btn('Upload payment slip', { kind: 'tonal', size: 'sm', icon: 'receipt', attrs: { 'data-act': 'slip' } }) : '') +
         (can0('expenses.view') && typeof ctx.api.bankIn === 'function' ? UI.btn('Bank in cash', { kind: 'tonal', size: 'sm', icon: 'building-bank', attrs: { 'data-act': 'bankin' } }) : '') +
@@ -12800,6 +12824,7 @@ PAGES['dashboard'] = {
       else if (a === 'more') { st.more[v] = !st.more[v]; draw(); }
       else if (a === 'refresh') doRefresh();
       else if (a === 'slip') ctx.api.uploadSlips();
+      else if (a === 'tx') go('transactions');
       else if (a === 'newbooking') ctx.api.newBooking();
       else if (a === 'expense') ctx.api.addExpense();
       else if (a === 'bankin') ctx.api.bankIn();
@@ -13371,6 +13396,7 @@ function expOpen(id) {
    paid to and a note. Change: one amount and one kind. */
 var EXP_LAST = null;
 function expSheet(rec, prefill) {
+  var only = !rec && prefill && (prefill.only === 'income' || prefill.only === 'expense') ? prefill.only : null;
   var edit = !!rec, today = new Date(NOW().getFullYear(), NOW().getMonth(), NOW().getDate()), yest = new Date(today.getTime() - DAY), uid = (me() || {}).id;
   var blank = function () { return { day: today, dayTouched: false, amount: '', cat: '', lines: [], car: '', booking: '', staff: '', method: 'Cash', own: false, paidTo: '', note: '', receipt: null, shrink: '', dup: '', rcErr: '', reading: false, readText: '', readTone: '', total: null, q: '', all: false }; };
   var st = Object.assign(blank(), rec ? { day: rec.day, dayTouched: true, amount: (Number(rec.amount) || 0).toFixed(2), cat: rec.cat, car: rec.car || '', booking: rec.booking || '', staff: rec.staff || '', method: rec.method || 'Cash', own: !!rec.own, paidTo: rec.paidTo || '', note: rec.note || '', receipt: rec.receipt } : {});
@@ -13381,6 +13407,7 @@ function expSheet(rec, prefill) {
     else if (prefill.amount) st.pendingAmount = String(prefill.amount);
     if (st.booking && !st.car) { var pb = findBooking(st.booking); if (pb) st.car = pb.car.id; }
   }
+  if (only === 'income') st.all = true;   /* handover fees are not in the Everyday shortlist */
   function expLineFor(c, amount) {
     if (c.agentFee) { var f = expFeeFor(c); return { cat: c.id, amount: f != null ? f.toFixed(2) : '', fixed: true }; }
     if (c.fixedAmount) return c.locked ? { cat: c.id, amount: Number(c.fixedAmount).toFixed(2), fixed: true } : { cat: c.id, amount: Number(c.fixedAmount).toFixed(2) };
@@ -13457,7 +13484,7 @@ function expSheet(rec, prefill) {
       UI.dateField({ id: 'exp-dp', key: 'dayPick', value: st.day && !isT && !isY ? st.day : null, chips: false, placeholder: 'Or pick another day', max: new Date(today.getTime() + DAY), error: de, aria: 'Or pick another day' }) + '</div>';
   };
   var shownCats = function () {
-    var all = expCats().filter(function (c) { return !c.hidden || st.lines.some(function (l) { return l.cat === c.id; }); }).filter(function (c) { return expMayUse(c) || st.lines.some(function (l) { return l.cat === c.id; }); });
+    var all = expCats().filter(function (c) { return !only || (only === 'income' ? !!c.agentFee : !c.agentFee); }).filter(function (c) { return !c.hidden || st.lines.some(function (l) { return l.cat === c.id; }); }).filter(function (c) { return expMayUse(c) || st.lines.some(function (l) { return l.cat === c.id; }); });
     var order = function (list) { return EXP_GROUPS.reduce(function (a, g) { return a.concat(list.filter(function (c) { return expGroupOf(c) === g; })); }, []); };
     var ticked = function (c) { return st.lines.some(function (l) { return l.cat === c.id; }); };
     var q = st.q.trim();
@@ -13557,7 +13584,7 @@ function expSheet(rec, prefill) {
     var c = check();
     return '<div class="exp-sf"><p class="b2' + (c.ok ? '' : c.miss.length ? '' : ' exp-errt') + '" id="exp-hint" role="status">' + esc(hint(c)) + '</p><div class="row gap8">' + UI.btn(edit ? 'Save changes' : 'Save', { icon: 'check', disabled: !c.ok || (edit && sig() === start), attrs: { 'data-save': '1' } }) + (edit ? '' : UI.btn('Save and add another', { kind: 'tonal', icon: 'plus', disabled: !c.ok, attrs: { 'data-save2': '1' } })) + '</div></div>';
   };
-  var dr = UI.drawer({ title: edit ? 'Change expense' : 'Add expense', subtitle: edit ? rptExpName(rec) + ' · ' + UI.fmt.date(rec.day) : '', width: 520, body: body, foot: foot(),
+  var dr = UI.drawer({ title: edit ? 'Change expense' : only === 'income' ? 'Record staff income' : 'Add expense', subtitle: edit ? rptExpName(rec) + ' · ' + UI.fmt.date(rec.day) : '', width: 520, body: body, foot: foot(),
     dirty: function () { keep(dr.body); return sig() !== start; }, dirtyTitle: 'Leave without saving?', onClose: function () { document.removeEventListener('paste', onPaste); } });
   dr.el.classList.add('exp-sheet');
   var keep = function (el) { var f = UI.form(el); ['amount', 'paidTo', 'note', 'cat'].forEach(function (k) { if (f[k] !== undefined) st[k] = f[k]; }); };
@@ -21389,6 +21416,100 @@ function trAccountDialog(a) {
   } }] });
   return dl;
 }
+
+/* ---- pages/transactions.js ---- */
+/* ===================================================================
+   Page: Transactions (#page=transactions)
+   One place to record money in or out (Arnob, 15 Dec 2026, as in Ventura's dashboard): step 1 asks what is being
+   recorded, step 2 opens only that form. The forms are the existing ones (Record payment, Upload payment slips,
+   Add expense filtered to handover fees or to expense kinds, the deposit refund, Bank in cash), so their rules apply.
+   Params: type (payment | income | expense | refund | bankin).
+   A company still run from another system (B().mirror) can only save the kinds that system takes back; the others say so.
+   =================================================================== */
+var TX_KINDS = [
+  { kind: 'payment', label: 'Booking payment', hint: 'Money from a customer', icon: 'cash', tone: 'success', booking: true, coll: 'bookings' },
+  { kind: 'income', label: 'Staff income', hint: 'Handover fees you earned', icon: 'coins', tone: 'info', coll: 'expenses' },
+  { kind: 'expense', label: 'Expense', hint: 'Fuel, toll, wash, repairs...', icon: 'receipt-2', tone: 'error', coll: 'expenses' },
+  { kind: 'refund', label: 'Deposit refund', hint: 'Refund or adjust a deposit', icon: 'cash-banknote', tone: 'warning', booking: true, coll: 'refunds' },
+  { kind: 'bankin', label: 'Bank in cash', hint: 'Cash you put in the bank', icon: 'building-bank', tone: 'grey', coll: 'bankIns' }
+];
+function txKind(k) { return TX_KINDS.filter(function (x) { return x.kind === k; })[0] || null; }
+/* the kinds this person may use (as Ventura: income and expense both need the expense rights; income only with a fee of their own) */
+function txAllowed() {
+  var out = [], cats = D().expenseCats || [];
+  var usable = function (c) { return typeof expUsable === 'function' ? expUsable(c) : !c.hidden; };
+  var exp = can('expenses.view') && (can('expenses.add') || can('expenses.add_business'));
+  if (can('bookings.view') && (can('billing.record_payment') || can('bookings.billing'))) out.push('payment');
+  if (exp && cats.some(function (c) { return c.agentFee && usable(c); })) out.push('income');
+  if (exp && cats.some(function (c) { return !c.agentFee && usable(c); })) out.push('expense');
+  if (can('deposits.view') && can('bookings.view')) out.push('refund');
+  if (can('billing.manage_cash') || can('billing.record_payment') || can('expenses.view')) out.push('bankin');
+  return out;
+}
+/* saved here, or still recorded in the other system */
+function txSavedHere(k) {
+  var m = B().mirror; if (!m) return true;
+  return (m.writable || []).indexOf(txKind(k).coll) >= 0;
+}
+
+PAGES['transactions'] = {
+  title: 'Transactions',
+  search: [{ label: 'Transactions: record payment, staff income, expense, deposit refund, bank in', icon: 'arrows-exchange', run: function () { go('transactions'); } }],
+  render: function (root, ctx) {
+    var P = ctx.params, st = ctx.state, allowed = txAllowed(), m = B().mirror;
+    var kind = txKind(P.type) ? P.type : null, info = kind ? txKind(kind) : null, notAllowed = kind && allowed.indexOf(kind) < 0;
+    var tile = function (k) {
+      var here = txSavedHere(k.kind), on = kind === k.kind;
+      return '<button type="button" class="card tx-tile' + (on ? ' on' : '') + (here ? '' : ' away') + '" data-kind="' + k.kind + '" style="--c:var(--' + k.tone + '-rgb)"' + (on ? ' aria-pressed="true"' : '') + '>' +
+        '<span class="tx-ic">' + i(k.icon) + '</span><span class="tx-t"><b>' + esc(k.label) + '</b><small>' + esc(here ? k.hint : 'Recorded in ' + (m.from || 'the other system') + ' for now') + '</small></span></button>';
+    };
+    var html = '<div class="pg-h"><div><h1>Transactions</h1><p>Record money in or out, all in one place.</p></div></div>';
+    if (st.saved) html += UI.alert(st.saved, 'ok');
+    if (!allowed.length) html += UI.alert('You have no access to record transactions. Ask an owner to switch it on in Team & access.', 'info');
+    if ((!kind || !info.booking) && allowed.length) {
+      html += '<div class="tx-step"><h4 class="tx-q">WHAT DO YOU WANT TO RECORD?</h4><div class="tx-grid">' + TX_KINDS.filter(function (k) { return allowed.indexOf(k.kind) >= 0; }).map(tile).join('') + '</div></div>';
+    }
+    if (notAllowed) html += UI.alert('You may not record ' + info.label.toLowerCase() + '. Pick another kind above.', 'warn');
+    if (kind && info.booking && !notAllowed) {
+      html += '<div class="tx-step"><div class="row between gap8"><button type="button" class="inv-link tx-back" data-kind="">' + i('arrow-left') + esc(info.label) + '</button>' +
+        (kind === 'payment' ? UI.btn('Slips for several bookings', { kind: 'tonal', size: 'sm', icon: 'receipt-2', attrs: { 'data-several': '1' } }) : '') + '</div>' +
+        '<h4 class="tx-q">WHICH BOOKING?</h4><div class="card tx-find"><div data-bkp="tx"></div><div class="tx-go" data-go></div></div></div>';
+    }
+    root.innerHTML = '<div class="tx">' + html + '</div>';
+    var goBox = root.querySelector('[data-go]');
+    var drawGo = function () {
+      if (!goBox) return;
+      var code = st.code;
+      goBox.innerHTML = !code ? '' : kind === 'payment'
+        ? '<div class="tx-two">' + UI.btn('Record payment', { icon: 'cash', attrs: { 'data-rec': code } }) + UI.btn('Upload slip', { kind: 'tonal', icon: 'upload', attrs: { 'data-slip': code } }) + '</div>'
+        : UI.btn('Refund or adjust deposit', { icon: 'cash-banknote', attrs: { 'data-dep': code } });
+    };
+    var picker = root.querySelector('[data-bkp="tx"]');
+    if (picker && typeof invBookingPicker === 'function') {
+      st.code = st.kindOf === kind ? st.code : ''; st.kindOf = kind;
+      invBookingPicker(picker, { label: 'Booking', dueToggle: kind === 'payment', value: st.code || '',
+        emptyText: 'No booking found.',
+        badge: kind === 'refund' && typeof depReceived === 'function' ? function (b) { var g = depReceived(b.code); return g > 0 ? { text: UI.fmt.money(g) + ' deposit', tone: 'info' } : { text: 'Deposit not recorded', tone: 'grey' }; } : undefined,
+        onChange: function (c) { st.code = c; drawGo(); if (c && kind === 'refund') API.openDeposit(c); } });
+      drawGo();
+    }
+    var open = function (k) {
+      if (!txSavedHere(k)) { UI.toast(txKind(k).label + ' is still recorded in ' + (m.from || 'the other system') + ' for now. Bookings, payments, customers and tasks are saved here.', { tone: 'warn', ms: 7000 }); return; }
+      st.saved = '';
+      if (k === 'income' || k === 'expense') { API.addExpense({ only: k }); return; }
+      if (k === 'bankin') { API.bankIn(); return; }
+      st.code = ''; ctx.setParams({ type: k }); ctx.refresh();
+    };
+    UI.on(root, 'click', '[data-kind]', function (ev, el) { var k = el.getAttribute('data-kind'); if (!k) { st.code = ''; ctx.setParams({ type: null }); ctx.refresh(); return; } open(k); });
+    UI.on(root, 'click', '[data-several]', function () { API.uploadSlips(); });
+    UI.on(root, 'click', '[data-rec]', function (ev, el) { API.recordPayment(el.getAttribute('data-rec')); });
+    UI.on(root, 'click', '[data-slip]', function (ev, el) { API.uploadSlips(); });
+    UI.on(root, 'click', '[data-dep]', function (ev, el) { API.openDeposit(el.getAttribute('data-dep')); });
+    /* opened with ?type=expense / income / bankin: that form opens once */
+    if (kind && !info.booking && !notAllowed && !st.opened) { st.opened = kind; ctx.setParams({ type: null }); setTimeout(function () { open(kind); }, 30); }
+  },
+  onData: function (root, ctx, ev) { if (ev && (ev.coll === 'expenses' || ev.coll === 'payments' || ev.coll === 'bankIns')) { ctx.state.saved = ev.coll === 'expenses' ? 'Saved.' : ev.coll === 'payments' ? 'Payment recorded.' : 'Bank-in recorded.'; } }
+};
 
 /* ---- pages/website.js ---- */
 /* ===================================================================

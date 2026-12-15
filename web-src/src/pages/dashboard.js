@@ -217,6 +217,7 @@ PAGES['dashboard'] = {
       var html = '<div class="vd dsh">' +
         '<div class="col gap16"><div class="vd-head"><div><h1 class="h4">' + greet + ', ' + esc((u ? u.name : b.owner).split(' ')[0]) + '</h1><div class="muted">' + UI.fmt.long(NOW()) + '</div></div>' +
         '<div class="row wrap gap8 dsh-quick"><span class="cap">Updated ' + tm(st.updated) + ' · refreshes every minute</span>' +
+        (typeof txAllowed === 'function' && txAllowed().length ? UI.btn('Transaction', { kind: 'c', size: 'sm', icon: 'arrows-exchange', attrs: { 'data-act': 'tx' } }) : '') +
         (can0('bookings.create') ? UI.btn('New booking', { kind: 'c', size: 'sm', icon: 'plus', attrs: { 'data-act': 'newbooking' } }) : '') +
         (can0('billing.record_payment') ? UI.btn('Upload payment slip', { kind: 'tonal', size: 'sm', icon: 'receipt', attrs: { 'data-act': 'slip' } }) : '') +
         (can0('expenses.view') && typeof ctx.api.bankIn === 'function' ? UI.btn('Bank in cash', { kind: 'tonal', size: 'sm', icon: 'building-bank', attrs: { 'data-act': 'bankin' } }) : '') +
@@ -631,6 +632,7 @@ PAGES['dashboard'] = {
       else if (a === 'more') { st.more[v] = !st.more[v]; draw(); }
       else if (a === 'refresh') doRefresh();
       else if (a === 'slip') ctx.api.uploadSlips();
+      else if (a === 'tx') go('transactions');
       else if (a === 'newbooking') ctx.api.newBooking();
       else if (a === 'expense') ctx.api.addExpense();
       else if (a === 'bankin') ctx.api.bankIn();

@@ -394,8 +394,10 @@ var FMS_CLOUD = (function () {
 
   function cloudSignOut() {
     /* the phone app: this phone stops getting the person's notifications first */
+    var out = function () { try { localStorage.removeItem('fms.ws'); } catch (x) {} location.replace(location.pathname); };
     var before = window.FMSNative && FMSNative.forget ? FMSNative.forget() : Promise.resolve();
-    before.then(function () { return sb.auth.signOut(); }, function () { return sb.auth.signOut(); }).then(function () { try { localStorage.removeItem('fms.ws'); } catch (x) {} location.replace(location.pathname); });
+    var leave = function () { return sb.auth.signOut({ scope: 'local' }).then(out, out); };
+    before.then(leave, leave);
   }
 
   return { boot: boot, client: sb, ws: function () { return ws; }, flush: flush, on: true };

@@ -14,6 +14,7 @@ var PAGE_META = {
   'damage-packages': ['Damage Packages', 'shield-check', 'damage_packages.view'],
   'reports': ['Reports', 'report-analytics', 'reports.view'],
   'invoices': ['Invoices', 'file-invoice', 'billing.view'],
+  'transactions': ['Transactions', 'arrows-exchange', null],
   'staff-reports': ['Staff income and expenses', 'user-dollar', 'expenses.view'],
   'expenses': ['Expenses', 'receipt-2', 'expenses.view'],
   'income': ['Income', 'coins', 'expenses.view'],
@@ -218,6 +219,8 @@ function drawerFrame(h, body, foot) { return '<div class="ov" role="dialog" aria
 /* ---------------- the shell ---------------- */
 function menuGroups() {
   var groups = (D().settings && D().settings.menu) || DEFAULT_MENU;
+  /* Transactions (15 Dec 2026) goes next to Invoices in a menu saved before it existed */
+  if (!groups.some(function (g) { return g.items.indexOf('transactions') >= 0; })) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k + 1, 0, 'transactions'); });
   return groups.map(function (g) { return { label: g.label, items: g.items.filter(function (id) { return PAGE_META[id] && pageAllowed(id); }) }; }).filter(function (g) { return g.items.length; });
 }
 function navItem(id) {
@@ -346,7 +349,7 @@ UI.userMenu = function (anchor) {
   ].concat(others.map(function (x) { var r = byId(D().roles, x.role); return { label: x.name, hint: x.superAdmin ? 'Owner' : r ? r.name : '', checked: x.id === u.id, onClick: function () { S.user[B().id] = x.id; render(); UI.toast('You now see what ' + x.name + ' may see.', { tone: 'info' }); } }; })).concat([
     { divider: true },
     { label: T('Settings'), icon: 'settings', onClick: function () { go('settings'); } },
-    { label: T('Logout'), icon: 'logout', danger: true, onClick: function () { UI.leave(function () { DB.log('Signed out', 'Team member', u.id, u.name + ' signed out'); UI.closeAll(); UI.clearToasts(0); S.sec = 'login'; S.drawer = null; render(); window.scrollTo(0, 0); }); } }
+    { label: T('Logout'), icon: 'logout', danger: true, onClick: function () { UI.leave(function () { DB.log('Signed out', 'Team member', u.id, u.name + ' signed out'); UI.closeAll(); UI.clearToasts(0); if (window.cloudSignOut) { window.cloudSignOut(); return; } S.sec = 'login'; S.drawer = null; render(); window.scrollTo(0, 0); }); } }
   ]), { width: 270 });
 };
 
