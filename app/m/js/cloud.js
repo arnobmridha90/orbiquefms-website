@@ -207,7 +207,7 @@ var FMS_CLOUD = (function () {
     if (MIRROR) {
       try { var keep0 = {}; LOCAL_ONLY.forEach(function (k) { keep0[k] = S[k]; }); localStorage.setItem('fms.local.' + CO, JSON.stringify(keep0)); } catch (x) {}
       clearTimeout(timer); timer = setTimeout(function () {
-        var moved = COLLS.filter(collChanged), settingsMoved = !!(blobSnap.settings && JSON.stringify(S.settings) !== blobSnap.settings);
+        var moved = COLLS.filter(collChanged), settingsMoved = !!(blobSnap.settings && JSON.stringify(S.settings) !== blobSnap.settings) && !canEdit('settings');
         var bad = moved.filter(function (c) { return !canEdit(c); }), good = moved.filter(canEdit);
         if (bad.length || settingsMoved) {
           undoLocal(bad);
@@ -216,7 +216,7 @@ var FMS_CLOUD = (function () {
           if (!good.length && Date.now() - mirrorWarned > 4000) { mirrorWarned = Date.now(); say(mirrorText() + ' Your change was not kept.'); }
           if (typeof render === 'function') render(false, true);
         }
-        if (good.length) flush();
+        if (good.length || (blobSnap.settings && JSON.stringify(S.settings) !== blobSnap.settings && canEdit('settings'))) flush();
       }, 350);
       return;
     }
