@@ -35,7 +35,8 @@ import urllib.parse
 import urllib.request
 import uuid
 
-WRITABLE = ('bookings', 'customers', 'tasks', 'expenses', 'bankIns', 'deductions', 'refunds')
+WRITABLE = ('bookings', 'customers', 'tasks', 'cars', 'papers', 'expenses', 'bankIns', 'deductions', 'refunds')
+BASIC = WRITABLE[:5]            # written as the sync login; the rest only with act-as (Ventura credits them to a person)
 # fields never kept in state 'last' (big, and never written back)
 HEAVY = ('signature', 'inspection', 'log', 'docs', 'signatureTyped')
 
@@ -48,6 +49,7 @@ V_KIND = {'Security deposit': 'deposit', 'Rental payment': 'rent', 'Extension pa
           'Return charge': 'return', 'Damage coverage': 'coverage', 'Other payment': 'other'}
 V_PLACE = {'our': 'our_location', 'client': 'client_location', 'place': 'klia'}
 V_DEPOSITED = {'Card': 'stripe', 'Online Transfer': 'bank', 'Cash': 'staff'}
+V_PAPER = {'Road tax': 'road_tax', 'Insurance': 'insurance', 'PUSPAKOM': 'puspakom', 'Permit': 'rental_permit', 'Grant': 'grant'}
 V_DED = {'Damage': 'damage', 'Fuel': 'fuel', 'Cleaning': 'cleaning', 'Summons': 'summons', 'Late return fee': 'late_fee', 'Other': 'other'}
 V_RF_METHOD = {'Bank transfer': 'Online Transfer', 'Online Transfer': 'Online Transfer', 'Cash': 'Cash', 'Card': 'Card'}
 V_PAID_WITH = {'Cash': 'cash', 'Card': 'card', 'Bank transfer': 'bank_transfer', 'E-wallet': 'e_wallet', 'Other': 'other'}
@@ -75,6 +77,24 @@ def local(v):
 
 def amt(v):
     return '%.2f' % float(v or 0)
+
+
+def settings_view(s):
+    """The parts of FMS company settings that are written back into Ventura, in Ventura's words."""
+    s = s or {}
+    tax, bank = s.get('tax') or {}, s.get('bank') or {}
+    return {'profile': {'trading_name': s.get('name') or '', 'legal_name': s.get('legalName') or '', 'registration_no': s.get('regNo') or '',
+                        'tax_id': s.get('taxId') or '', 'phone': s.get('phone') or '', 'email': s.get('email') or '', 'address': s.get('address') or '',
+                        'website': s.get('site') or '', 'default_country_code': str(s.get('country') or '60'),
+                        'invoice_prefix': s.get('invoicePrefix') or 'INV', 'receipt_prefix': s.get('receiptPrefix') or 'RCP',
+                        'number_padding': s.get('numberPadding') or 5, 'reset_yearly': bool(s.get('resetYearly')),
+                        'tax_enabled': bool(tax.get('on')), 'tax_name': tax.get('name') or 'SST', 'tax_rate': amt(tax.get('rate')),
+                        'bank_name': bank.get('name') or '', 'bank_account_name': bank.get('accName') or '', 'bank_account_no': bank.get('accNo') or '',
+                        'payment_note': s.get('paymentNote') or '', 'invoice_footer': s.get('invoiceFooter') or '', 'receipt_footer': s.get('receiptFooter') or ''},
+            'locations': [{'id': l.get('id'), 'name': l.get('name') or '', 'for_pickup': bool(l.get('pickup', True)), 'for_dropoff': bool(l.get('dropoff', True)),
+                           'is_active': bool(l.get('active', True))} for l in s.get('locations') or []],
+            'packages': [{'id': p.get('id'), 'name': p.get('name') or '', 'daily_rate': amt(p.get('daily')), 'maximum_coverage': amt(p.get('max'))}
+                         for p in s.get('packages') or []]}
 
 
 def slim(r):
@@ -207,11 +227,11 @@ class WriteBack:
 
     # main
     def run(self, since):
-        rows = self.fms.changes(WRITABLE if self.act_as else WRITABLE[:3], since)
+        rows = self.fms.changes(WRITABLE if self.act_as else BASIC, since)
         members = self.fms.members()
         self.who = {m['user_id']: m['staff_id'] for m in members}
         newest = since
-        order = {'customers': 0, 'bookings': 1, 'tasks': 2, 'expenses': 3, 'bankIns': 4, 'deductions': 5, 'refunds': 6}
+        order = {'cars': -2, 'papers': -1, 'customers': 0, 'bookings': 1, 'tasks': 2, 'expenses': 3, 'bankIns': 4, 'deductions': 5, 'refunds': 6}
         rows.sort(key=lambda r: (order[r['coll']], r['updated_at']))
         for r in rows:
             newest = max(newest or '', r['updated_at'])
@@ -226,13 +246,45 @@ class WriteBack:
                 self.st['last'].setdefault(r['coll'], {})[r['id']] = slim(r['data'])
             except Refused as e:
                 self.problem(r, str(e))
+        self.settings()
         return newest
+
+    # company settings (one blob in FMS): company details, pick-up places, damage packages
+    def settings(self):
+        last = self.st.get('settingsLast')
+        cur = self.fms.blob('settings')
+        if last is None or not cur:
+            return
+        now = settings_view(cur)
+        if now == last:
+            return
+        r = {'coll': 'settings', 'id': 'settings', 'data': {'name': 'Company settings'}, 'updated_by': None}
+        try:
+            diff = changed(now['profile'], last['profile'])
+            if diff and not self.dry:
+                self.v.call('PATCH', '/api/billing/admin/billing-settings/', diff)
+            for kind, path, prefix in (('locations', '/api/admin/locations/', 'L'), ('packages', '/api/admin/damage-packages/', 'K')):
+                old = {x['id']: x for x in last[kind]}
+                for x in now[kind]:
+                    body = {k: v for k, v in x.items() if k != 'id'}
+                    n = num(x['id'], prefix)
+                    if self.dry:
+                        continue
+                    if n is None:
+                        made = self.v.call('POST', path, body)
+                        self.remember('settings', prefix, made['id'], x['id'])
+                    elif old.get(x['id']) != x:
+                        self.v.call('PATCH', '%s%d/' % (path, n), changed(body, {k: v for k, v in (old.get(x['id']) or {}).items() if k != 'id'} or None))
+            self.done += 1
+        except Refused as e:
+            self.problem(r, str(e))
+        self.st['settingsLast'] = now          # tried once; the next copy from Ventura shows what it kept
 
     def problem(self, r, msg):
         d = r['data']
         msg = readable(msg)
         self.problems.append({'at': dt.datetime.now(MYT).replace(microsecond=0).isoformat(), 'coll': r['coll'], 'id': r['id'],
-                              'what': d.get('code') or d.get('name') or ('%s, RM %.2f' % (d.get('kind') or {'bankIns': 'Bank-in', 'refunds': 'Deposit refund', 'deductions': 'Deposit deduction'}.get(r['coll'], 'Expense'), float(d.get('amt') or 0)) if 'amt' in d else r['id']), 'by': self.who.get(r.get('updated_by')),
+                              'what': d.get('code') or d.get('name') or d.get('plate') or ('%s, RM %.2f' % (d.get('kind') or {'bankIns': 'Bank-in', 'refunds': 'Deposit refund', 'deductions': 'Deposit deduction'}.get(r['coll'], 'Expense'), float(d.get('amt') or 0)) if 'amt' in d else r['id']), 'by': self.who.get(r.get('updated_by')),
                               'error': msg[:300]})
         self.log('WRITE-BACK REFUSED %s %s: %s' % (r['coll'], r['id'], msg[:300]))
 
@@ -370,6 +422,87 @@ class WriteBack:
         diff = changed(self.task_fields(t), self.task_fields(last))
         if diff and not self.dry:
             self.v.call('PATCH', '/api/task/admin/tasks/%d/' % tv, diff)
+
+    # cars
+    def car_fields(self, c):
+        o, ins, tr, dc, pu = c.get('owner') or {}, c.get('instalment') or {}, c.get('tracker') or {}, c.get('dashcam') or {}, c.get('purchase') or {}
+        f = {'plate_number': (c.get('plate') or '').strip().upper(), 'manufacturer': c.get('make') or '', 'model': c.get('model') or '',
+             'manfacture_year': c.get('year'), 'color': c.get('color') or '', 'type': c.get('type') or (c.get('shape') or 'sedan').title(),
+             'seat_capacity': c.get('seats'), 'engine_capacity_cc': c.get('cc'), 'fuel_type': c.get('fuel'), 'transmission_type': c.get('gear'),
+             'status': c.get('status') or 'active', 'show_on_website': bool(c.get('showOnWebsite', True)),
+             'vin': c.get('serial') or '', 'engine_no': c.get('engineNo') or '', 'spec': c.get('spec') or '',
+             'daily_rate': amt(c.get('rate')), 'hourly_rate': amt(c.get('hourly')), 'deposit': amt(c.get('deposit')),
+             'purchase_date': (pu.get('date') or '')[:10] or None, 'purchase_price': amt(pu['price']) if pu.get('price') else None,
+             'owner_name': o.get('name') or None, 'owner_phone': o.get('phone') or None, 'owner_ic_no': o.get('ic') or None,
+             'installment_amount': amt(ins['monthly']) if ins.get('monthly') else None, 'installment_day': ins.get('day') if ins.get('monthly') else None,
+             'tracker_imei': tr.get('imei') or None, 'tracker_platform': tr.get('platform') or None, 'tracker_sim': tr.get('sim') or None,
+             'dashcam_imei': dc.get('imei') or None, 'dashcam_platform': dc.get('platform') or None, 'dashcam_sim': dc.get('sim') or None}
+        if c.get('sort') is not None:
+            f['serial'] = c['sort']
+        return f
+
+    def car_image(self, cv, c, last):
+        img = c.get('image')
+        if not (isinstance(img, str) and img.startswith('file:')) or (last or {}).get('image') == img or self.dry:
+            return
+        data, ctype = self.fms.download(img[5:])
+        self.v.call('PATCH', '/api/admin/cars/%d/' % cv, raw=multipart('image', img.rsplit('/', 1)[-1], data, ctype), ctype=MULTIPART)
+
+    def w_cars(self, r, c, last):
+        cv = self.vid('cars', c['id'], 'car')
+        if cv is None:
+            if self.dry:
+                self.log('would add car %s' % c.get('plate'))
+                return
+            body = {k: v for k, v in self.car_fields(c).items() if v is not None}
+            rt = [p for p in self.fms.of('papers', 'car', c['id']) if p.get('type') == 'Road tax' and p.get('until')]
+            if not rt:
+                raise Refused('Ventura needs the road tax date of a new car: add it under the car\'s papers in FMS')
+            body['road_tax_valid_until'] = max(p['until'] for p in rt)[:10]
+            made = self.v.call('POST', '/api/admin/cars/', body)
+            self.remember('cars', 'car', made['id'], c['id'])
+            self.car_image(made['id'], c, None)
+            return
+        if last is None:
+            raise Refused('no earlier copy of this car to compare with')
+        diff = changed(self.car_fields(c), self.car_fields(last))
+        if diff and not self.dry:
+            self.v.call('PATCH', '/api/admin/cars/%d/' % cv, diff)
+        self.car_image(cv, c, last)
+
+    # car papers (road tax, insurance, ...)
+    def paper_fields(self, p):
+        return {'doc_type': V_PAPER.get(p.get('type'), 'other'), 'title': p.get('title') or '', 'reference_no': p.get('ref') or '',
+                'provider': p.get('insurer') or '', 'issue_date': (p.get('issued') or '')[:10] or None, 'expiry_date': (p.get('until') or '')[:10] or None,
+                'cost': amt(p['cost']) if p.get('cost') not in (None, '') else None, 'remind_days': p.get('warnDays') or 30, 'note': p.get('note') or ''}
+
+    def w_papers(self, r, p, last):
+        cv = self.vid('cars', p.get('car'), 'car')
+        if cv is None:
+            raise Refused('the car of this paper is not in Ventura yet')
+        f = self.paper_fields(p)
+        if not f['expiry_date']:
+            raise Refused('Ventura needs the date this paper runs until')
+        pv = self.vid('papers', p['id'], 'pp')
+        photo = p.get('photo') if isinstance(p.get('photo'), str) and p['photo'].startswith('file:') else None
+        if self.dry:
+            self.log('would save paper %s' % p['id'])
+            return
+        if pv is None:
+            body = dict({k: v for k, v in f.items() if v is not None}, car=cv)
+            if photo:
+                data, ctype = self.fms.download(photo[5:])
+                made = self.v.call('POST', '/api/maintenance/admin/documents/', raw=multipart_fields(body, 'file', photo.rsplit('/', 1)[-1], data, ctype), ctype=MULTIPART)
+            else:
+                made = self.v.call('POST', '/api/maintenance/admin/documents/', body)
+            self.remember('papers', 'pp', made['id'], p['id'])
+            return
+        diff = changed(f, self.paper_fields(last) if last else None)
+        if diff:
+            self.v.call('PATCH', '/api/maintenance/admin/documents/%d/' % pv, diff)
+        if photo and (last or {}).get('photo') != photo:
+            data, ctype = self.fms.download(photo[5:])
+            self.v.call('PATCH', '/api/maintenance/admin/documents/%d/' % pv, raw=multipart('file', photo.rsplit('/', 1)[-1], data, ctype), ctype=MULTIPART)
 
     # expenses and staff income: written as the person who recorded them (Ventura credits fees and cash to them)
     def person(self, sid):

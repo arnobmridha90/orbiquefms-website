@@ -160,6 +160,10 @@ class FMS:
         with urllib.request.urlopen(req, timeout=120) as r:
             return r.read(), r.headers.get('Content-Type')
 
+    def blob(self, key):
+        r = self.call('GET', '/rest/v1/blobs?org_id=eq.%s&key=eq.%s&select=data' % (self.org, urllib.parse.quote(key))) or []
+        return ((r[0]['data'] or {}).get('v')) if r else None
+
     def put_problems(self, items):
         old = self.call('GET', '/rest/v1/blobs?org_id=eq.%s&key=eq.syncProblems&select=data' % self.org) or []
         keep = ((old[0]['data'] or {}).get('v') or []) if old else []
@@ -330,8 +334,18 @@ def run(cfg, dry):
             if dry:
                 print('blob %s changed' % key)
             else:
-                fms.upsert('blobs', [{'org_id': org_id, 'key': key, 'data': {'v': val}}])
+                out = val
+                if key == 'settings':
+                    # settings that only FMS has (quotation set-up and the like) stay as staff left them
+                    try:
+                        have = fms.blob('settings') or {}
+                    except Exception:
+                        have = {}
+                    out = dict({k: v for k, v in have.items() if k not in val}, **val)
+                fms.upsert('blobs', [{'org_id': org_id, 'key': key, 'data': {'v': out}}])
                 st['h']['blob:' + key] = h
+        if key == 'settings' and two_way and not dry:
+            st['settingsLast'] = ventura_writeback.settings_view(val)     # what FMS holds from Ventura: FMS edits are compared to it
     if d['nextNo'] > (next_no or 0) and not dry:
         fms.next_no(d['nextNo'])
 
