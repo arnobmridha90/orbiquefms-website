@@ -429,6 +429,17 @@
       d.cnt.push(d.bookings.filter(function (x) { return x.status !== 'Cancelled' && x.start && x.start.toDateString() === dt.toDateString(); }).length);
       d.util.push(d.cars.length ? Math.round(100 * d.bookings.filter(function (x) { return x.status !== 'Cancelled' && x.start <= new Date(dt.getTime() + 864e5) && x.end >= dt; }).length / d.cars.length) : 0);
     }
+    /* quotations (made in this app; the phone keeps pick/ret ids, this page the pick-up and return wording) */
+    co.quotePrefix = st.quotePrefix || co.quotePrefix || ''; co.quoteNotes = st.quoteNotes || '';
+    var locName = function (id) { var l = (st.locations || []).filter(function (z) { return z.id === id; })[0]; return l ? l.name : ''; };
+    d.quotes = (colls.quotes || []).map(function (q) {
+      var w = Object.assign({}, q, { at: DT(q.at), start: DT(q.start), end: DT(q.end), by: nameOf(q.by), booking: q.bookingId ? codeOf[q.bookingId] || null : q.booking || null,
+        sent: q.sent ? { ch: q.sent.ch, at: DT(q.sent.at), by: nameOf(q.sent.by) } : null, updatedAt: DT(q.updatedAt) });
+      if (w.startOpt == null) w.startOpt = q.pick === 'client' ? 'Delivery to client location' : q.pick ? locName(q.pick) : '';
+      if (w.endOpt == null) w.endOpt = q.ret === 'client' ? 'Return from client location' : q.ret ? locName(q.ret) : '';
+      return w;
+    }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+
     d.months = [];
     for (var m = 0; m <= M; m++) {
       var inc = 0, ex = 0;
@@ -451,7 +462,9 @@
     return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + 'T' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes()) + ':' + p2(t.getUTCSeconds()) + '+08:00';
   }
   var dayMY = function (v) { var s = isoMY(v); return s ? s.slice(0, 10) : null; };
-  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks' };
+  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes' };
+  var QT_WEB = ['at', 'start', 'end', 'by', 'booking', 'sent', 'updatedAt'];
+  function vQuote(q) { var o = {}; Object.keys(q).sort().forEach(function (k) { var v = q[k]; o[k] = v instanceof Date ? isoMY(v) : v; }); return JSON.stringify(o); }
 
   /* what of each web record we save: a plain picture, compared before and after */
   function vBooking(x) {
@@ -473,18 +486,19 @@
   function vTask(t) { return JSON.stringify({ name: t.name || '', type: t.type || '', at: isoMY(t.at), status: t.status || '', agents: (t.agents || []).join(','), booking: t.booking || null, note: t.note || '' }); }
 
   function setupSaving(B, d, org, ws, colls, blobs) {
-    var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks'];
+    var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes'];
     var st = blobs.settings || {}, staff = colls.staff || [];
-    var RAW = {}; ['bookings', 'customers', 'tasks'].forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
+    var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes'].forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
     var idOfCode = function (code) { for (var id in RAW.bookings) if (RAW.bookings[id].code === code) return id; return null; };
     var staffId = function (name) { var s = staff.filter(function (x) { return x.name === name || x.id === name; })[0]; return s ? s.id : null; };
     var meId = (S.user || {})[B.id] || ws.staffId;
     var meName = function () { var s = staff.filter(function (x) { return x.id === meId; })[0]; return s ? s.name : ''; };
-    var snap = { b: {}, p: {}, c: {}, t: {} }, busy = false, again = false, timer = null, quiet = false, said = {};
+    var snap = { b: {}, p: {}, c: {}, t: {}, q: {} }, busy = false, again = false, timer = null, quiet = false, said = {};
     SV = { d: d, B: B };
 
     function takeSnap() {
-      snap = { b: {}, p: {}, c: {}, t: {} };
+      snap = { b: {}, p: {}, c: {}, t: {}, q: {} };
+      (d.quotes || []).forEach(function (q) { snap.q[q.id] = vQuote(q); });
       d.bookings.forEach(function (x) { snap.b[x.code] = JSON.stringify(vBooking(x)); });
       d.payments.forEach(function (p) { snap.p[p.id] = vPay(p); });
       d.people.forEach(function (c) { if (c.name !== 'Unknown customer' || RAW.customers[c.id]) snap.c[c.id] = vPerson(c); });
@@ -565,6 +579,16 @@
       r.booking = t.booking ? idOfCode(t.booking) : null; r.note = t.note || null; return r;
     }
 
+    function applyQuote(q, r) {
+      Object.keys(q).forEach(function (k) { if (QT_WEB.indexOf(k) < 0) r[k] = q[k] instanceof Date ? isoMY(q[k]) : q[k]; });
+      r.at = isoMY(q.at) || r.at || isoMY(new Date()); r.start = isoMY(q.start); r.end = isoMY(q.end); r.updatedAt = isoMY(q.updatedAt);
+      if (!r.by || q.by !== (staff.filter(function (x) { return x.id === r.by; })[0] || {}).name) r.by = staffId(q.by) || r.by || meId;
+      r.bookingId = q.booking ? idOfCode(q.booking) || r.bookingId || null : null;
+      r.sent = q.sent ? { ch: q.sent.ch, at: isoMY(q.sent.at), by: staffId(q.sent.by) || meId } : null;
+      if (q.status === 'Cancelled' && !r.cancelledAt) { r.cancelledAt = isoMY(new Date()); r.cancelledBy = meId; }
+      if (r.updatedAt) r.updatedBy = meId;
+      return r;
+    }
     function flush() {
       if (busy) { again = true; return; }
       busy = true;
@@ -605,6 +629,11 @@
         });
         Object.keys(snap.t).forEach(function (id) { if (!seenT[id] && RAW.tasks[id]) ups.push({ coll: 'tasks', rec: cp(RAW.tasks[id]), del: true, id: id }); });
       }
+      if (writable.indexOf('quotes') >= 0) (d.quotes || []).forEach(function (q) {
+        var vq = vQuote(q); if (snap.q[q.id] === vq) return;
+        var r = RAW.quotes[q.id] ? cp(RAW.quotes[q.id]) : { id: q.id };
+        ups.push({ coll: 'quotes', rec: applyQuote(q, r), web: q });
+      });
       if (!ups.length) { busy = false; return; }
       /* customers first, so a new booking's customer is there before it */
       ups.sort(function (a, b) { return (a.coll === 'customers' ? 0 : 1) - (b.coll === 'customers' ? 0 : 1); });
@@ -636,6 +665,7 @@
     function markDone(u) {
       if (u.coll === 'bookings') { snap.b[u.web.code] = JSON.stringify(vBooking(u.web)); u.pays.forEach(function (p) { snap.p[p.id] = vPay(p); }); }
       else if (u.coll === 'customers') snap.c[u.web.id] = vPerson(u.web);
+      else if (u.coll === 'quotes') snap.q[u.web.id] = vQuote(u.web);
       else if (u.del) delete snap.t[u.id]; else snap.t[u.web.id] = vTask(u.web);
     }
     function renameBooking(x, from, to, n) {
