@@ -22206,7 +22206,7 @@ function teamPwDialog(u) {
     buttons: [{ label: 'Cancel', kind: 'g', close: false, onClick: function (d2) { d2.close(); } }, { label: 'Set password', icon: 'key', onClick: function (dl) {
       var pw = dl.body.querySelector('[data-key="password"]').value, er = dl.body.querySelector('.tm-pwerr');
       if (!teamPwOk(pw, u.username)) { er.textContent = 'The password does not follow the rules above yet.'; er.hidden = false; return false; }
-      u.pwSetAt = NOW(); DB.log('Password reset', 'Team member', u.id, me().name + ' set a new password for ' + u.name); emit('data', { coll: 'users', op: 'update', rec: u });
+      u.pwSetAt = NOW(); if (window.FMS_PW) FMS_PW(u, pw); DB.log('Password reset', 'Team member', u.id, me().name + ' set a new password for ' + u.name); emit('data', { coll: 'users', op: 'update', rec: u });
       UI.toast('New password set for ' + u.name + '. Pass it on to them yourself.');
     } }] });
 }
@@ -22532,6 +22532,7 @@ function teamLoginDrawer(o) {
       if (!teamPwOk(f.password, un)) return bad('The password does not follow the rules yet.', 'password');
       var u = DB.add('users', { name: f.name.trim(), username: un, email: f.email.trim(), role: f.role || 'role-none', extra: [], removed: [], active: true, superAdmin: false, agent: f.agent || null, lastSignIn: null, created: NOW(), pwSetAt: NOW() }, { where: 'Team member', text: me().name + ' added a login for ' + f.name.trim() });
       if (f.agent) { var ag = employeeById(f.agent); if (ag) ag.login = u.id; }
+      if (window.FMS_PW) FMS_PW(u, f.password);
       UI.toast('Login added for ' + u.name + '. Pass the password on to them yourself.');
       setTimeout(function () { teamOpenPerson(u.id, 'access'); }, 200);
     } }] });
@@ -23342,9 +23343,25 @@ if (!window.FMS_REAL) fmsMain();
     host.innerHTML = CSS + brand + '<div class="cw"><div class="cw-card">' + (FACE ? faceMark(FACE) : LOGO) + inner + '</div></div>';
   }
   function loading(text) { screen('<div style="text-align:center;padding:12px 0"><div class="cw-spin"></div><p>' + esc0(text) + '</p></div>'); }
+
+  /* sign in with a username or an email: an email tries the normal FMS sign-in first; a username (or an email that did not
+     work) goes to the staff-auth function, which also accepts the password from the system the company came from */
+  function staffSignIn(name, pass, company) {
+    name = String(name || '').trim();
+    var viaFn = function () {
+      return fetch(cfg.url + '/functions/v1/staff-auth', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key }, body: JSON.stringify({ op: 'login', username: name, password: pass, company: company || undefined }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (x) {
+          if (!x.ok || !x.j.access_token) return { error: (x.j && x.j.error) || 'That username and password do not match.' };
+          return sb.auth.setSession({ access_token: x.j.access_token, refresh_token: x.j.refresh_token }).then(function (r) { return r.error ? { error: r.error.message } : {}; });
+        }, function () { return { error: 'No connection. Check the internet and try again.' }; });
+    };
+    if (name.indexOf('@') > 0) return sb.auth.signInWithPassword({ email: name, password: pass }).then(function (r) { return r.error ? viaFn() : {}; });
+    return viaFn();
+  }
   function signIn(msg, isErr) {
     screen('<h1>Sign in</h1><p>' + (FACE ? esc0(FACE.name) + ' · Orbique FMS' : 'Orbique FMS') + '</p>' + (msg ? '<div class="msg ' + (isErr ? 'err' : 'ok') + '">' + esc0(msg) + '</div>' : '') +
-      '<form id="cwF"><label>Email</label><input id="cwE" type="email" autocomplete="username" autocapitalize="none"><label>Password</label><input id="cwP" type="password" autocomplete="current-password">' +
+      '<form id="cwF"><label>Username or email</label><input id="cwE" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"><label>Password</label><input id="cwP" type="password" autocomplete="current-password">' +
       '<button id="cwGo">Sign in</button><button type="button" class="lnk" id="cwForgot">Forgot password, or first time here?</button></form>');
     var em = document.getElementById('cwE'), pw = document.getElementById('cwP');
     try { em.value = localStorage.getItem('fms.lastEmail') || ''; } catch (x) { /* private window */ }
@@ -23352,15 +23369,15 @@ if (!window.FMS_REAL) fmsMain();
     document.getElementById('cwF').onsubmit = function (ev) {
       ev.preventDefault();
       var b = document.getElementById('cwGo'); b.disabled = true; b.textContent = 'Signing in…';
-      sb.auth.signInWithPassword({ email: em.value.trim(), password: pw.value }).then(function (r) {
-        if (r.error) return signIn(r.error.message === 'Invalid login credentials' ? 'That email and password do not match.' : r.error.message, true);
+      staffSignIn(em.value, pw.value, wantedSlug()).then(function (r) {
+        if (r.error) return signIn(r.error, true);
         try { localStorage.setItem('fms.lastEmail', em.value.trim()); } catch (x) { /* private window */ }
         afterSignIn();
       });
     };
     document.getElementById('cwForgot').onclick = function () {
       var a = em.value.trim();
-      if (!/^\S+@\S+\.\S+$/.test(a)) return signIn('Type your email first, then tap this again.', true);
+      if (!/^\S+@\S+\.\S+$/.test(a)) return signIn('Type your email first, then tap this again. No email? Ask the owner to set a new password for you in Team.', true);
       sb.auth.resetPasswordForEmail(a, { redirectTo: location.origin + location.pathname }).then(function (r) {
         signIn(r.error ? r.error.message : 'We sent a link to ' + a + '. Open it to set your password.', !!r.error);
       });
@@ -23527,7 +23544,8 @@ if (!window.FMS_REAL) fmsMain();
 
     /* team: logins and field agents keep the record ids (u4, e2), so tasks and payments find them */
     d.users = staff.filter(function (s) { return s.hasLogin; }).map(function (s) {
-      return { id: s.id, name: s.name, username: s.username || '', email: s.email || '', role: ROLE[s.role] || 'role-none', extra: [], removed: [], active: !!(s.active && s.loginActive !== false),
+      var rid = ROLE[s.role] || 'role-none', tpl = ((d.roles || []).filter(function (r) { return r.id === rid; })[0] || {}).codes || [], cs = Array.isArray(s.codes) ? s.codes : null;
+      return { id: s.id, name: s.name, username: String(s.username || '').replace(/^@/, '').toLowerCase(), email: s.email || '', role: rid, extra: cs ? cs.filter(function (c) { return tpl.indexOf(c) < 0; }) : [], removed: cs ? tpl.filter(function (c) { return cs.indexOf(c) < 0; }) : [], active: !!(s.active && s.loginActive !== false),
         superAdmin: s.role === 'owner', agent: s.isAgent ? s.id : null, lastSignIn: DT(s.lastSeen), created: null, phone: s.phone || '' };
     });
     d.employees = staff.filter(function (s) { return s.isAgent; }).map(function (s) {
@@ -23758,7 +23776,7 @@ if (!window.FMS_REAL) fmsMain();
     return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + 'T' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes()) + ':' + p2(t.getUTCSeconds()) + '+08:00';
   }
   var dayMY = function (v) { var s = isoMY(v); return s ? s.slice(0, 10) : null; };
-  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', papers: 'papers', summons: 'summons', jobs: 'jobs', instalments: 'instalments', vendors: 'vendors', downtime: 'downtime', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
+  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', invoices: 'invoices', receipts: 'receipts', papers: 'papers', summons: 'summons', jobs: 'jobs', instalments: 'instalments', vendors: 'vendors', downtime: 'downtime', users: 'staff', employees: 'staff', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
   var QT_WEB = ['at', 'start', 'end', 'by', 'booking', 'sent', 'updatedAt'];
   var fpath = function (f) { return !f ? '' : f.path ? f.path : f.dataUrl ? f.dataUrl.length + ':' + (f.name || '') : f.url || ''; };
   function vCar(c) {
@@ -23818,6 +23836,14 @@ if (!window.FMS_REAL) fmsMain();
       a: function (x, r) { r.car = x.car; r.due = dayMY(x.due); r.amt = +x.amount || 0; r.paidAt = x.paid ? dayMY(x.paid.on) : null; r.paidAmt = x.paid ? +x.paid.amount || 0 : null; r.expenseId = x.paid ? x.paid.expense || null : null; return r; } },
     vendors: { v: function (x) { return JSON.stringify([x.name, x.kind, x.phone, x.wa, x.email, x.address, x.notes, x.active !== false]); },
       a: function (x, r) { r.name = x.name || ''; r.kind = x.kind || 'Other'; r.phone = x.phone || ''; r.wa = x.wa || ''; r.email = x.email || ''; r.address = x.address || ''; r.notes = x.notes || ''; r.active = x.active !== false; return r; } },
+    invoices: { v: function (x) { return JSON.stringify([x.no, x.booking, isoMY(x.issued), x.lines, +x.charges || 0, +x.deposit || 0, +x.tax || 0, x.note || '', x.status, x.voidReason || '']); },
+      a: function (x, r, c, old) { r.no = x.no; r.booking = c.idOfCode(x.booking) || r.booking || null; r.bookingRef = x.booking || r.bookingRef || ''; r.at = isoMY(x.issued) || r.at;
+        if (!old || JSON.stringify(old[3]) !== JSON.stringify(x.lines)) r.lines = (x.lines || []).map(function (l) { return { text: l.desc || '', qty: +l.qty || 1, unit: +l.unit || 0, amt: +l.amount || 0 }; }); r.charges = +x.charges || 0; r.deposit = +x.deposit || 0;
+        r.tax = x.tax ? Object.assign({}, r.tax || {}, { amt: +x.tax }) : null; r.notes = x.note || ''; r.voided = x.status === 'Void'; r.voidReason = x.voidReason || ''; return r; } },
+    receipts: { v: function (x) { return JSON.stringify([x.no, x.booking, isoMY(x.issued), +x.amount || 0, x.kind || '', x.method || '', x.status, x.voidReason || '', (x.payments || []).slice().sort()]); },
+      a: function (x, r, c, old) { r.no = x.no; r.booking = c.idOfCode(x.booking) || r.booking || null; r.bookingRef = x.booking || r.bookingRef || ''; r.at = isoMY(x.issued) || r.at; r.amt = +x.amount || 0;
+        r.text = x.kind || ''; r.method = x.method || ''; r.voided = x.status === 'Void'; r.voidReason = x.voidReason || ''; r.payment = x.payment || (x.payments || [])[0] || null;
+        if (!old || JSON.stringify(old[8]) !== JSON.stringify((x.payments || []).slice().sort())) r.lines = (x.payments || []).map(function (pid) { return { payment_id: String(pid).replace(/^p(?=\d+$)/, '') }; }); return r; } },
     downtime: { v: function (x) { return JSON.stringify([x.car, x.reason, isoMY(x.from), isoMY(x.to), x.job || null, x.note || '', !!x.back]); },
       a: function (x, r) { r.car = x.car; r.reason = x.reason || 'Other'; r.from = isoMY(x.from); r.to = isoMY(x.to); r.job = x.job || null; r.note = x.note || ''; r.back = !!x.back; return r; } }
   };
@@ -23844,18 +23870,69 @@ if (!window.FMS_REAL) fmsMain();
   function vTask(t) { return JSON.stringify({ name: t.name || '', type: t.type || '', at: isoMY(t.at), status: t.status || '', agents: (t.agents || []).join(','), booking: t.booking || null, note: t.note || '' }); }
 
   function setupSaving(B, d, org, ws, colls, blobs) {
-    var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'settings', 'expenses', 'bankIns', 'deductions', 'refunds'].concat(FL_KINDS);
+    var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'settings', 'expenses', 'bankIns', 'deductions', 'refunds', 'staff'].concat(FL_KINDS);
     var st = blobs.settings || {}, staff = colls.staff || [];
-    var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'expenses', 'bankIns', 'deductions', 'refunds'].concat(FL_KINDS).forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
+    var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'expenses', 'bankIns', 'deductions', 'refunds', 'staff'].concat(FL_KINDS).forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
     var idOfCode = function (code) { for (var id in RAW.bookings) if (RAW.bookings[id].code === code) return id; return null; };
     var staffId = function (name) { var s = staff.filter(function (x) { return x.name === name || x.id === name; })[0]; return s ? s.id : null; };
     var meId = (S.user || {})[B.id] || ws.staffId;
     var meName = function () { var s = staff.filter(function (x) { return x.id === meId; })[0]; return s ? s.name : ''; };
-    var snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, e: {}, bi: {}, dep: {}, fl: {}, set: null }, busy = false, again = false, timer = null, quiet = false, said = {};
+    var snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, e: {}, bi: {}, dep: {}, fl: {}, tm: {}, set: null }, busy = false, again = false, timer = null, quiet = false, said = {};
     SV = { d: d, B: B };
 
+    /* ---- team: a login (d.users) and a field profile (d.employees) are one staff record; the sign-in itself (username,
+       password, role, access, on/off) is set through the staff-auth function, which keeps the member row in step ---- */
+    var REV_ROLE = {}; Object.keys(ROLE).forEach(function (k) { if (!REV_ROLE[ROLE[k]]) REV_ROLE[ROLE[k]] = k; });
+    var PW = {};   /* passwords typed on the team page, waiting to be sent with the next save */
+    window.FMS_PW = function (u, pw) { if (u && pw) { PW[u.agent || u.id] = pw; clearTimeout(timer); timer = setTimeout(flush, 300); } };
+    var userOf = function (sid) { return (d.users || []).filter(function (u) { return (u.agent || u.id) === sid; })[0] || null; };
+    var empOf = function (sid) { return (d.employees || []).filter(function (e) { return e.id === sid; })[0] || null; };
+    var codesOf = function (u) {
+      if (!(u.extra || []).length && !(u.removed || []).length) return null;
+      var tpl = ((d.roles || []).filter(function (r) { return r.id === u.role; })[0] || {}).codes || [];
+      return tpl.concat(u.extra || []).filter(function (c, k, a) { return a.indexOf(c) === k && (u.removed || []).indexOf(c) < 0; }).sort();
+    };
+    var vUser = function (u) { return u ? [u.name, u.username, u.email || '', u.superAdmin ? 'owner' : u.role, (u.extra || []).slice().sort(), (u.removed || []).slice().sort(), !!u.active] : null; };
+    var vEmp = function (e) { return e ? [e.name, e.wa || '', e.email || '', e.blood || '', e.emergency || null, !!e.active, fpath(e.docs && e.docs.idCard), fpath(e.docs && e.docs.poa)] : null; };
+    function teamViews() {
+      var o = {};
+      (d.users || []).forEach(function (u) { var sid = u.agent || u.id; o[sid] = JSON.stringify([vUser(u), vEmp(empOf(sid))]); });
+      (d.employees || []).forEach(function (e) { if (!o[e.id]) o[e.id] = JSON.stringify([vUser(userOf(e.id)), vEmp(e)]); });
+      return o;
+    }
+    function applyStaff(sid, r) {
+      var u = userOf(sid), e = empOf(sid);
+      if (u) {
+        r.name = u.name; r.username = u.username; r.email = u.email || r.email || ''; r.hasLogin = true; r.loginActive = !!u.active;
+        r.role = u.superAdmin ? 'owner' : REV_ROLE[u.role] || r.role || 'readonly'; r.codes = codesOf(u);
+        if (!e) r.active = !!u.active;
+      }
+      if (e) {
+        r.name = u ? u.name : e.name; r.phone = e.wa || ''; r.wa = String(e.wa || '').replace(/\D/g, ''); if (!u) r.email = e.email || ''; r.blood = e.blood || '';
+        r.emergency = { name: (e.emergency || {}).name || '', phone: (e.emergency || {}).phone || '', relation: (e.emergency || {}).rel || '' };
+        r.active = !!e.active; r.isAgent = true;
+        r.docs = Object.assign({}, r.docs || {}, { ic: fileRef(e.docs && e.docs.idCard) || null, poa: fileRef(e.docs && e.docs.poa) || null });
+        if (!u) { r.hasLogin = !!r.hasLogin; if (!r.role) r.role = 'agent'; }
+      }
+      return r;
+    }
+    function setLogin(sid, rec) {
+      var u = userOf(sid); if (!u) return Promise.resolve();
+      if (['owner', 'manager'].indexOf(B.memberRole) < 0) return Promise.resolve();
+      var body = { op: 'set', company: B.slug || org.slug, staffId: sid, username: u.username, role: rec.role, codes: rec.codes, active: !!u.active };
+      if (PW[sid]) body.password = PW[sid];
+      return sb.auth.getSession().then(function (r) {
+        var tok = r.data && r.data.session ? r.data.session.access_token : '';
+        return fetch(cfg.url + '/functions/v1/staff-auth', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) });
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (x) {
+        if (x.ok) { if (body.password) { delete PW[sid]; toast('pw:' + sid, u.name + ' can now sign in as ' + x.j.username + ' with the new password.', 'info'); } return; }
+        if (x.j && /Give this person a password/.test(x.j.error || '')) return;   /* a new login waits for its password */
+        toast('lg:' + sid, 'The sign-in of ' + u.name + ' was not changed: ' + ((x.j && x.j.error) || 'try again'), 'bad');
+      }, function () { toast('lg:' + sid, 'The sign-in of ' + u.name + ' was not changed: no connection.', 'bad'); });
+    }
+
     function takeSnap() {
-      snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, e: {}, bi: {}, dep: {}, fl: {}, set: vSettings(d, B) };
+      snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, e: {}, bi: {}, dep: {}, fl: {}, tm: teamViews(), set: vSettings(d, B) };
       FL_KINDS.forEach(function (k) { snap.fl[k] = {}; (d[k] || []).forEach(function (x) { snap.fl[k][x.id] = FL[k].v(x); }); });
       d.cars.forEach(function (c) { snap.car[c.id] = vCar(c); });
       (d.expenses || []).forEach(function (e) { snap.e[e.id] = vExp(e); });
@@ -24096,13 +24173,23 @@ if (!window.FMS_REAL) fmsMain();
         var list = depUps(z, snap.dep[z.booking]); snap.dep[z.booking] = vd;
         list.forEach(function (u) { ups.push(u); });
       });
+      if (writable.indexOf('staff') >= 0) {
+        var tv = teamViews();
+        Object.keys(tv).forEach(function (sid) {
+          if (tv[sid] === snap.tm[sid] && !PW[sid]) return;
+          var was = snap.tm[sid] ? JSON.parse(snap.tm[sid]) : [null, null], now = JSON.parse(tv[sid]);
+          var r = applyStaff(sid, RAW.staff[sid] ? cp(RAW.staff[sid]) : { id: sid, hasLogin: false, isAgent: false, active: true });
+          ups.push({ coll: 'staff', rec: r, sid: sid, view: tv[sid], login: !!now[0] && (JSON.stringify(now[0]) !== JSON.stringify(was[0]) || !!PW[sid]) });
+        });
+      }
       var ctx = { idOfCode: idOfCode, fileRef: fileRef, meId: meId };
       FL_KINDS.forEach(function (k) {
         if (writable.indexOf(k) < 0) return;
         var seen = {};
         (d[k] || []).forEach(function (x) {
           if (!x.id) return; seen[x.id] = 1; var v = FL[k].v(x); if (snap.fl[k][x.id] === v) return;
-          ups.push({ coll: k, fl: true, rec: FL[k].a(x, RAW[k][x.id] ? cp(RAW[k][x.id]) : { id: x.id }, ctx, snap.fl[k][x.id] ? JSON.parse(snap.fl[k][x.id]) : null), web: x });
+          var rid = x.id; if (k === 'invoices' || k === 'receipts') { rid = null; for (var q in RAW[k]) if (RAW[k][q].no === x.no) { rid = q; break; } rid = rid || x.id; }
+          ups.push({ coll: k, fl: true, rec: FL[k].a(x, RAW[k][rid] ? cp(RAW[k][rid]) : { id: rid }, ctx, snap.fl[k][x.id] ? JSON.parse(snap.fl[k][x.id]) : null), web: x });
         });
         Object.keys(snap.fl[k]).forEach(function (id) { if (!seen[id] && RAW[k][id]) ups.push({ coll: k, fl: true, rec: cp(RAW[k][id]), del: true, id: id }); });
       });
@@ -24134,6 +24221,7 @@ if (!window.FMS_REAL) fmsMain();
         if (res.error && u.coll === 'bookings' && res.error.code === '23505') { r.isNew = true; return save(u); }
         if (res.error) {
           var denied = res.error.code === '42501' || /row-level security|permission/i.test(res.error.message || '');
+          u.login = false;
           toast('e:' + u.coll, denied ? 'Your role cannot change ' + noun(u.coll === 'customers' ? 'people' : u.coll) + '. It is kept on this screen only.' : 'Could not save (' + res.error.message + ').', 'bad');
           markDone(u); return;
         }
@@ -24149,6 +24237,7 @@ if (!window.FMS_REAL) fmsMain();
       else if (u.coll === 'cars') snap.car[u.web.id] = vCar(u.web);
       else if (u.coll === 'expenses') { if (u.gone) delete snap.e[u.gone]; else snap.e[u.web.id] = vExp(u.web); }
       else if (u.coll === 'bankIns') snap.bi[u.web.id] = vBankIn(u.web);
+      else if (u.coll === 'staff') { snap.tm[u.sid] = u.view; if (u.login) setLogin(u.sid, u.rec); }
       else if (u.fl) { if (u.del) delete snap.fl[u.coll][u.id]; else snap.fl[u.coll][u.web.id] = FL[u.coll].v(u.web); }
       else if (u.coll === 'deductions' || u.coll === 'refunds') { /* the deposit snapshot was taken when the change was read */ }
       else if (u.del) delete snap.t[u.id]; else snap.t[u.web.id] = vTask(u.web);
