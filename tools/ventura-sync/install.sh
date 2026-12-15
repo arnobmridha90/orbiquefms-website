@@ -89,7 +89,7 @@ while read -r sum path; do
   mv "$dest.new" "$dest"
 done <<'SUMS'
 9beca80a891ef14d63a3d0c0d0b71ebcfb7b80986d10921e84fe0370a967f295 ventura-sync/ventura_sync.py
-6f0d67c297714cc98bc89b10d01a062281398f527a00ee2e95467fa73514a4db ventura-sync/ventura_writeback.py
+33ddf5a5d2b5eea67b6ec092d55ec2a2b1b23c506d3f5234f9b5a103226d64fd ventura-sync/ventura_writeback.py
 4de15da4c61dc132f4fb9ab763063e693d521a80fd0e87943b9a453dd4c19d6c ventura-sync/vendor/PyMySQL-1.1.1-py3-none-any.whl
 325d2986f7b2b238b97b52cf69d71e6ad8bb64b001a472fc09800356b5c82f88 ventura-import/ventura_export.py
 SUMS
