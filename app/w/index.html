@@ -22629,7 +22629,7 @@ if (!window.FMS_REAL) fmsMain();
       var total = NUM(j.cost) || (NUM(j.parts) + NUM(j.labour) + NUM(j.tax));
       return { id: j.id, car: j.car, type: j.type || 'Other', title: j.note || j.type || 'Service', status: j.status === 'done' ? 'Done' : j.status === 'cancelled' ? 'Cancelled' : j.status === 'in' ? 'In the workshop' : 'Planned',
         date: DT(j.at), plannedFor: null, vendor: j.vendor || null, odo: j.km || null, lines: (j.items && j.items.length ? j.items : [{ what: j.note || j.type, type: j.type, qty: 1, price: total, partNo: '' }]).map(function (l) { return { what: l.what || l.name || '', type: l.type || j.type, qty: l.qty || 1, price: NUM(l.price || l.amount), partNo: l.partNo || '' }; }),
-        tax: NUM(j.tax), invoiceNo: j.vendorInvoiceNo || '', paid: j.paidStatus === 'paid', paidOn: DT(j.paidOn), warranty: DT(j.warrantyUntil), booking: codeOf[j.booking] || null, charge: NUM(j.recoverable), note: j.note || '', files: (j.files || []).map(fileObj),
+        tax: NUM(j.tax), invoiceNo: j.vendorInvoiceNo || '', paid: j.paidStatus === 'paid', paidOn: DT(j.paidOn), warranty: DT(j.warrantyUntil), booking: codeOf[j.booking] || null, charge: NUM(j.recoverable), note: j.note || '', files: (j.files || []).map(function (f) { return fileObj(f && f.file ? f.file : f); }).filter(Boolean),
         by: nameOf(j.by), at: DT(j.created), inAt: DT(j.startedAt), backAt: DT(j.backAt), block: false, doneAt: j.status === 'done' ? DT(j.at) : null, total: total };
     });
     d.downtime = (colls.downtime || []).map(function (x) { return { id: x.id, car: x.car, reason: x.reason || 'Other', from: DT(x.from), to: DT(x.to), job: x.job || null, note: x.note || '', back: !!x.back }; });
@@ -22714,7 +22714,7 @@ if (!window.FMS_REAL) fmsMain();
     return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + 'T' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes()) + ':' + p2(t.getUTCSeconds()) + '+08:00';
   }
   var dayMY = function (v) { var s = isoMY(v); return s ? s.slice(0, 10) : null; };
-  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
+  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', papers: 'papers', summons: 'summons', jobs: 'jobs', instalments: 'instalments', vendors: 'vendors', downtime: 'downtime', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
   var QT_WEB = ['at', 'start', 'end', 'by', 'booking', 'sent', 'updatedAt'];
   var fpath = function (f) { return !f ? '' : f.path ? f.path : f.dataUrl ? f.dataUrl.length + ':' + (f.name || '') : f.url || ''; };
   function vCar(c) {
@@ -22743,6 +22743,41 @@ if (!window.FMS_REAL) fmsMain();
     return JSON.stringify({ ded: (z.deductions || []).filter(function (k) { return !k.fromPayment; }).map(function (k) { return [k.kind || 'Other', +k.amount || 0, k.note || '']; }),
       refund: r ? [r.method || '', +r.amount || 0, isoMY(r.at), r.ref || '', fpath(r.slip), r.by || ''] : null });
   }
+  /* fleet kinds saved one record at a time: what is compared, and how the web record is put back into the stored one */
+  var FL = {
+    papers: { v: function (p) { return JSON.stringify([p.car, p.kind || '', p.name || '', dayMY(p.until), dayMY(p.issued), p.provider || '', +p.cost || 0, p.ref || '', +p.warnDays || 30, p.note || '', fpath(p.file)]); },
+      a: function (p, r, c) { r.car = p.car; r.type = p.kind || 'Other'; r.title = p.name || r.type; r.until = dayMY(p.until); r.issued = dayMY(p.issued); r.insurer = p.provider || ''; r.cost = +p.cost || 0;
+        r.ref = p.ref || ''; r.warnDays = +p.warnDays || 30; r.note = p.note || ''; r.photo = c.fileRef(p.file) || null; return r; } },
+    summons: { v: function (x) { return JSON.stringify([x.authority, x.notice, x.plate, x.car, isoMY(x.at), x.offence, x.speed, x.limit, x.place, +x.fine || 0, +x.fee || 0, +x.asked || 0, x.booking, fpath(x.picture), x.status, isoMY(x.paidOn), x.reason || '', isoMY(x.chargedAt), x.note || '', x.payment || null]); },
+      a: function (x, r, c) { r.authority = x.authority || 'Other'; r.notice = x.notice || ''; r.plate = x.plate || ''; r.car = x.car || null; r.at = isoMY(x.at); r.offence = x.offence || '';
+        r.speed = x.speed || x.limit ? { actual: +x.speed || null, limit: +x.limit || null } : null; r.place = x.place || ''; r.amount = +x.fine || 0; r.adminFee = +x.fee || 0; r.chargedAmt = +x.asked || 0;
+        r.booking = x.booking ? c.idOfCode(x.booking) : null; r.photo = c.fileRef(x.picture) || null; r.status = x.status || 'Needs a booking'; r.paidAt = isoMY(x.paidOn); r.reason = x.reason || '';
+        r.chargedAt = isoMY(x.chargedAt); r.note = x.note || ''; r.paymentId = x.payment || null; r.created = r.created || isoMY(x.addedAt || new Date()); r.by = r.by || c.meId; return r; } },
+    jobs: { v: function (j) { return JSON.stringify([j.car, j.type, j.title, j.status, isoMY(j.date), j.vendor, j.odo, j.lines, +j.tax || 0, j.invoiceNo || '', !!j.paid, dayMY(j.paidOn), dayMY(j.warranty), j.booking, +j.charge || 0, j.note || '', (j.files || []).map(fpath), isoMY(j.inAt), isoMY(j.backAt)]); },
+      a: function (j, r, c, old) {
+        var lines = j.lines || [], sum = lines.reduce(function (t, l) { return t + (+l.qty || 1) * (+l.price || 0); }, 0);
+        r.car = j.car; r.type = j.type || 'Other'; r.note = j.note || (j.title !== j.type ? j.title : '') || ''; r.status = { Done: 'done', Cancelled: 'cancelled', 'In the workshop': 'in' }[j.status] || 'planned';
+        r.at = isoMY(j.date) || r.at; r.vendor = j.vendor || null; r.km = j.odo ? +j.odo : null;
+        /* the cost lines and files are only rewritten when they changed here, so Ventura's parts/labour split stays as it was */
+        if (!old || JSON.stringify(old[7]) !== JSON.stringify(lines) || old[8] !== (+j.tax || 0)) {
+          r.items = lines.map(function (l) { return { what: l.what || '', type: l.type || j.type, qty: +l.qty || 1, price: +l.price || 0, partNo: l.partNo || '' }; });
+          r.tax = +j.tax || 0; r.parts = Math.round(sum * 100) / 100; r.labour = 0; r.cost = Math.round((sum + r.tax) * 100) / 100;
+        }
+        if (!old || JSON.stringify(old[16]) !== JSON.stringify((j.files || []).map(fpath))) {
+          var had = {}; (r.files || []).forEach(function (f) { if (f && f.file) had[String(f.file).replace(/^file:/, '')] = f; });
+          r.files = (j.files || []).map(function (f) { return f.path && had[f.path] ? had[f.path] : { kind: 'other', file: c.fileRef(f), caption: f.name || '' }; }).filter(function (f) { return f.file; });
+        }
+        r.vendorInvoiceNo = j.invoiceNo || ''; r.paidStatus = j.paid ? 'paid' : 'unpaid'; r.paidOn = dayMY(j.paidOn); r.warrantyUntil = dayMY(j.warranty);
+        r.booking = j.booking ? c.idOfCode(j.booking) : null; r.recoverable = +j.charge || 0; r.startedAt = isoMY(j.inAt); r.backAt = isoMY(j.backAt);
+        r.created = r.created || isoMY(j.at || new Date()); r.by = r.by || c.meId; return r; } },
+    instalments: { v: function (x) { return JSON.stringify([x.car, dayMY(x.due), +x.amount || 0, x.paid ? [dayMY(x.paid.on), +x.paid.amount || 0, x.paid.expense || null] : null]); },
+      a: function (x, r) { r.car = x.car; r.due = dayMY(x.due); r.amt = +x.amount || 0; r.paidAt = x.paid ? dayMY(x.paid.on) : null; r.paidAmt = x.paid ? +x.paid.amount || 0 : null; r.expenseId = x.paid ? x.paid.expense || null : null; return r; } },
+    vendors: { v: function (x) { return JSON.stringify([x.name, x.kind, x.phone, x.wa, x.email, x.address, x.notes, x.active !== false]); },
+      a: function (x, r) { r.name = x.name || ''; r.kind = x.kind || 'Other'; r.phone = x.phone || ''; r.wa = x.wa || ''; r.email = x.email || ''; r.address = x.address || ''; r.notes = x.notes || ''; r.active = x.active !== false; return r; } },
+    downtime: { v: function (x) { return JSON.stringify([x.car, x.reason, isoMY(x.from), isoMY(x.to), x.job || null, x.note || '', !!x.back]); },
+      a: function (x, r) { r.car = x.car; r.reason = x.reason || 'Other'; r.from = isoMY(x.from); r.to = isoMY(x.to); r.job = x.job || null; r.note = x.note || ''; r.back = !!x.back; return r; } }
+  };
+  var FL_KINDS = Object.keys(FL);
   function vQuote(q) { var o = {}; Object.keys(q).sort().forEach(function (k) { var v = q[k]; o[k] = v instanceof Date ? isoMY(v) : v; }); return JSON.stringify(o); }
 
   /* what of each web record we save: a plain picture, compared before and after */
@@ -22765,18 +22800,19 @@ if (!window.FMS_REAL) fmsMain();
   function vTask(t) { return JSON.stringify({ name: t.name || '', type: t.type || '', at: isoMY(t.at), status: t.status || '', agents: (t.agents || []).join(','), booking: t.booking || null, note: t.note || '' }); }
 
   function setupSaving(B, d, org, ws, colls, blobs) {
-    var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'settings', 'expenses', 'bankIns', 'deductions', 'refunds'];
+    var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'settings', 'expenses', 'bankIns', 'deductions', 'refunds'].concat(FL_KINDS);
     var st = blobs.settings || {}, staff = colls.staff || [];
-    var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'expenses', 'bankIns', 'deductions', 'refunds'].forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
+    var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'expenses', 'bankIns', 'deductions', 'refunds'].concat(FL_KINDS).forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
     var idOfCode = function (code) { for (var id in RAW.bookings) if (RAW.bookings[id].code === code) return id; return null; };
     var staffId = function (name) { var s = staff.filter(function (x) { return x.name === name || x.id === name; })[0]; return s ? s.id : null; };
     var meId = (S.user || {})[B.id] || ws.staffId;
     var meName = function () { var s = staff.filter(function (x) { return x.id === meId; })[0]; return s ? s.name : ''; };
-    var snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, e: {}, bi: {}, dep: {}, set: null }, busy = false, again = false, timer = null, quiet = false, said = {};
+    var snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, e: {}, bi: {}, dep: {}, fl: {}, set: null }, busy = false, again = false, timer = null, quiet = false, said = {};
     SV = { d: d, B: B };
 
     function takeSnap() {
-      snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, e: {}, bi: {}, dep: {}, set: vSettings(d, B) };
+      snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, e: {}, bi: {}, dep: {}, fl: {}, set: vSettings(d, B) };
+      FL_KINDS.forEach(function (k) { snap.fl[k] = {}; (d[k] || []).forEach(function (x) { snap.fl[k][x.id] = FL[k].v(x); }); });
       d.cars.forEach(function (c) { snap.car[c.id] = vCar(c); });
       (d.expenses || []).forEach(function (e) { snap.e[e.id] = vExp(e); });
       (d.bankIns || []).forEach(function (b) { snap.bi[b.id] = vBankIn(b); });
@@ -22800,7 +22836,7 @@ if (!window.FMS_REAL) fmsMain();
           if (writable.indexOf('settings') >= 0 || writable.indexOf('cars') >= 0) { clearTimeout(timer); timer = setTimeout(flush, 400); }
           return;
         }
-        toast('ro:' + e.coll, B.mirror ? 'Not saved: ' + noun(e.coll) + ' changes are still made in ' + (B.mirror.from || 'the other system') + '. Bookings, payments, customers and tasks are saved here.' : 'Not saved: this kind of change cannot be saved from the computer yet.');
+        toast('ro:' + e.coll, B.mirror ? 'Not saved: ' + noun(e.coll) + ' changes are not saved here yet.' : 'Not saved: this kind of change cannot be saved from the computer yet.');
         return;
       }
       if (e.coll === 'bookings' && e.op === 'remove') { toast('del', 'Deleting a booking is not saved. Set it to Cancelled instead.'); return; }
@@ -23016,6 +23052,16 @@ if (!window.FMS_REAL) fmsMain();
         var list = depUps(z, snap.dep[z.booking]); snap.dep[z.booking] = vd;
         list.forEach(function (u) { ups.push(u); });
       });
+      var ctx = { idOfCode: idOfCode, fileRef: fileRef, meId: meId };
+      FL_KINDS.forEach(function (k) {
+        if (writable.indexOf(k) < 0) return;
+        var seen = {};
+        (d[k] || []).forEach(function (x) {
+          if (!x.id) return; seen[x.id] = 1; var v = FL[k].v(x); if (snap.fl[k][x.id] === v) return;
+          ups.push({ coll: k, fl: true, rec: FL[k].a(x, RAW[k][x.id] ? cp(RAW[k][x.id]) : { id: x.id }, ctx, snap.fl[k][x.id] ? JSON.parse(snap.fl[k][x.id]) : null), web: x });
+        });
+        Object.keys(snap.fl[k]).forEach(function (id) { if (!seen[id] && RAW[k][id]) ups.push({ coll: k, fl: true, rec: cp(RAW[k][id]), del: true, id: id }); });
+      });
       if (writable.indexOf('settings') >= 0 && vSettings(d, B) !== snap.set && ['owner', 'manager'].indexOf(B.memberRole) >= 0) ups.push({ coll: 'settings', blob: true, rec: settingsBlob() });
       if (!ups.length) { busy = false; return; }
       /* customers first, so a new booking's customer is there before it */
@@ -23059,6 +23105,7 @@ if (!window.FMS_REAL) fmsMain();
       else if (u.coll === 'cars') snap.car[u.web.id] = vCar(u.web);
       else if (u.coll === 'expenses') { if (u.gone) delete snap.e[u.gone]; else snap.e[u.web.id] = vExp(u.web); }
       else if (u.coll === 'bankIns') snap.bi[u.web.id] = vBankIn(u.web);
+      else if (u.fl) { if (u.del) delete snap.fl[u.coll][u.id]; else snap.fl[u.coll][u.web.id] = FL[u.coll].v(u.web); }
       else if (u.coll === 'deductions' || u.coll === 'refunds') { /* the deposit snapshot was taken when the change was read */ }
       else if (u.del) delete snap.t[u.id]; else snap.t[u.web.id] = vTask(u.web);
     }

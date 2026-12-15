@@ -26,6 +26,7 @@ Config file (KEY=VALUE lines, root/sync-user only, chmod 600):
     FILE_BUDGET_MB=300
 """
 import argparse
+from collections import defaultdict
 import base64
 import fcntl
 import hashlib
@@ -400,10 +401,87 @@ def run(cfg, dry):
              missing, time.time() - t0))
 
 
+def verify(cfg):
+    """--verify: reads Ventura (read-only) and FMS and says whether anything in Ventura is missing from FMS.
+    Changes nothing on either side."""
+    import decimal, random
+    st = load_state(cfg['STATE_DIR'])
+    fms = FMS(cfg)
+    fms.hello()
+    conn = connect(cfg)
+    try:
+        d = ventura_export.export(conn, 'VEN')
+    finally:
+        conn.close()
+    C = ventura_writeback.rename_ids(d['collections'], st.get('idmap', {})) if cfg.get('TWO_WAY') == '1' else d['collections']
+    have, step = {}, 1000
+    while True:
+        part = fms.call('GET', '/rest/v1/records?org_id=eq.%s&select=coll,id,deleted,data&order=coll.asc,id.asc&limit=%d&offset=%d'
+                        % (fms.org, step, sum(len(v) for v in have.values()))) or []
+        for r in part:
+            have.setdefault(r['coll'], {})[r['id']] = r
+        if len(part) < step:
+            break
+    lost, bad = 0, []
+    print('%-18s %8s %8s %8s %8s' % ('kind', 'Ventura', 'FMS', 'missing', 'differs'))
+    for coll in sorted(C):
+        rows, f = C[coll], have.get(coll, {})
+        miss = [r['id'] for r in rows if r['id'] not in f or f[r['id']]['deleted']]
+        diff = [r['id'] for r in rows if r['id'] in f and not f[r['id']]['deleted'] and fp(f[r['id']]['data']) != fp(r)]
+        live = sum(1 for x in f.values() if not x['deleted'])
+        print('%-18s %8d %8d %8d %8d' % (coll, len(rows), live, len(miss), len(diff)))
+        lost += len(miss)
+        if miss:
+            bad.append('%s missing in FMS: %s' % (coll, ', '.join(miss[:8])))
+    # money: every payment line and every expense, Ventura against what FMS holds
+    def pay_total(bookings, get):
+        t = defaultdict(decimal.Decimal)
+        for b in bookings:
+            for p in get(b).get('payments') or []:
+                if not p.get('voided'):
+                    for it in p.get('items') or []:
+                        t[it.get('kind')] += decimal.Decimal(str(it.get('amt') or 0))
+        return t
+    vb = pay_total(C.get('bookings', []), lambda b: b)
+    fb = pay_total([x for x in have.get('bookings', {}).values() if not x['deleted']], lambda b: b['data'])
+    money_ok = True
+    print('\n%-18s %14s %14s' % ('Money (RM)', 'Ventura', 'FMS'))
+    for k in sorted(set(vb) | set(fb), key=str):
+        flag = '' if vb[k] == fb[k] else '   <- not the same'
+        money_ok = money_ok and not flag
+        print('%-18s %14s %14s%s' % (k, '{:,.2f}'.format(vb[k]), '{:,.2f}'.format(fb[k]), flag))
+    ve = sum(decimal.Decimal(str(e.get('amt') or 0)) for e in C.get('expenses', []) if not e.get('voided'))
+    fe = sum(decimal.Decimal(str(x['data'].get('amt') or 0)) for x in have.get('expenses', {}).values() if not x['deleted'] and not x['data'].get('voided'))
+    flag = '' if ve == fe else '   <- not the same'
+    money_ok = money_ok and not flag
+    print('%-18s %14s %14s%s' % ('expenses', '{:,.2f}'.format(ve), '{:,.2f}'.format(fe), flag))
+    # files: every file Ventura has must have been uploaded; a sample is fetched back from FMS storage to prove it is there
+    files = d['files']
+    not_up = [f['path'] for f in files if f['path'] not in st.get('files', {})]
+    on_disk_missing = [p for p in not_up if p in st.get('missing', {})]
+    sample = random.sample([f['path'] for f in files if f['path'] in st.get('files', {})], min(40, len(files) - len(not_up)))
+    gone = []
+    for path in sample:
+        try:
+            fms.call('GET', '/storage/v1/object/company-files/%s/%s' % (fms.org, urllib.parse.quote(path)), headers={'Range': 'bytes=0-0'})
+        except Exception:
+            gone.append(path)
+    print('\nFiles: %d in Ventura, %d uploaded to FMS, %d still waiting, %d missing on Ventura\'s own disk; %d of %d checked in FMS storage are there'
+          % (len(files), len(files) - len(not_up), len(not_up) - len(on_disk_missing), len(on_disk_missing), len(sample) - len(gone), len(sample)))
+    for b in bad:
+        print(' - ' + b)
+    for g in gone[:10]:
+        print(' - file not found in FMS storage: ' + g)
+    ok = not lost and money_ok and not gone and len(not_up) == len(on_disk_missing)
+    print('\n' + ('NOTHING LOST: everything in Ventura is in FMS.' if ok else 'CHECK NEEDED: see the lines above (send them to Claude).'))
+    return ok
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--config', default='/etc/ventura-sync/env')
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--verify', action='store_true', help='compare Ventura with FMS and say whether anything is missing; changes nothing')
     a = ap.parse_args()
     cfg = read_config(a.config)
     os.makedirs(cfg['STATE_DIR'], exist_ok=True)
@@ -417,6 +495,8 @@ def main():
         os.nice(19)
     except OSError:
         pass
+    if a.verify:
+        sys.exit(0 if verify(cfg) else 1)
     try:
         run(cfg, a.dry_run)
     except Exception as e:  # one clear line for the log; the next run tries again
