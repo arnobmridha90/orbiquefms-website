@@ -218,6 +218,7 @@ class WriteBack:
 
     def problem(self, r, msg):
         d = r['data']
+        msg = readable(msg)
         self.problems.append({'at': dt.datetime.now(MYT).replace(microsecond=0).isoformat(), 'coll': r['coll'], 'id': r['id'],
                               'what': d.get('code') or d.get('name') or r['id'], 'by': self.who.get(r.get('updated_by')),
                               'error': msg[:300]})
@@ -357,6 +358,35 @@ class WriteBack:
         diff = changed(self.task_fields(t), self.task_fields(last))
         if diff and not self.dry:
             self.v.call('PATCH', '/api/task/admin/tasks/%d/' % tv, diff)
+
+
+def readable(msg):
+    """'400 /api/admin/bookings/: {"car": ["This car is ..."]}' -> 'This car is ...' (several refusals joined with ' | ')."""
+    out = []
+    for part in str(msg).split(' | '):
+        m = re.search(r'(\{.*\}|\[.*\])\s*$', part)
+        try:
+            j = json.loads(m.group(1)) if m else None
+        except ValueError:
+            j = None
+        if j is None:
+            out.append(part)
+            continue
+        texts = []
+
+        def walk(o):
+            if isinstance(o, str):
+                texts.append(o)
+            elif isinstance(o, list):
+                for x in o:
+                    walk(x)
+            elif isinstance(o, dict):
+                for k, v in o.items():
+                    if k not in ('code',):
+                        walk(v)
+        walk(j)
+        out.append(' '.join(texts) or part)
+    return ' | '.join(out)
 
 
 MULTIPART = 'multipart/form-data; boundary=fmsSyncBoundary7MA4YWxk'
