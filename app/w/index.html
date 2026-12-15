@@ -22992,10 +22992,13 @@ if (!window.FMS_REAL) fmsMain();
     var d = convert(B, colls, blobs);
     B.data = d; B.custom = true;
     var logo = d.company.logo; d.company.logo = null;
-    loading('Loading photos and documents…');
+    /* open the app straight away; photo and document links are fetched in the background and the screen redraws once they arrive */
+    run(B, d, org, ws, ctx, colls, blobs);
     signAll(function () {
-      if (logo && logo.dataUrl) { B.logoImg = logo.dataUrl; B.mark = '<img src="' + logo.dataUrl + '" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff">'; }
-      run(B, d, org, ws, ctx, colls, blobs);
+      var gotLogo = !!(logo && logo.dataUrl);
+      if (gotLogo) { B.logoImg = logo.dataUrl; B.mark = '<img src="' + logo.dataUrl + '" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff">'; }
+      if (window.UI && UI.isDirty && UI.isDirty()) return; /* never redraw over something half-typed; the links are kept for the next redraw */
+      try { if (gotLogo) render(); else emit('data', { coll: 'refresh', op: 'files' }); } catch (e) { console.warn('redraw after links', e); }
     });
   }
   function run(B, d, org, ws, ctx, colls, blobs) {
