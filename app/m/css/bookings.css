@@ -132,3 +132,13 @@
 .bk-money-card .bk-depleft small { color: var(--muted); font-size: 12px; }
 .banner .bk-openclash { display: flex; margin-top: 8px; min-height: 40px; white-space: normal; text-align: left; }
 .bk-more { width: 100%; margin: 10px 0 4px; }
+
+/* each part of the booking and what is still due for it (booking page, and the Bookings list when the money line is tapped) */
+.bk-parts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0 4px; }
+.bk-part { display: flex; flex-direction: column; align-items: center; min-width: 84px; padding: 6px 10px; border-radius: 10px; font-size: 12px; line-height: 1.3; background: var(--card); border: 1px solid var(--line); }
+.bk-part b { font-weight: 600; color: var(--muted); }
+.bk-part .money { font-weight: 700; color: var(--text); }
+.bk-part small { font-weight: 600; }
+.bk-part.due small { color: var(--bad); }
+.bk-part.ok small { color: var(--ok); }
+.bk-money { cursor: pointer; }

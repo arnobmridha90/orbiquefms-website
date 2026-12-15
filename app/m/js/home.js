@@ -133,6 +133,7 @@ VIEWS.home = function () {
 
   /* quick actions */
   var qa = [];
+  if (txKinds().length > 1) qa.push(['js:tx', 'cash', 'Transactions']);
   if (can('bookings.create')) qa.push(['#new', 'plus', 'New booking']);
   if (can('bookings.view')) qa.push(['#availability', 'search', 'Check availability']);
   if (can('billing.record_payment')) qa.push(['js:slip', 'receipt', 'Upload slip']);
@@ -196,9 +197,39 @@ VIEWS.home = function () {
       if (k === 'slip') { if (typeof Pay !== 'undefined' && Pay.slip) Pay.slip(null); else comingSoon('Upload slip'); }
       else if (k === 'expense') { if (typeof Expenses !== 'undefined') Expenses.add({}); else comingSoon('Add expense'); }
       else if (k === 'bankin') BankIn.open({ staff: S.me });
+      else if (k === 'tx') Transactions();
     }; });
   } };
 };
+/* Transactions (as in Ventura, 2026-12-15): one place to record a booking payment, a payment slip, staff income, an expense,
+   a deposit refund or a bank-in. Step 1 asks what it is; step 2 opens the usual form for it, so all its rules apply. */
+function txKinds() {
+  var bankOk = can('expenses.add') || can('expenses.staff_reports_all');
+  return [
+    can('billing.record_payment') && typeof Pay !== 'undefined' ? ['pay', 'cash', 'Booking payment', 'Money from a customer for a booking'] : null,
+    can('billing.record_payment') && typeof Pay !== 'undefined' && Pay.slip ? ['slip', 'receipt', 'Upload payment slip', 'A transfer slip: it reads the amount for you'] : null,
+    can('expenses.add') && typeof Expenses !== 'undefined' ? ['income', 'key', 'Staff income', 'A delivery, return or companion fee you earned'] : null,
+    can('expenses.add') && typeof Expenses !== 'undefined' ? ['expense', 'tag', 'Expense', 'Fuel, wash, toll, parking, repairs and more'] : null,
+    can('billing.record_payment') && typeof Deposit !== 'undefined' ? ['refund', 'cash', 'Deposit refund', 'Return a customer’s deposit'] : null,
+    bankOk && typeof BankIn !== 'undefined' ? ['bankin', 'bank', 'Bank in cash', 'Cash you hold paid into the bank'] : null
+  ].filter(Boolean);
+}
+function Transactions() {
+  var ks = txKinds();
+  sheet(sheetHead('Transactions', 'What are you recording?') + '<div class="list tx-list">' + ks.map(function (k) {
+    return '<button type="button" class="row tx-row" data-tx="' + k[0] + '">' + I(k[1]) + '<div class="grow"><div class="t1">' + esc(k[2]) + '</div><div class="t2">' + esc(k[3]) + '</div></div>' + CHEV + '</button>';
+  }).join('') + '</div>', function () {
+    $$('[data-tx]').forEach(function (el) { el.onclick = function () {
+      var k = el.dataset.tx; closeSheet(true); setTimeout(function () {
+      if (k === 'pay') Pickers.booking({ title: 'Payment for which booking?', filter: function (b) { return b.bookingStatus !== 'Cancelled'; }, onPick: function (b) { Pay.open(b.id); } });
+      else if (k === 'slip') Pay.slip(null);
+      else if (k === 'income' || k === 'expense') Expenses.add({});
+      else if (k === 'refund') Pickers.booking({ title: 'Refund the deposit of which booking?', filter: function (b) { return b.paymentStatus === 'Refund Pending' || (b.bookingStatus === 'Car Returned' && b.paymentStatus !== 'Deposit Refunded'); }, onPick: function (b) { Deposit.open(b.id); } });
+      else if (k === 'bankin') BankIn.open({ staff: S.me });
+      }, 30);
+    }; });
+  });
+}
 /* countdown ticks every 30 s while Home is on screen */
 setInterval(function () { $$('.hm-cd').forEach(function (el) { el.textContent = hmCountdown(+el.dataset.at); }); }, 30000);
 /* pull down at the top of Home to refresh */

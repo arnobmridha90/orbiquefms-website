@@ -7,13 +7,16 @@
 #   bash install.sh --start    one real run now, then every 5 minutes from cron
 #   bash install.sh --stop     stops the 5-minute runs (FMS keeps what it has)
 #   bash install.sh --remove   stops it and removes the program, its settings and the read-only MySQL login
+#   bash install.sh --two-way  also write changes staff make in FMS (bookings, payments, customers, tasks) into Ventura,
+#                              through Ventura's own admin API with a Ventura staff login made for the sync (asks for it)
+#   bash install.sh --one-way  back to one way (FMS changes are no longer written into Ventura)
 #
 # It never changes Ventura's app, code, database tables or files. The only things it adds on this server:
 #   /opt/ventura-sync (program), /etc/ventura-sync (settings, root only), /var/lib/ventura-sync (what was sent),
 #   /etc/cron.d/ventura-sync (only after --start), /var/log/ventura-sync.log, MySQL login 'fms_sync' (SELECT only).
 set -u -o pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run it as root (or with sudo)."; exit 1; }
-COMMIT=053f224d7f146d202aa697e250bb63554b423f42
+COMMIT=60efb37fe88d152886718c39e1e13efbbd47c354
 RAW=https://raw.githubusercontent.com/arnobmridha90/orbiquefms-website/$COMMIT/tools
 DIR=/opt/ventura-sync; CONF=/etc/ventura-sync; STATE=/var/lib/ventura-sync
 PY="/usr/bin/python3 -I $DIR/ventura-sync/ventura_sync.py --config $CONF/env"
@@ -30,6 +33,27 @@ case "${1:-}" in
     chmod 644 /etc/cron.d/ventura-sync
     echo "STARTED: it now runs every 5 minutes. Progress: tail /var/log/ventura-sync.log"; exit 0 ;;
   --stop)  rm -f /etc/cron.d/ventura-sync; echo "STOPPED (FMS keeps what it has)."; exit 0 ;;
+  --two-way)
+    [ -s $CONF/env ] || { echo "Run bash $0 first."; exit 1; }
+    read -r -p "Ventura admin address [https://admin.venturacars.my]: " API; API=${API:-https://admin.venturacars.my}
+    read -r -p "Ventura username made for the sync (Owner role): " VU
+    read -r -s -p "Its password (not shown): " VP; echo
+    [ -n "$VU" ] && [ -n "$VP" ] || { echo "FAILED: username and password are both needed"; exit 1; }
+    sed -i '/^TWO_WAY=/d;/^VENTURA_API=/d;/^VENTURA_USER=/d;/^VENTURA_PASSWORD=/d' $CONF/env
+    (umask 077; printf 'TWO_WAY=1\nVENTURA_API=%s\nVENTURA_USER=%s\nVENTURA_PASSWORD=%s\n' "$API" "$VU" "$VP" >> $CONF/env); unset VP
+    code=$(/usr/bin/python3 -I -c '
+import json, sys, urllib.request, urllib.error
+c = dict(l.rstrip("\n").split("=", 1) for l in open(sys.argv[1]) if "=" in l and not l.startswith("#"))
+r = urllib.request.Request(c["VENTURA_API"].rstrip("/") + "/api/auth/token/", json.dumps({"username": c["VENTURA_USER"], "password": c["VENTURA_PASSWORD"]}).encode(), {"Content-Type": "application/json"})
+try:
+    print(urllib.request.urlopen(r, timeout=30).status)
+except urllib.error.HTTPError as e:
+    print(e.code)
+except Exception:
+    print("no-answer")' $CONF/env)
+    [ "$code" = 200 ] || { echo "FAILED: Ventura did not accept that login (answer $code). Nothing else changed; run --two-way again."; sed -i '/^TWO_WAY=/d' $CONF/env; exit 1; }
+    echo "TWO-WAY ON: from the next run (within 5 minutes) changes made in FMS go into Ventura. Log: tail /var/log/ventura-sync.log"; exit 0 ;;
+  --one-way) sed -i '/^TWO_WAY=/d' $CONF/env; echo "ONE-WAY again: FMS changes are no longer written into Ventura."; exit 0 ;;
   --remove)
     rm -f /etc/cron.d/ventura-sync; rm -rf $DIR $CONF $STATE
     q "DROP USER IF EXISTS 'fms_sync'@'localhost';" && echo "REMOVED: program, settings and the read-only login are gone."; exit 0 ;;
@@ -48,7 +72,8 @@ while read -r sum path; do
   echo "$sum  $dest.new" | sha256sum -c --quiet || { echo "FAILED: $path is not the expected file"; rm -f "$dest.new"; exit 1; }
   mv "$dest.new" "$dest"
 done <<'SUMS'
-912bebdfec87c1a474a1b6f6c62e3394cf9d5d478da2ad63b5f7d2a0eaef4660 ventura-sync/ventura_sync.py
+6b49ea252978173a60ead89726f6da101aa2cfe1181bb773d12534cba9782b3c ventura-sync/ventura_sync.py
+fabdedd4a4775ae2942247e6d44dcdc02c359473e6da2251bc24342ff48a5dbd ventura-sync/ventura_writeback.py
 4de15da4c61dc132f4fb9ab763063e693d521a80fd0e87943b9a453dd4c19d6c ventura-sync/vendor/PyMySQL-1.1.1-py3-none-any.whl
 1c3bb36378e377a16647a59af5cbb27b2acf4a103ee8b129c1a6bf4a763c7cb8 ventura-import/ventura_export.py
 SUMS

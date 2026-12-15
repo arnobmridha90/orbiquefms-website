@@ -132,8 +132,10 @@ var FMS_CLOUD = (function () {
       start();
       if (!logoMark()) signQueued();
       subscribe(w.id);
+      savePush();
       setTimeout(prefetchFiles, 1500);
-      if (MIRROR) setTimeout(function () { say(mirrorText()); }, 800);
+      if (MIRROR && !(MIRROR.writable || []).length) setTimeout(function () { say(mirrorText()); }, 800);
+      syncProblems((res[1].filter(function (b) { return b.key === 'syncProblems'; })[0] || { data: {} }).data.v);
       setInterval(function () { if (dirtyRemote && !SHEETS.length) { dirtyRemote = false; render(false, true); } }, 1500);
     }).catch(function (err) { signInScreen(start, 'Could not load your company: ' + (err.message || err), true); });
   }
@@ -157,15 +159,21 @@ var FMS_CLOUD = (function () {
   function cloudLoad() { var d = READY; S = d; usePrefs(d); return d; }
 
   /* ---------- writing changes back ---------- */
-  /* A company copied from another system (identity.mirror, e.g. Ventura's own app) is view-only here: the copy is refreshed
-     from that system every few minutes, so a change made here would be overwritten. The database refuses such writes too
-     (the company's status is 'paused'); this only explains it and puts the screen back as it was. */
+  /* A company copied from another system (identity.mirror, e.g. Ventura's own app) is refreshed from that system every few
+     minutes. With two-way sync (mirror.writable, a list of collections) changes to those collections are saved here and
+     written into the other system by the sync; everything else stays view-only. Without it the whole company is view-only.
+     The database enforces the same (can_write_coll); this explains it and puts the screen back as it was. */
   var MIRROR = null, mirrorWarned = 0;
   function mirrorText() {
     return 'View only: this data is copied from ' + (MIRROR.from || 'the company\u2019s own app') + ' every ' + (MIRROR.every || 'few minutes') + '. Make changes there.';
   }
-  function undoLocal() {
-    COLLS.forEach(function (c) { S[c] = Object.keys(snap[c]).map(function (id) { return JSON.parse(snap[c][id]); }); });
+  function canEdit(c) { return !MIRROR || (MIRROR.writable || []).indexOf(c) >= 0; }
+  function collChanged(c) {
+    var ids = {}; (S[c] || []).forEach(function (r) { ids[r.id] = 1; });
+    return (S[c] || []).some(function (r) { return snap[c][r.id] !== JSON.stringify(r); }) || Object.keys(snap[c]).some(function (id) { return !ids[id]; });
+  }
+  function undoLocal(only) {
+    COLLS.forEach(function (c) { if (!only || only.indexOf(c) >= 0) S[c] = Object.keys(snap[c]).map(function (id) { return JSON.parse(snap[c][id]); }); });
     if (blobSnap.settings) S.settings = JSON.parse(blobSnap.settings);
     sortLists(S);
   }
@@ -173,15 +181,17 @@ var FMS_CLOUD = (function () {
     if (MIRROR) {
       try { var keep0 = {}; LOCAL_ONLY.forEach(function (k) { keep0[k] = S[k]; }); localStorage.setItem('fms.local.' + CO, JSON.stringify(keep0)); } catch (x) {}
       clearTimeout(timer); timer = setTimeout(function () {
-        var changed = COLLS.some(function (c) {
-          var ids = {}; (S[c] || []).forEach(function (r) { ids[r.id] = 1; });
-          return (S[c] || []).some(function (r) { return snap[c][r.id] !== JSON.stringify(r); }) || Object.keys(snap[c]).some(function (id) { return !ids[id]; });
-        }) || (blobSnap.settings && JSON.stringify(S.settings) !== blobSnap.settings);
-        if (!changed) return;
-        undoLocal();
-        if (Date.now() - mirrorWarned > 4000) { mirrorWarned = Date.now(); say(mirrorText() + ' Your change was not kept.'); }
-        if (typeof render === 'function') render(false, true);
-      }, 200);
+        var moved = COLLS.filter(collChanged), settingsMoved = !!(blobSnap.settings && JSON.stringify(S.settings) !== blobSnap.settings);
+        var bad = moved.filter(function (c) { return !canEdit(c); }), good = moved.filter(canEdit);
+        if (bad.length || settingsMoved) {
+          undoLocal(bad);
+          /* side effects of an allowed change (a receipt, a log line) come back from the other system: only a change that
+             was all view-only gets the message */
+          if (!good.length && Date.now() - mirrorWarned > 4000) { mirrorWarned = Date.now(); say(mirrorText() + ' Your change was not kept.'); }
+          if (typeof render === 'function') render(false, true);
+        }
+        if (good.length) flush();
+      }, 350);
       return;
     }
     try { var keep = {}; LOCAL_ONLY.forEach(function (k) { keep[k] = S[k]; }); localStorage.setItem('fms.local.' + CO, JSON.stringify(keep)); } catch (x) {}
@@ -311,8 +321,39 @@ var FMS_CLOUD = (function () {
     for (var i = 0; i < ps.length; i += 500) sign(ps.slice(i, i + 500));
   }
 
+  /* ---------- phone notifications: tell the database where this phone gets pushes (supabase/migrations/0002_push.sql) ---------- */
+  function savePush() {
+    if (!ws || typeof PUSH === 'undefined') return;
+    var go = function (s) {
+      if (!s) return; var j = s.toJSON ? s.toJSON() : s;
+      sb.rpc('save_push_sub', { p_org: ws.id, p_endpoint: j.endpoint, p_keys: j.keys, p_ua: navigator.userAgent }).then(function (r) { if (r.error) console.warn('push', r.error.message); });
+    };
+    if (PUSH.sub) go(PUSH.sub);
+    else if (navigator.serviceWorker) navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager && reg.pushManager.getSubscription(); }).then(function (s) { if (s) { PUSH.sub = s; go(s); } }).catch(function () {});
+  }
+  if (typeof enablePush === 'function') {
+    var _enablePush = enablePush;
+    window.enablePush = function () { return Promise.resolve(_enablePush()).then(savePush); };
+  }
+
+  /* ---------- two-way sync: a change the other system refused comes back as a notification for whoever made it ---------- */
+  function syncProblems(list) {
+    if (!list || !list.length || !S) return;
+    var seen = {}; try { seen = JSON.parse(localStorage.getItem('fms.syncSeen') || '{}'); } catch (x) {}
+    list.forEach(function (p) {
+      var key = p.at + p.id; if (seen[key] || (p.by && p.by !== S.me) || Date.now() - new Date(p.at).getTime() > 3 * 864e5) return;
+      seen[key] = 1;
+      notify('change', 'Not saved in ' + (MIRROR && MIRROR.from || 'the other system') + ': ' + p.what, String(p.error || '').replace(/^\d+ \S+: /, '').slice(0, 160),
+        p.coll === 'bookings' ? '#booking/' + p.id : p.coll === 'tasks' ? '#task/' + p.id : '#inbox', { to: S.me });
+    });
+    try { localStorage.setItem('fms.syncSeen', JSON.stringify(seen)); } catch (x) {}
+  }
+
   /* ---------- other phones' changes ---------- */
   function subscribe(org) {
+    sb.channel('blobs-' + org).on('postgres_changes', { event: '*', schema: 'public', table: 'blobs', filter: 'org_id=eq.' + org }, function (m) {
+      if (m.new && m.new.key === 'syncProblems') syncProblems((m.new.data || {}).v);
+    }).subscribe();
     sb.channel('org-' + org).on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: 'org_id=eq.' + org }, function (m) {
       var row = m.new; if (!row || !row.coll || !S[row.coll]) return;
       var j = JSON.stringify(row.data);

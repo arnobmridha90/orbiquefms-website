@@ -133,7 +133,14 @@ function bkCard(b) {
     '<div class="bk-chips">' + statusChip(b) + payChip(b) + '</div>' +
     '<div class="bk-l3"><span class="car">' + carSVG(c.color, c.shape) + '</span><span class="bk-plate"><b>' + esc(c.plate || '') + '</b><small>' + esc(c.model || '') + '</small></span>' +
     '<span class="bk-dates"><span>' + bkWhen(b.start) + '</span><span>→ ' + bkWhen(b.end) + '</span></span></div>' +
-    (b.bookingStatus !== 'Cancelled' ? '<div class="bk-money">' + paidDueLine(b) + '</div>' : '') + '</a>';
+    (b.bookingStatus !== 'Cancelled' ? '<div class="bk-money" role="button" tabindex="0" aria-label="Show what is due for each part" onclick="bkPartsToggle(event,this,\'' + b.id + '\')">' + paidDueLine(b) + '</div>' : '') + '</a>';
+}
+/* Bookings list: tapping the money line shows each part (deposit, rental, ...) and what is still due, without opening the booking */
+function bkPartsToggle(ev, el, id) {
+  ev.preventDefault(); ev.stopPropagation();
+  var nx = el.nextElementSibling;
+  if (nx && nx.classList.contains('bk-parts')) { nx.remove(); return; }
+  var b = bk(id); if (b) el.insertAdjacentHTML('afterend', partsChips(b));
 }
 
 /* ---------------- filters sheet ---------------- */
@@ -429,7 +436,7 @@ VIEWS.booking = function (r) {
     '<button class="act" onclick="Share.wa(\'' + esc(cu.phone) + '\', \'\')">' + I('wa') + 'WhatsApp</button>' +
     (canEdit ? '<button class="act" onclick="editBk(\'' + b.id + '\')">' + I('edit') + (st === 'Car Returned' ? 'Note' : 'Change') + '</button>' : '<button class="act" onclick="document.getElementById(\'bkdocs\').scrollIntoView({behavior:\'smooth\'})">' + I('file') + 'Papers</button>') +
     '<button class="act" onclick="Docs.open(\'' + b.id + '\')">' + I('receipt') + 'Invoice</button></div>' +
-    '<div class="sec"><h2>Money</h2>' + dueTag + '</div>' + bkMoneyCard(b, p) + moneyBtns + bkDepositChip(b) +
+    '<div class="sec"><h2>Money</h2>' + dueTag + '</div>' + bkMoneyCard(b, p) + partsChips(b) + moneyBtns + bkDepositChip(b) +
     (pays.length && seeAmt ? '<div class="sec"><h2>Payments</h2><span class="small muted">Tap one to see or void it</span></div><div class="list">' + pays.map(function (x) {
       return '<button class="card2' + (x.voided ? ' muted' : '') + '" onclick="Pay.open(\'' + b.id + '\',{voidId:\'' + x.id + '\'})"><div class="c2-main"><div class="c2-t1">' + esc((x.items || []).map(function (i) { return i.kind; }).join(', ')) + (x.voided ? ' · voided' : '') + '</div><div class="c2-t2">' + dShort(x.at) + ', ' + hm(x.at) + ' · ' + esc(methodText(x.method)) + (x.cashTo ? ' to ' + esc(firstName(who(x.cashTo))) : '') + '</div></div><div class="c2-end money"' + (x.voided ? ' style="text-decoration:line-through"' : '') + '>' + rm(payTotal(x)) + '</div></button>';
     }).join('') + '</div>' : '') +
