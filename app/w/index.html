@@ -1839,6 +1839,20 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .bkx-cpb{margin-top:8px}
 .bkx-cpb .btn{min-height:40px}
 
+/* new booking in four pages */
+.bkx-steps{list-style:none;margin:0 0 4px;padding:0;display:flex;gap:6px;flex-wrap:wrap}
+.bkx-steps li{flex:1 1 0;min-width:120px}
+.bkx-steps button{width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#e3e6ea);border-radius:10px;background:#fff;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.bkx-steps .bkx-stn{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--bg2,#f1f3f5)}
+.bkx-steps .bkx-stn .ti,.bkx-steps .bkx-stn i{font-size:14px}
+.bkx-steps li.on button{border-color:var(--pri,#0F4C81);box-shadow:0 0 0 1px var(--pri,#0F4C81) inset}
+.bkx-steps li.on .bkx-stn{background:var(--pri,#0F4C81);color:#fff}
+.bkx-steps li.done .bkx-stn{background:var(--ok-bg,#e3f4ea);color:var(--ok,#1e7b45)}
+.bkx-steps .bkx-stl{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bkx-page{display:flex;flex-direction:column;gap:12px;min-width:0}
+.bkx-page[hidden]{display:none}
+@media (max-width:760px){.bkx-steps li{min-width:0}.bkx-steps .bkx-stl{display:none}.bkx-steps li.on .bkx-stl{display:inline}.bkx-steps li.on{flex:3 1 0}}
+
 /* ---- pages/calendar.css ---- */
 /* Calendar (cl-) */
 .pg-calendar .cl-card{overflow:hidden;--cl-left:208px}
@@ -2776,6 +2790,16 @@ button.dsh-legi:hover{background:var(--hover)}
 .exp-cfa .row{align-items:center}
 .pg-expenses .exp-float{display:flex;align-items:center;gap:6px}
 .pg-expenses .exp-float i{font-size:16px;color:var(--text3)}
+
+/* new expense in two pages */
+.exp-steps{list-style:none;margin:0 0 12px;padding:0;display:flex;gap:6px}
+.exp-steps li{flex:1;display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line,#e3e6ea);border-radius:10px;font-size:13px;font-weight:600;color:var(--mut,#5b6470)}
+.exp-steps li span{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--bg2,#f1f3f5)}
+.exp-steps li.on{border-color:var(--pri,#0F4C81);color:inherit}
+.exp-steps li.on span{background:var(--pri,#0F4C81);color:#fff}
+.exp-steps li.done span{background:var(--ok-bg,#e3f4ea);color:var(--ok,#1e7b45)}
+.exp-sum{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#e3e6ea);border-radius:10px;margin-bottom:12px}
+.exp-sum small{display:block;color:var(--mut,#5b6470)}
 
 /* ---- pages/faqs.css ---- */
 /* FAQs (builder 5) */
@@ -10066,6 +10090,10 @@ function bkLinkCopy(x, kind) {
   var label = { '': 'Booking form link copied', pdf: 'Agreement link copied', agent: 'Agent inspection link copied', customer: 'Customer inspection link copied' }[kind || ''];
   UI.copy(siteLink(x, kind || ''), { label: label });
 }
+var BK_STEPS = [['user', 'Customer'], ['car', 'Car and dates'], ['map-pin', 'Pick-up and return'], ['credit-card', 'Payment']];
+function bkStepsHtml(n) {
+  return '<ol class="bkx-steps" aria-label="New booking pages">' + BK_STEPS.map(function (s, k) { var m = k + 1; return '<li class="' + (m === n ? 'on' : m < n ? 'done' : '') + '"><button type="button" data-bkx-step="' + m + '"' + (m === n ? ' aria-current="step"' : '') + '><span class="bkx-stn">' + (m < n ? i('check') : m) + '</span><span class="bkx-stl">' + s[1] + '</span></button></li>'; }).join('') + '</ol>';
+}
 function bkIsPhone() { return !!(window.matchMedia && window.matchMedia('(max-width: 760px)').matches); }
 
 /* ---------------- invoices and receipts of a booking ---------------- */
@@ -10604,7 +10632,9 @@ function bkOpenBooking(code, prefill) {
     /* 7. documents */
     var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', '<div id="bkx-docs"></div>', { coll: true, shut: isNew, id: 'bkx-s-docs' });
     /* a new booking starts with the customer; an existing one with the car, the dates and the money (the usual edits) */
-    h += isNew ? hCust + hChk + hCar + hPrice + hHand + hPay + hFiles : hCar + hPrice + hHand + hCust + hPay + hFiles;
+    /* a new booking comes in four short pages (Customer, Car and dates, Pick-up and return, Payment); an existing one stays one page */
+    var pg = function (n, inner) { return '<div class="bkx-page" data-bkx-page="' + n + '"' + (n === 1 ? '' : ' hidden') + '>' + inner + '</div>'; };
+    h += isNew ? bkStepsHtml(1) + pg(1, hCust + hChk + hFiles) + pg(2, hCar + hPrice) + pg(3, hHand) + pg(4, hPay) : hCar + hPrice + hHand + hCust + hPay + hFiles;
     return h + '</div>';
   }
   /* handover fees recorded on this booking (from expenses): who recorded which fee */
@@ -10669,7 +10699,7 @@ function bkOpenBooking(code, prefill) {
       recalc(); liveRules();
     },
     dirty: function () { return dirty && !saved; },
-    foot: ro ? [{ label: 'Close', kind: 'o' }] : [{ label: 'Cancel', kind: 'o' }, { label: isNew ? 'Create' : 'Update', icon: 'check', onClick: function () { return save(); } }],
+    foot: ro ? [{ label: 'Close', kind: 'o' }] : isNew ? stepFoot(1) : [{ label: 'Cancel', kind: 'o' }, { label: 'Update', icon: 'check', onClick: function () { return save(); } }],
     onClose: function () { if (offData) offData(); if (onPage && S.page === 'bookings') CUR.ctx.setParams({ booking: '', action: '', customer: '', cust: '', car: '', start: '', end: '' }); }
   });
   BK_DR = dr;
@@ -10681,6 +10711,28 @@ function bkOpenBooking(code, prefill) {
   });
 
   function form() { return UI.form(dr.body.querySelector('.bkx-form')); }
+  /* ---- the four pages of a new booking: Next checks only the page being left; Create opens the page with the first mistake ---- */
+  var page = 1;
+  function stepFoot(n) {
+    return [{ label: 'Cancel', kind: 'o' }, { spacer: true }].concat(n > 1 ? [{ label: 'Back', kind: 'o', icon: 'chevron-left', onClick: function () { goPage(page - 1); return false; } }] : [])
+      .concat(n < 4 ? [{ label: 'Next', kind: 'c', onClick: function () { nextPage(); return false; } }] : [{ label: 'Create', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
+  }
+  function pageOf(el) { var pgEl = el && el.closest('[data-bkx-page]'); return pgEl ? +pgEl.getAttribute('data-bkx-page') : 0; }
+  function goPage(n) {
+    if (!isNew || n < 1 || n > 4) return;
+    page = n;
+    dr.body.querySelectorAll('[data-bkx-page]').forEach(function (el) { el.hidden = +el.getAttribute('data-bkx-page') !== n; });
+    var st = dr.body.querySelector('.bkx-steps'); if (st) st.outerHTML = bkStepsHtml(n);
+    dr.setFoot(stepFoot(n));
+    var sc = dr.body.closest('.ui-drawer-b, .drawer-b') || dr.body; try { sc.scrollTop = 0; } catch (err) { /* ignore */ }
+    if (n === 2 || n === 4) recalc();
+  }
+  function nextPage() {
+    var r = calcNow(), miss = validate(r).filter(function (m) { return pageOf(wrapOf(m[0])) === page; });
+    if (page === 2 && !miss.length && r.s && r.e && !recalc()) miss = [[r.e <= r.s ? 'end' : 'car', r.e <= r.s ? 'Rental end cannot be before rental start' : 'Not free for these dates']];
+    if (miss.length) { UI.toast(miss.length === 1 ? miss[0][1] + '.' : 'Fill in the fields marked in red.', { tone: 'warn' }); showErrors(miss); return; }
+    goPage(page + 1);
+  }
   function field(k) { return dr.body.querySelector('.bkx-form [data-key="' + k + '"]'); }
   function setVal(k, val) { var el = field(k); if (el && val != null) el.value = val; }
   function drawBanner() { var b2 = dr.body.querySelector('.bkx-banner'); if (b2) b2.innerHTML = p && typeof cuBanner === 'function' ? cuBanner(p) : ''; }
@@ -10810,6 +10862,7 @@ function bkOpenBooking(code, prefill) {
   function showErrors(miss) {
     miss.forEach(function (m) { setErr(m[0], m[1]); });
     var first = miss[0], w = wrapOf(first[0]); if (!w) return;
+    if (isNew && pageOf(w) && pageOf(w) !== page) goPage(pageOf(w));
     var sec = w.closest('.bkx-sec'); if (sec) sec.classList.remove('shut');
     if (w.closest('.bkx-cdet')) setFold(false);
     try { w.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { w.scrollIntoView(); }
@@ -10962,6 +11015,7 @@ function bkOpenBooking(code, prefill) {
   dr.el.addEventListener('click', function (ev) {
     var t = ev.target, b2;
     if ((b2 = t.closest('[data-bkx-tog]'))) { b2.parentNode.classList.toggle('shut'); return; }
+    if ((b2 = t.closest('[data-bkx-step]'))) { var to = +b2.getAttribute('data-bkx-step'); if (to < page) goPage(to); else while (page < to) { var was = page; nextPage(); if (page === was) break; } return; }
     if ((b2 = t.closest('[data-bkx-cdet]'))) { var cs0 = dr.body.querySelector('#bkx-s-cust'); setFold(!(cs0 && cs0.classList.contains('bkx-cfold'))); return; }
     if ((b2 = t.closest('[data-bkx-cp]'))) { var cn = carNote, nb2 = dr.body.querySelector('#bkx-carnote'); carNote = null; if (nb2) { nb2.hidden = true; nb2.innerHTML = ''; } if (cn && b2.getAttribute('data-bkx-cp') === 'use') { fillCarPrices(cn); dirty = true; recalc(); UI.toast('Prices set to ' + cn.plate + '\'s: ' + UI.fmt.money(cn.rate) + '/day, deposit ' + UI.fmt.money(cn.deposit) + '.', { ms: 3000 }); } return; }
     if ((b2 = t.closest('[data-bkx-mt]'))) { var mid = b2.getAttribute('data-bkx-mt'); if (mid && custCtl) custCtl.set(mid); else { var m0 = custMatch(form()); notMatch = m0 ? m0.id : null; recalc(); } return; }
@@ -13752,7 +13806,7 @@ var EXP_LAST = null;
 function expSheet(rec, prefill) {
   var only = !rec && prefill && (prefill.only === 'income' || prefill.only === 'expense') ? prefill.only : null;
   var edit = !!rec, today = new Date(NOW().getFullYear(), NOW().getMonth(), NOW().getDate()), yest = new Date(today.getTime() - DAY), uid = (me() || {}).id;
-  var blank = function () { return { day: today, dayTouched: false, amount: '', cat: '', lines: [], car: '', booking: '', staff: '', method: 'Cash', own: false, paidTo: '', note: '', receipt: null, shrink: '', dup: '', rcErr: '', reading: false, readText: '', readTone: '', total: null, q: '', all: false }; };
+  var blank = function () { return { day: today, dayTouched: false, amount: '', cat: '', lines: [], car: '', booking: '', staff: '', method: 'Cash', own: false, paidTo: '', note: '', receipt: null, shrink: '', dup: '', rcErr: '', reading: false, readText: '', readTone: '', total: null, q: '', all: false, page: 1 }; };
   var st = Object.assign(blank(), rec ? { day: rec.day, dayTouched: true, amount: (Number(rec.amount) || 0).toFixed(2), cat: rec.cat, car: rec.car || '', booking: rec.booking || '', staff: rec.staff || '', method: rec.method || 'Cash', own: !!rec.own, paidTo: rec.paidTo || '', note: rec.note || '', receipt: rec.receipt } : {});
   if (!rec && prefill) {
     ['car', 'booking', 'paidTo', 'note', 'staff', 'method'].forEach(function (k) { if (prefill[k]) st[k] = prefill[k]; });
@@ -13817,6 +13871,13 @@ function expSheet(rec, prefill) {
     if (String(st.note).length > EXP_MAX_NOTE) bad.push('note');
     if (String(st.paidTo).length > EXP_MAX_PAYEE) bad.push('payee');
     return { miss: miss, bad: bad, clashes: clashes, lineErr: lineErr, ok: !miss.length && !bad.length && !clashes.length };
+  };
+  /* a new entry comes in two short pages: 1 the day and what it was for (with the receipt), 2 car, booking, paid with, paid to and note */
+  var two = !edit;
+  var p1Miss = function (c) { return c.miss.filter(function (m) { return m === 'the day' || m === 'what it was for' || m.indexOf('the amount') === 0; }); };
+  var p1Ok = function (c) { return !p1Miss(c).length && !Object.keys(c.lineErr).length && !c.bad.some(function (b) { return /^Tick at most/.test(b); }); };
+  var summaryHtml = function () {
+    return '<div class="exp-sum"><div class="grow"><b>' + esc(st.lines.map(function (l) { var c = expCat(l.cat); return c ? c.name : 'Expense'; }).join(', ')) + '</b><small>' + esc(UI.fmt.date(st.day)) + (st.receipt ? ' · receipt added' : '') + '</small></div><b class="num">' + UI.fmt.money(linesTotal()) + '</b>' + UI.btn('Change', { kind: 't', size: 'sm', attrs: { 'data-back': '1' } }) + '</div>';
   };
   var hint = function (c) { if (c.ok) return saved ? saved + ' saved so far.' : 'Ready to save.'; if (c.miss.length && (c.bad.length || c.clashes.length)) return 'To save, choose ' + expList(c.miss) + ', and fix what is marked in red.'; if (c.miss.length) return 'To save, choose ' + expList(c.miss) + '.'; return 'To save, fix what is marked in red.'; };
 
@@ -13897,9 +13958,13 @@ function expSheet(rec, prefill) {
   var body = function (el) {
     var h = '';
     if (edit) { var ed = expEditInfo(rec); if (ed.ok && ed.note) h += '<p class="exp-edit ok">' + i('clock') + esc(ed.note) + '</p>'; }
-    if (!edit) h += '<div data-rcp>' + receiptHtml() + '</div>';
-    h += dayHtml();
-    h += edit ? editKindHtml() : linesHtml();
+    if (two) h += '<ol class="exp-steps"><li class="' + (st.page === 1 ? 'on' : 'done') + '"><span>1</span>Day and what it was for</li><li class="' + (st.page === 2 ? 'on' : '') + '"><span>2</span>Car, booking and payment</li></ol>';
+    if (two && st.page === 1) {
+      h += '<div data-rcp>' + receiptHtml() + '</div>' + dayHtml() + linesHtml();
+      el.innerHTML = h; return;
+    }
+    if (two) h += summaryHtml();
+    else { h += dayHtml(); h += editKindHtml(); }
     if (paysStaff()) h += '<div data-stp></div>';
     h += overlapHtml();
     h += '<div data-carp></div>';
@@ -13936,6 +14001,8 @@ function expSheet(rec, prefill) {
   };
   var foot = function () {
     var c = check();
+    if (two && st.page === 1) { var m1 = p1Miss(c); return '<div class="exp-sf"><p class="b2" id="exp-hint" role="status">' + esc(m1.length ? 'Next: choose ' + expList(m1) + '.' : p1Ok(c) ? 'Next: the car, booking and how it was paid.' : 'Fix what is marked in red.') + '</p><div class="row gap8">' + UI.btn('Next', { attrs: { 'data-next': '1' } }) + '</div></div>'; }
+    if (two) return '<div class="exp-sf"><p class="b2' + (c.ok ? '' : c.miss.length ? '' : ' exp-errt') + '" id="exp-hint" role="status">' + esc(hint(c)) + '</p><div class="row gap8">' + UI.btn('Back', { kind: 'o', icon: 'chevron-left', attrs: { 'data-back': '1' } }) + UI.btn('Save', { icon: 'check', disabled: !c.ok, attrs: { 'data-save': '1' } }) + UI.btn('Save and add another', { kind: 'tonal', icon: 'plus', disabled: !c.ok, attrs: { 'data-save2': '1' } }) + '</div></div>';
     return '<div class="exp-sf"><p class="b2' + (c.ok ? '' : c.miss.length ? '' : ' exp-errt') + '" id="exp-hint" role="status">' + esc(hint(c)) + '</p><div class="row gap8">' + UI.btn(edit ? 'Save changes' : 'Save', { icon: 'check', disabled: !c.ok || (edit && sig() === start), attrs: { 'data-save': '1' } }) + (edit ? '' : UI.btn('Save and add another', { kind: 'tonal', icon: 'plus', disabled: !c.ok, attrs: { 'data-save2': '1' } })) + '</div></div>';
   };
   var dr = UI.drawer({ title: edit ? 'Change expense' : only === 'income' ? 'Record staff income' : 'Add expense', subtitle: edit ? rptExpName(rec) + ' · ' + UI.fmt.date(rec.day) : '', width: 520, body: body, foot: foot(),
@@ -14046,7 +14113,7 @@ function expSheet(rec, prefill) {
   var save = function (again, sure) {
     keep(dr.body);
     var c = check();
-    if (!c.ok) { UI.toast(c.clashes[0] || hint(c), { tone: 'warn' }); redraw(); return; }
+    if (!c.ok) { if (two && !p1Ok(c)) st.page = 1; UI.toast(c.clashes[0] || hint(c), { tone: 'warn' }); redraw(); return; }
     var b = bookingObj(), car = st.car || (b ? b.car.id : null);
     var base = { day: st.day, car: car || null, booking: noBooking() ? null : (st.booking || null), method: st.method, own: st.method !== 'Cash' && !!st.own, paidTo: st.paidTo.trim(), note: st.note.trim(), receipt: st.receipt };
     if (edit) {
@@ -14085,6 +14152,8 @@ function expSheet(rec, prefill) {
     if (t.closest('[data-cam]')) { pick(true); return; }
     if (t.closest('[data-paste]')) { pasteBtn(); return; }
     if (t.closest('[data-rmrc]')) { keep(dr.body); st.receipt = null; st.shrink = ''; st.dup = ''; st.total = null; st.readText = ''; st.reading = false; readTicket++; st.lines.forEach(function (l) { if (l.auto) { l.amount = ''; l.auto = false; } }); redraw(); return; }
+    if (t.closest('[data-next]')) { keep(dr.body); var c4 = check(); if (!p1Ok(c4)) { UI.toast(p1Miss(c4).length ? 'Choose ' + expList(p1Miss(c4)) + ' first.' : 'Fix what is marked in red first.', { tone: 'warn' }); return; } st.page = 2; dr.setBody(body); dr.body.scrollTop = 0; dr.setFoot(foot()); return; }
+    if (t.closest('[data-back]')) { keep(dr.body); st.page = 1; dr.setBody(body); dr.body.scrollTop = 0; dr.setFoot(foot()); return; }
     if (t.closest('[data-save]')) { save(false); return; }
     if (t.closest('[data-save2]')) { save(true); return; }
   });
@@ -22828,7 +22897,7 @@ if (!window.FMS_REAL) fmsMain();
 
     /* changes to kinds this screen cannot save */
     on('data', function (e) {
-      if (quiet || !e || !e.coll) return;
+      if (quiet || !e || !e.coll || e.coll === 'refresh') return;
       var raw = WEB_TO_RAW[e.coll];
       if (!raw || writable.indexOf(raw) < 0) {
         if (['activity', 'notifications', 'staffMsgLog', 'receipts', 'invoices'].indexOf(e.coll) >= 0) {

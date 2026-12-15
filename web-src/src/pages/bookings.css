@@ -275,3 +275,17 @@
 #bkx-lic .alert{margin-bottom:10px}
 .bkx-cpb{margin-top:8px}
 .bkx-cpb .btn{min-height:40px}
+
+/* new booking in four pages */
+.bkx-steps{list-style:none;margin:0 0 4px;padding:0;display:flex;gap:6px;flex-wrap:wrap}
+.bkx-steps li{flex:1 1 0;min-width:120px}
+.bkx-steps button{width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#e3e6ea);border-radius:10px;background:#fff;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.bkx-steps .bkx-stn{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--bg2,#f1f3f5)}
+.bkx-steps .bkx-stn .ti,.bkx-steps .bkx-stn i{font-size:14px}
+.bkx-steps li.on button{border-color:var(--pri,#0F4C81);box-shadow:0 0 0 1px var(--pri,#0F4C81) inset}
+.bkx-steps li.on .bkx-stn{background:var(--pri,#0F4C81);color:#fff}
+.bkx-steps li.done .bkx-stn{background:var(--ok-bg,#e3f4ea);color:var(--ok,#1e7b45)}
+.bkx-steps .bkx-stl{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bkx-page{display:flex;flex-direction:column;gap:12px;min-width:0}
+.bkx-page[hidden]{display:none}
+@media (max-width:760px){.bkx-steps li{min-width:0}.bkx-steps .bkx-stl{display:none}.bkx-steps li.on .bkx-stl{display:inline}.bkx-steps li.on{flex:3 1 0}}

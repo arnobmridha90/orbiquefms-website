@@ -579,7 +579,7 @@
 
     /* changes to kinds this screen cannot save */
     on('data', function (e) {
-      if (quiet || !e || !e.coll) return;
+      if (quiet || !e || !e.coll || e.coll === 'refresh') return;
       var raw = WEB_TO_RAW[e.coll];
       if (!raw || writable.indexOf(raw) < 0) {
         if (['activity', 'notifications', 'staffMsgLog', 'receipts', 'invoices'].indexOf(e.coll) >= 0) {

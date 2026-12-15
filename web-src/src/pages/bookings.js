@@ -78,6 +78,10 @@ function bkLinkCopy(x, kind) {
   var label = { '': 'Booking form link copied', pdf: 'Agreement link copied', agent: 'Agent inspection link copied', customer: 'Customer inspection link copied' }[kind || ''];
   UI.copy(siteLink(x, kind || ''), { label: label });
 }
+var BK_STEPS = [['user', 'Customer'], ['car', 'Car and dates'], ['map-pin', 'Pick-up and return'], ['credit-card', 'Payment']];
+function bkStepsHtml(n) {
+  return '<ol class="bkx-steps" aria-label="New booking pages">' + BK_STEPS.map(function (s, k) { var m = k + 1; return '<li class="' + (m === n ? 'on' : m < n ? 'done' : '') + '"><button type="button" data-bkx-step="' + m + '"' + (m === n ? ' aria-current="step"' : '') + '><span class="bkx-stn">' + (m < n ? i('check') : m) + '</span><span class="bkx-stl">' + s[1] + '</span></button></li>'; }).join('') + '</ol>';
+}
 function bkIsPhone() { return !!(window.matchMedia && window.matchMedia('(max-width: 760px)').matches); }
 
 /* ---------------- invoices and receipts of a booking ---------------- */
@@ -616,7 +620,9 @@ function bkOpenBooking(code, prefill) {
     /* 7. documents */
     var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', '<div id="bkx-docs"></div>', { coll: true, shut: isNew, id: 'bkx-s-docs' });
     /* a new booking starts with the customer; an existing one with the car, the dates and the money (the usual edits) */
-    h += isNew ? hCust + hChk + hCar + hPrice + hHand + hPay + hFiles : hCar + hPrice + hHand + hCust + hPay + hFiles;
+    /* a new booking comes in four short pages (Customer, Car and dates, Pick-up and return, Payment); an existing one stays one page */
+    var pg = function (n, inner) { return '<div class="bkx-page" data-bkx-page="' + n + '"' + (n === 1 ? '' : ' hidden') + '>' + inner + '</div>'; };
+    h += isNew ? bkStepsHtml(1) + pg(1, hCust + hChk + hFiles) + pg(2, hCar + hPrice) + pg(3, hHand) + pg(4, hPay) : hCar + hPrice + hHand + hCust + hPay + hFiles;
     return h + '</div>';
   }
   /* handover fees recorded on this booking (from expenses): who recorded which fee */
@@ -681,7 +687,7 @@ function bkOpenBooking(code, prefill) {
       recalc(); liveRules();
     },
     dirty: function () { return dirty && !saved; },
-    foot: ro ? [{ label: 'Close', kind: 'o' }] : [{ label: 'Cancel', kind: 'o' }, { label: isNew ? 'Create' : 'Update', icon: 'check', onClick: function () { return save(); } }],
+    foot: ro ? [{ label: 'Close', kind: 'o' }] : isNew ? stepFoot(1) : [{ label: 'Cancel', kind: 'o' }, { label: 'Update', icon: 'check', onClick: function () { return save(); } }],
     onClose: function () { if (offData) offData(); if (onPage && S.page === 'bookings') CUR.ctx.setParams({ booking: '', action: '', customer: '', cust: '', car: '', start: '', end: '' }); }
   });
   BK_DR = dr;
@@ -693,6 +699,28 @@ function bkOpenBooking(code, prefill) {
   });
 
   function form() { return UI.form(dr.body.querySelector('.bkx-form')); }
+  /* ---- the four pages of a new booking: Next checks only the page being left; Create opens the page with the first mistake ---- */
+  var page = 1;
+  function stepFoot(n) {
+    return [{ label: 'Cancel', kind: 'o' }, { spacer: true }].concat(n > 1 ? [{ label: 'Back', kind: 'o', icon: 'chevron-left', onClick: function () { goPage(page - 1); return false; } }] : [])
+      .concat(n < 4 ? [{ label: 'Next', kind: 'c', onClick: function () { nextPage(); return false; } }] : [{ label: 'Create', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
+  }
+  function pageOf(el) { var pgEl = el && el.closest('[data-bkx-page]'); return pgEl ? +pgEl.getAttribute('data-bkx-page') : 0; }
+  function goPage(n) {
+    if (!isNew || n < 1 || n > 4) return;
+    page = n;
+    dr.body.querySelectorAll('[data-bkx-page]').forEach(function (el) { el.hidden = +el.getAttribute('data-bkx-page') !== n; });
+    var st = dr.body.querySelector('.bkx-steps'); if (st) st.outerHTML = bkStepsHtml(n);
+    dr.setFoot(stepFoot(n));
+    var sc = dr.body.closest('.ui-drawer-b, .drawer-b') || dr.body; try { sc.scrollTop = 0; } catch (err) { /* ignore */ }
+    if (n === 2 || n === 4) recalc();
+  }
+  function nextPage() {
+    var r = calcNow(), miss = validate(r).filter(function (m) { return pageOf(wrapOf(m[0])) === page; });
+    if (page === 2 && !miss.length && r.s && r.e && !recalc()) miss = [[r.e <= r.s ? 'end' : 'car', r.e <= r.s ? 'Rental end cannot be before rental start' : 'Not free for these dates']];
+    if (miss.length) { UI.toast(miss.length === 1 ? miss[0][1] + '.' : 'Fill in the fields marked in red.', { tone: 'warn' }); showErrors(miss); return; }
+    goPage(page + 1);
+  }
   function field(k) { return dr.body.querySelector('.bkx-form [data-key="' + k + '"]'); }
   function setVal(k, val) { var el = field(k); if (el && val != null) el.value = val; }
   function drawBanner() { var b2 = dr.body.querySelector('.bkx-banner'); if (b2) b2.innerHTML = p && typeof cuBanner === 'function' ? cuBanner(p) : ''; }
@@ -822,6 +850,7 @@ function bkOpenBooking(code, prefill) {
   function showErrors(miss) {
     miss.forEach(function (m) { setErr(m[0], m[1]); });
     var first = miss[0], w = wrapOf(first[0]); if (!w) return;
+    if (isNew && pageOf(w) && pageOf(w) !== page) goPage(pageOf(w));
     var sec = w.closest('.bkx-sec'); if (sec) sec.classList.remove('shut');
     if (w.closest('.bkx-cdet')) setFold(false);
     try { w.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { w.scrollIntoView(); }
@@ -974,6 +1003,7 @@ function bkOpenBooking(code, prefill) {
   dr.el.addEventListener('click', function (ev) {
     var t = ev.target, b2;
     if ((b2 = t.closest('[data-bkx-tog]'))) { b2.parentNode.classList.toggle('shut'); return; }
+    if ((b2 = t.closest('[data-bkx-step]'))) { var to = +b2.getAttribute('data-bkx-step'); if (to < page) goPage(to); else while (page < to) { var was = page; nextPage(); if (page === was) break; } return; }
     if ((b2 = t.closest('[data-bkx-cdet]'))) { var cs0 = dr.body.querySelector('#bkx-s-cust'); setFold(!(cs0 && cs0.classList.contains('bkx-cfold'))); return; }
     if ((b2 = t.closest('[data-bkx-cp]'))) { var cn = carNote, nb2 = dr.body.querySelector('#bkx-carnote'); carNote = null; if (nb2) { nb2.hidden = true; nb2.innerHTML = ''; } if (cn && b2.getAttribute('data-bkx-cp') === 'use') { fillCarPrices(cn); dirty = true; recalc(); UI.toast('Prices set to ' + cn.plate + '\'s: ' + UI.fmt.money(cn.rate) + '/day, deposit ' + UI.fmt.money(cn.deposit) + '.', { ms: 3000 }); } return; }
     if ((b2 = t.closest('[data-bkx-mt]'))) { var mid = b2.getAttribute('data-bkx-mt'); if (mid && custCtl) custCtl.set(mid); else { var m0 = custMatch(form()); notMatch = m0 ? m0.id : null; recalc(); } return; }

@@ -174,3 +174,13 @@
 .exp-cfa .row{align-items:center}
 .pg-expenses .exp-float{display:flex;align-items:center;gap:6px}
 .pg-expenses .exp-float i{font-size:16px;color:var(--text3)}
+
+/* new expense in two pages */
+.exp-steps{list-style:none;margin:0 0 12px;padding:0;display:flex;gap:6px}
+.exp-steps li{flex:1;display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line,#e3e6ea);border-radius:10px;font-size:13px;font-weight:600;color:var(--mut,#5b6470)}
+.exp-steps li span{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--bg2,#f1f3f5)}
+.exp-steps li.on{border-color:var(--pri,#0F4C81);color:inherit}
+.exp-steps li.on span{background:var(--pri,#0F4C81);color:#fff}
+.exp-steps li.done span{background:var(--ok-bg,#e3f4ea);color:var(--ok,#1e7b45)}
+.exp-sum{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#e3e6ea);border-radius:10px;margin-bottom:12px}
+.exp-sum small{display:block;color:var(--mut,#5b6470)}
