@@ -23,7 +23,7 @@
 #   /etc/cron.d/ventura-sync (only after --start), /var/log/ventura-sync.log, MySQL login 'fms_sync' (SELECT only).
 set -u -o pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run it as root (or with sudo)."; exit 1; }
-COMMIT=a50bd6cb69ca0c66fc0e3da47523aca20262624f
+COMMIT=8667c530eda643d99d6e8b015dd8472e7a1defa6
 RAW=https://raw.githubusercontent.com/arnobmridha90/orbiquefms-website/$COMMIT/tools
 DIR=/opt/ventura-sync; CONF=/etc/ventura-sync; STATE=/var/lib/ventura-sync
 PY="/usr/bin/python3 -I $DIR/ventura-sync/ventura_sync.py --config $CONF/env"
