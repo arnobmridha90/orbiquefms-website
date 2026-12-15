@@ -1,4 +1,7 @@
 /* ---------------- NEW BOOKING (M2 builder) ----------------
+   Five pages (15 Dec 2026): 1 Car and dates (free cars listed right there), 2 Customer (ID photo: place it in the frame,
+   it is read and fills the fields), 3 Rental and cost (price, cover, agent, payment), 4 Delivery and pick-up, 5 Summary
+   and Submit. Next checks only the page being left; Submit opens the page with the first mistake.
    Customer first (search, full fields, blacklist and duplicate checks, papers via IdCheck), dates with length chips,
    the searchable car picker, places / cover / price fields from company settings, payment and status, a sticky price
    footer, a per-company draft and the after-save sheet.
@@ -31,6 +34,7 @@ function nbFresh() {
     cover: { mode: def ? 'pkg' : 'none', pkg: def ? def.id : '', name: '', daily: '', max: '' },
     r: { daily: '0.00', hourly: '0.00', deposit: '0.00', discount: '0.00', delivery: '0.00', 'return': '0.00', others: '0.00' },
     method: 'Cash', status: 'Pending', payStatus: '', source: 'Staff', note: '', leadId: null, docs: null, icCheck: null,
+    step: 1, agents: [], carQ: '', carType: 'All', idRead: null,
     open: { pay: false, em: false, bd: false }, tried: false, restored: null, at: null };
   n.r.delivery = money2(nbPlaceFee(n.pick, 'pick')); n.r['return'] = money2(nbPlaceFee(n.ret, 'ret'));
   return n;
@@ -118,6 +122,7 @@ function nbReadDraft() {
     if (d.cust && !byId(S.customers, d.cust)) { d.cust = null; d.editCust = false; d.blOverride = false; if (d.f && (d.f.name || d.f.phone)) d.newMode = true; }
     if (d.leadId && !byId(S.wa || [], d.leadId)) d.leadId = null;
     d.open = d.open || {}; d.cover = d.cover || { mode: 'none' };
+    d.step = Math.max(1, Math.min(5, +d.step || 1)); d.agents = (d.agents || []).filter(function (x) { return staff(x); }); d.carQ = d.carQ || ''; d.carType = d.carType || 'All';
     return d;
   } catch (e) { return null; }
 }
@@ -307,27 +312,76 @@ function nbCustSection(probs) {
       '<div id="nb_sug"></div>' + (NB.tried && probs.some(function (x) { return x.key === 'name' || x.key === 'phone'; }) ? '<span class="err-text nb-findErr">Find the customer, or add a new one</span>' : '') +
       '<button type="button" class="btn ghost nb-newcust" id="nb_newcust">' + I('plus', 2.2) + 'New customer</button>';
   }
-  return '<div class="formcard" id="nbs_cust"><h3><span class="stepn">1</span>Customer</h3>' + body + (NB.cust || NB.newMode ? nbDocsLine() : '') + '</div>';
+  return '<div class="formcard" id="nbs_cust"><h3>Customer</h3>' + body + (NB.cust || NB.newMode ? nbDocsLine() : '') + '</div>';
 }
+function nbDtl(d) { d = new Date(d); return toLocalInput(d) + 'T' + toTimeInput(d); }
 function nbDatesSection(probs) {
   var s = new Date(NB.s), e = new Date(NB.e), len = e - s, past = s < new Date(Date.now() - 5 * MIN);
   var chips = '<button type="button" class="fchip" data-now>' + I('clock') + 'Now</button>' + NB_LENGTHS.map(function (x) { return '<button type="button" class="fchip' + (len === x.ms ? ' on' : '') + '" data-len="' + x.ms + '">' + x.l + '</button>'; }).join('') + '<button type="button" class="fchip" data-add="' + 12 * HOUR + '">+12 hours</button>';
-  return '<div class="formcard" id="nbs_dates"><h3><span class="stepn">2</span>Dates<span class="nb-dur" id="nb_dur">' + (len > 0 ? esc(durationText(s, e)) : '') + '</span></h3>' +
-    '<div class="field"><span>Start of rental</span><div class="nb-dt"><input class="inp" type="date" id="nb_sd" value="' + toLocalInput(s) + '">' + nbTimeSel('nb_st', s) + '</div>' + (past ? '<span class="hint nb-warn">This pick-up is in the past</span>' : '') + '</div>' +
-    '<div class="chiprow nb-lens">' + chips + '</div>' +
-    '<div class="field" id="nbf_end"><span>End of rental</span><div class="nb-dt"><input class="inp' + (len <= 0 ? ' bad' : '') + '" type="date" id="nb_ed" value="' + toLocalInput(e) + '">' + nbTimeSel('nb_et', e) + '</div>' + nbErr(probs, 'end') + '</div>' + nbOverlapBanner() + '</div>';
+  return '<div class="formcard" id="nbs_dates"><h3>When<span class="nb-dur" id="nb_dur">' + (len > 0 ? esc(durationText(s, e)) : '') + '</span></h3>' +
+    '<div class="nb-when"><label class="field"><span>Pick-up</span><input class="inp" type="datetime-local" id="nb_s" step="300" data-noclear value="' + nbDtl(s) + '"></label>' +
+    '<div class="nb-when-arrow" aria-hidden="true">' + I('chev') + '</div>' +
+    '<label class="field" id="nbf_end"><span>Return</span><input class="inp' + (len <= 0 ? ' bad' : '') + '" type="datetime-local" id="nb_e" step="300" data-noclear value="' + nbDtl(e) + '">' + nbErr(probs, 'end') + '</label></div>' +
+    (past ? '<span class="hint nb-warn">This pick-up is in the past</span>' : '') +
+    '<div class="chiprow nb-lens">' + chips + '</div>' + nbOverlapBanner() + '</div>';
 }
 function nbCarSection(probs) {
-  var s = new Date(NB.s), e = new Date(NB.e), ok = e > s, usable = S.cars.filter(function (c) { return c.status === 'active'; });
-  var bzs = ok ? usable.map(function (c) { return busy(c.id, s, e); }) : [], free = bzs.filter(function (z) { return z.free; }).length, check = bzs.filter(function (z) { return z.free && z.soon; }).length, block;
+  var s = new Date(NB.s), e = new Date(NB.e), ok = e > s, block = '';
   if (NB.car) {
     var cc = car(NB.car), bz = ok ? busy(cc.id, s, e) : { free: true };
-    block = '<button type="button" class="carfield picked-car' + (!bz.free ? ' nb-busy' : '') + '" id="nb_car"><span class="pk-car">' + carSVG(cc.color, cc.shape) + '</span><span class="grow"><span class="pk-plate">' + esc(cc.plate) + '</span><span class="pk-sub">' + esc(cc.make + ' ' + cc.model + ' · ' + cc.color) + '</span>' + (nbMoneyMode() !== 'hidden' ? '<span class="pk-sub nb-rate"><span class="money">' + rm(cc.rate) + '</span> a day</span>' : '') + '</span><span class="btn sm ghost">Change</span></button>' +
-      (!bz.free ? (function () { var ff = nbFirstFree(NB.car, new Date(NB.s), new Date(NB.e) - new Date(NB.s)); return '<div class="banner red nb-carbad">' + I('warn') + '<div><b>This car is not available for the selected dates:</b> ' + esc(bz.reason.replace(/^Booked: /, 'Booked ')) + (ff ? '<div class="nb-free">Free from ' + esc(dLong(ff) + ', ' + hm(ff)) + '. <button type="button" class="btn sm ghost" id="nb_usefree" data-at="' + ff.toISOString() + '">Use these dates</button></div>' : '') + '</div></div>'; })() : bz.soon ? '<div class="banner amber">' + I('clock') + '<div>Check the turnaround: ' + esc(bz.soon) + '.</div></div>' : '') +
+    block = '<div class="carfield picked-car nb-pickedcar' + (!bz.free ? ' nb-busy' : '') + '"><span class="pk-car">' + carSVG(cc.color, cc.shape) + '</span><span class="grow"><span class="pk-plate">' + esc(cc.plate) + '</span><span class="pk-sub">' + esc(cc.make + ' ' + cc.model + ' · ' + cc.color) + (nbMoneyMode() !== 'hidden' ? ' · <span class="money">' + rm(cc.rate) + '</span> / day' : '') + '</span></span>' + (bz.free ? chip('Picked', 'green') : chip('Busy', 'red')) + '</div>' +
+      (!bz.free ? (function () { var ff = nbFirstFree(NB.car, new Date(NB.s), new Date(NB.e) - new Date(NB.s)); return '<div class="banner red nb-carbad">' + I('warn') + '<div><b>This car is not available for the selected dates:</b> ' + esc(bz.reason.replace(/^Booked: /, 'Booked ')) + (ff ? '<div class="nb-free">Free from ' + esc(dShort(ff) + ', ' + hm(ff)) + ' <button type="button" class="btn link sm" id="nb_usefree" data-at="' + ff.toISOString() + '">Use that time</button></div>' : '') + '</div></div>'; })() : '') +
       (function () { var hd = bz.free && ok ? heldFor(cc.id, s, e, NB.leadId) : null; return hd ? '<div class="banner amber nb-held">' + I('wa') + '<div><b>Held for ' + esc(hd.name) + '</b> on WhatsApp for ' + hd.min + ' more min. Check with the team before you give it to someone else.</div></div>' : ''; })();
-  } else block = '<button type="button" class="carfield empty-car' + nbBad(probs, 'car') + '" id="nb_car">' + I('search') + '<span class="grow">Search a car by plate, model or colour</span>' + I('chev') + '</button>' + (NB.tried ? nbErr(probs, 'car') : '');
-  return '<div class="formcard" id="nbs_car"><h3><span class="stepn">3</span>Car</h3><div class="field" id="nbf_car">' + block +
-    '<div class="nb-freeline"><span class="small muted">' + (ok ? free + ' of ' + usable.length + ' cars free' + (check ? ' (' + check + ' need' + (check === 1 ? 's' : '') + ' a check)' : '') + ' for these dates' : 'Fix the dates to see free cars') + '</span><a class="btn link sm" href="' + hashWith('availability', { start: NB.s, end: NB.e }) + '">' + I('cal') + 'Check availability</a></div></div></div>';
+  }
+  var types = ['All'].concat(Object.keys(S.cars.reduce(function (m, c) { if (c.status === 'active') m[c.type || 'Car'] = 1; return m; }, {})).sort());
+  return '<div class="formcard" id="nbs_car"><h3>Car<span class="nb-dur" id="nb_freecount"></span></h3><div class="field" id="nbf_car">' + block + (NB.tried && !NB.car ? nbErr(probs, 'car') : '') + '</div>' +
+    '<label class="search nb-csearch">' + I('search') + '<input id="nb_cq" type="search" placeholder="Plate, model or colour" value="' + esc(NB.carQ || '') + '" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="search"></label>' +
+    '<div class="chiprow nb-ctypes">' + types.map(function (t) { return '<button type="button" class="fchip' + (t === (NB.carType || 'All') ? ' on' : '') + '" data-ctype="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
+    '<div class="nb-carlist" id="nb_carlist"></div>' +
+    '<div class="nb-freeline"><a class="btn link sm" href="' + hashWith('availability', { start: NB.s, end: NB.e }) + '">' + I('calendar') + 'Open the availability calendar</a></div></div>';
+}
+var NB_SHOWBUSY = false;
+/* the cars for the chosen dates, free first; booked or blocked ones folded away with the reason */
+function nbDrawCars() {
+  var box = $('#nb_carlist'); if (!box || !NB) return;
+  var s = new Date(NB.s), e = new Date(NB.e), ok = e > s, term = String(NB.carQ || '').trim(), np = normPlate(term), type = NB.carType || 'All', money = nbMoneyMode() !== 'hidden';
+  var rows = [];
+  S.cars.forEach(function (c) {
+    if (c.status !== 'active' && c.id !== NB.car) return;
+    if (type !== 'All' && (c.type || 'Car') !== type) return;
+    if (term && !(normPlate(c.plate).indexOf(np) >= 0 || wordsMatch(term, [c.make, c.model, c.color, c.type, c.year].join(' ')))) return;
+    var bz = ok ? busy(c.id, s, e) : { free: true };
+    rows.push({ c: c, bz: bz, held: bz.free && ok ? heldFor(c.id, s, e, NB.leadId) : null });
+  });
+  var recent = S.recentCars || [];
+  rows.sort(function (a, b) { var ra = a.bz.free ? (a.bz.soon || a.held ? 1 : 0) : 2, rb = b.bz.free ? (b.bz.soon || b.held ? 1 : 0) : 2; if (ra !== rb) return ra - rb; var ia = recent.indexOf(a.c.id), ib = recent.indexOf(b.c.id); if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); return a.c.plate.localeCompare(b.c.plate); });
+  var free = rows.filter(function (r) { return r.bz.free; }), taken = rows.filter(function (r) { return !r.bz.free; });
+  var fc = $('#nb_freecount'); if (fc) fc.textContent = ok ? free.length + ' free' : '';
+  var row = function (r) {
+    var c = r.c, bz = r.bz, badge;
+    if (!bz.free) badge = '<span class="chip tone-red pk-badge">' + esc(bz.reason.replace(/^Booked: /, 'Booked ')) + '</span>';
+    else if (r.held) badge = heldChip(r.held, 'pk-badge');
+    else if (bz.soon) badge = '<span class="chip tone-amber pk-badge">Check: ' + esc(bz.soon.replace(/^Returned at /, 'returned ').replace(/^Next rental at /, 'next rental ')) + '</span>';
+    else badge = '<span class="chip tone-green pk-badge">Free</span>';
+    return '<button type="button" class="pk-row car nb-carrow' + (c.id === NB.car ? ' on' : '') + (bz.free ? '' : ' busy') + '" data-car="' + c.id + '"' + (bz.free ? '' : ' aria-disabled="true"') + '>' +
+      '<span class="pk-car">' + carSVG(c.color, c.shape) + '</span><span class="grow"><span class="pk-plate">' + esc(c.plate) + '</span><span class="pk-sub">' + esc(c.make + ' ' + c.model + ' · ' + c.color) + (money ? ' · <span class="money">' + rm(c.rate) + '</span> / day' : '') + '</span></span>' + (c.id === NB.car ? '<span class="nb-tick">' + I('check', 2.6) + '</span>' : badge) + '</button>';
+  };
+  var html = '';
+  if (!ok) html = '<div class="empty">Fix the dates to see which cars are free.</div>';
+  else {
+    html += free.length ? free.map(row).join('') : '<div class="empty">No free car' + (term ? ' matches “' + esc(term) + '”' : '') + ' for these dates.</div>';
+    if (taken.length) html += '<button type="button" class="pk-more" id="nb_showbusy">' + (NB_SHOWBUSY ? 'Hide' : 'Show') + ' ' + taken.length + ' booked or blocked car' + (taken.length > 1 ? 's' : '') + '</button>' + (NB_SHOWBUSY ? taken.map(row).join('') : '');
+  }
+  box.innerHTML = html;
+  $$('#nb_carlist [data-car]').forEach(function (b) {
+    b.onclick = function () {
+      var c = car(b.dataset.car), bz = ok ? busy(c.id, s, e) : { free: true };
+      if (!bz.free) { say(c.plate + ' is not free: ' + bz.reason); return; }
+      nbSetCar(c); S.recentCars = [c.id].concat((S.recentCars || []).filter(function (x) { return x !== c.id; })).slice(0, 5); save();
+      nbRe(); say(c.plate + ' picked');
+    };
+  });
+  var sb = $('#nb_showbusy'); if (sb) sb.onclick = function () { NB_SHOWBUSY = !NB_SHOWBUSY; nbDrawCars(); };
 }
 function nbPlaceSel(end, probs) {
   var sel = end === 'pick' ? NB.pick : NB.ret, money = nbMoneyMode() !== 'hidden';
@@ -339,7 +393,7 @@ function nbPlaceSel(end, probs) {
     '<label class="field nb-note" id="nbf_' + end + 'Note"><span>' + noteLabel + '</span><input class="inp' + (err ? ' bad' : '') + '" id="nb_' + end + 'note" value="' + esc(note) + '" autocomplete="off" placeholder="' + (p.kind === 'client' ? 'Street, area, landmark' : 'Optional, for example flight number') + '">' + err + '</label>';
 }
 function nbPlacesSection(probs) {
-  return '<div class="formcard" id="nbs_places"><h3><span class="stepn">4</span>Places</h3>' + nbPlaceSel('pick', probs) + '<div class="nb-sep"></div>' + nbPlaceSel('ret', probs) + '</div>';
+  return '<div class="formcard" id="nbs_places"><h3>Delivery and pick-up</h3>' + nbPlaceSel('pick', probs) + '<div class="nb-sep"></div>' + nbPlaceSel('ret', probs) + '</div>';
 }
 function nbCoverSection(probs) {
   var days = nDays(NB.s, NB.e), money = nbMoneyMode() !== 'hidden', locked = nbMoneyMode() !== 'edit', c = NB.cover;
@@ -350,7 +404,7 @@ function nbCoverSection(probs) {
   if (c.mode === 'custom') html += '<div class="nb-custom" id="nbf_cover"><label class="field"><span>Cover name</span><input class="inp' + nbBad(probs, 'cover') + '" id="nb_cvname" value="' + esc(c.name) + '" placeholder="Zero excess"' + (locked ? ' disabled' : '') + '></label>' +
     '<div class="two"><label class="field"><span>Per day</span><div class="rmfield"><input class="inp num" id="nb_cvdaily" inputmode="decimal" value="' + esc(c.daily) + '" placeholder="0.00"' + (locked ? ' disabled' : '') + '></div></label>' +
     '<label class="field"><span>Max cover</span><div class="rmfield"><input class="inp num" id="nb_cvmax" inputmode="decimal" value="' + esc(c.max) + '" placeholder="0.00"' + (locked ? ' disabled' : '') + '></div></label></div>' + nbErr(probs, 'cover') + '</div>';
-  return '<div class="formcard" id="nbs_cover"><h3><span class="stepn">5</span>Damage cover</h3><div class="nb-covs">' + html + '</div></div>';
+  return '<div class="formcard" id="nbs_cover"><h3>Damage cover</h3><div class="nb-covs">' + html + '</div></div>';
 }
 function nbBase(k) {
   var c = NB.car ? car(NB.car) : null;
@@ -364,11 +418,11 @@ function nbBase(k) {
 function nbHint(k) { var b = nbBase(k), v = parseMoney(NB.r[k]); return b && !isNaN(v) && Math.abs(v - (+b[1] || 0)) > 0.004 ? esc(b[0]) + ' ' + rm(b[1]) : ''; }
 function nbPriceSection(probs) {
   var mode = nbMoneyMode();
-  if (mode === 'hidden') return '<div class="formcard" id="nbs_price"><h3><span class="stepn">6</span>Price</h3><div class="banner red" id="nbf_price">' + I('lock') + '<div><b>Setting prices needs Edit amounts access.</b> Ask the owner to make this booking, or to give you access.</div></div></div>';
+  if (mode === 'hidden') return '<div class="formcard" id="nbs_price"><h3>Price</h3><div class="banner red" id="nbf_price">' + I('lock') + '<div><b>Setting prices needs Edit amounts access.</b> Ask the owner to make this booking, or to give you access.</div></div></div>';
   var fld = function (k, label) {
     return '<label class="field" id="nbf_r_' + k + '"><span>' + label + '</span><div class="rmfield"><input class="inp num nb-money' + nbBad(probs, 'r_' + k) + '" data-k="' + k + '" inputmode="decimal" autocomplete="off" value="' + esc(NB.r[k]) + '"' + (mode !== 'edit' ? ' disabled' : '') + '></div><span class="hint" data-hint="' + k + '">' + nbHint(k) + '</span>' + nbErr(probs, 'r_' + k) + '</label>';
   };
-  return '<div class="formcard" id="nbs_price"><h3><span class="stepn">6</span>Price</h3>' + (mode !== 'edit' ? '<div class="banner red" id="nbf_price">' + I('lock') + '<div><b>Setting prices needs Edit amounts access.</b> You can see the prices, but Save stays off. Ask the owner for access.</div></div>' : '') +
+  return '<div class="formcard" id="nbs_price"><h3>Price</h3>' + (mode !== 'edit' ? '<div class="banner red" id="nbf_price">' + I('lock') + '<div><b>Setting prices needs Edit amounts access.</b> You can see the prices, but Save stays off. Ask the owner for access.</div></div>' : '') +
     '<div class="nb-grid">' + fld('daily', 'Daily rate') + fld('hourly', 'Hourly rate') + fld('deposit', 'Deposit') + fld('discount', 'Discount') + fld('delivery', 'Delivery') + fld('return', 'Return') + fld('others', 'Others') + '</div></div>';
 }
 function nbPaySection() {
@@ -379,7 +433,7 @@ function nbPaySection() {
     '<label class="field"><span>Payment status</span><select class="inp" id="nb_paystatus"><option value="">None</option>' + ['Deposit Due'].map(function (p) { return '<option value="' + p + '"' + (p === NB.payStatus ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select><span class="hint">Money received comes from a recorded payment: use Record deposit now after saving.</span></label>' +
     '<label class="field"><span>Booked through</span><select class="inp" id="nb_src">' + ['Staff', 'WhatsApp', 'Website', 'Walk-in'].map(function (x) { return '<option' + (x === NB.source ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
     '<label class="field"><span>Note for staff</span><textarea class="inp" id="nb_note" rows="2" placeholder="Optional">' + esc(NB.note) + '</textarea></label>';
-  return '<div class="formcard nb-paycard" id="nbs_pay">' + nbFold('pay', 'Payment and status', [NB.method, NB.status, NB.payStatus || 'No payment status', NB.source].join(' · '), body) + '</div>';
+  return '<div class="formcard nb-paycard" id="nbs_pay"><h3>Payment and status</h3>' + body + '</div>';
 }
 function nbFooter(probs) {
   var mode = nbMoneyMode(), s = new Date(NB.s), e = new Date(NB.e), first = probs[0];
@@ -393,8 +447,10 @@ function nbFooter(probs) {
       (m.delivery ? line('Delivery', m.delivery) : '') + (m['return'] ? line('Return', m['return']) : '') + (m.others ? line('Others', m.others) : '') + (m.discount ? line('Discount', -m.discount, ' neg') : '') +
       line('Deposit (refundable)', m.deposit) + line('Total payable', m.payable, ' big') + '</div>';
   }
-  var off = !!first;
-  return bd + '<div class="stickybar-in"><div class="tot">' + tot + '</div><button type="button" class="btn nb-save' + (off ? ' off' : '') + '" id="nb_save" aria-disabled="' + off + '"' + (NB_SAVING ? ' disabled' : '') + '>' + (off ? esc(first.short) : I('check', 2.4) + 'Save booking') + '</button></div>';
+  var off = !!first, step = NB.step || 1, back = step > 1 ? '<button type="button" class="btn ghost nb-back" id="nb_back" aria-label="Back">' + I('back') + '</button>' : '';
+  var main = step < 5 ? '<button type="button" class="btn nb-save nb-next" id="nb_next">Next: ' + esc(NB_STEPS[step].short) + I('chev') + '</button>'
+    : '<button type="button" class="btn nb-save' + (off ? ' off' : '') + '" id="nb_save" aria-disabled="' + off + '"' + (NB_SAVING ? ' disabled' : '') + '>' + (off ? esc(first.short) : I('check', 2.4) + 'Submit booking') + '</button>';
+  return bd + '<div class="stickybar-in"><div class="tot">' + tot + '</div>' + back + main + '</div>';
 }
 function nbPaint() {
   var foot = $('#nb_foot'); if (!foot || !NB) return;
@@ -419,13 +475,130 @@ VIEWS.new = function (r) {
   }
   var html = topbar('New booking', { back: '#bookings', sub: bookingCode(S.nextNo), noBell: true, right: '<button type="button" class="btn link sm nb-discard" id="nb_discard">Discard</button>' }) + '<main class="nb-main">' +
     (NB.restored ? '<div class="banner blue nb-restored">' + I('reset') + '<div class="grow">Continuing your draft from ' + esc(ago(NB.restored)) + '.</div><button type="button" class="btn link sm" id="nb_fresh">Start over</button></div>' : '') +
-    leadHtml + nbCustSection(probs) + nbDatesSection(probs) + nbCarSection(probs) + nbPlacesSection(probs) + nbCoverSection(probs) + nbPriceSection(probs) + nbPaySection() +
+    nbStepBar() + (NB.step === 1 ? leadHtml : '') + nbStepBody(probs) +
     '</main><div class="stickybar nb-foot" id="nb_foot">' + nbFooter(probs) + '</div>';
   return { html: html, noNav: true, keepScroll: true, after: nbWire };
 };
+/* ---------- the five pages ---------- */
+var NB_STEPS = [
+  { t: 'Check car availability', short: 'Car', secs: ['dates', 'car'] },
+  { t: 'Customer details', short: 'Customer', secs: ['cust', 'top'] },
+  { t: 'Rental and cost', short: 'Cost', secs: ['price', 'cover'] },
+  { t: 'Delivery and pick-up', short: 'Delivery', secs: ['places'] },
+  { t: 'Check and submit', short: 'Summary', secs: [] }];
+function nbStepOf(sec) { for (var i = 0; i < NB_STEPS.length; i++) if (NB_STEPS[i].secs.indexOf(sec) >= 0) return i + 1; return 1; }
+function nbStepBar() {
+  var n = NB.step || 1;
+  return '<ol class="nb-steps" aria-label="New booking pages">' + NB_STEPS.map(function (x, k) {
+    var m = k + 1; return '<li class="' + (m === n ? 'on' : m < n ? 'done' : '') + '"><button type="button" data-step="' + m + '"' + (m === n ? ' aria-current="step"' : '') + '><span class="nb-stn">' + (m < n ? I('check', 2.6) : m) + '</span><span class="nb-stl">' + x.short + '</span></button></li>';
+  }).join('') + '</ol><div class="nb-steph"><b>' + esc(NB_STEPS[n - 1].t) + '</b><span>Page ' + n + ' of ' + NB_STEPS.length + '</span></div>';
+}
+function nbStepBody(probs) {
+  var n = NB.step || 1;
+  if (n === 1) return nbDatesSection(probs) + nbCarSection(probs);
+  if (n === 2) return nbIdSection() + nbCustSection(probs);
+  if (n === 3) return nbPriceSection(probs) + nbCoverSection(probs) + nbAgentSection() + nbPaySection();
+  if (n === 4) return nbPlacesSection(probs);
+  return nbSummary(probs);
+}
+/* Next: check only this page; a known customer typed into the search but not picked becomes a new one */
+function nbNext() {
+  if (!NB) return;
+  var n = NB.step || 1;
+  if (n === 2 && !NB.cust && !NB.newMode && String(NB.q || '').trim()) { NB.newMode = true; nbStartNewKeep(NB.q); }
+  var probs = nbProblems().filter(function (p) { return nbStepOf(p.sec) === n; });
+  if (probs.length) { NB.tried = true; nbSaveDraft(); render(false, true); nbFocusProblem(probs[0]); say(probs[0].short); return false; }
+  NB.tried = false; NB.step = Math.min(5, n + 1); nbSaveDraft(); render(false, true); nbTop();
+  if (NB.step === 2 && typeof IdRead !== 'undefined') IdRead.warm();
+  return true;
+}
+function nbGoStep(m) {
+  if (!NB || m === NB.step) return;
+  if (m < NB.step) { NB.step = m; NB.tried = false; nbSaveDraft(); render(false, true); nbTop(); return; }
+  while (NB && NB.step < m) { if (!nbNext()) break; }
+}
+function nbTop() { try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); } }
+
+/* ---------- page 2: ID photos, placed in a frame and read ---------- */
+function nbIdSection() {
+  var d = NB.docs || {}, rd = NB.idRead;
+  var slot = function (key, label, kind, src) {
+    return '<button type="button" class="nb-idslot' + (src ? ' has' : '') + '" data-idslot="' + key + '" data-kind="' + kind + '">' +
+      (src ? '<img src="' + esc(imgSrc(src)) + '" alt="' + esc(label) + '"><span class="nb-idchg">' + I('edit') + 'Change</span>' : '<span class="nb-idph"><span class="nb-idcard">' + I('camera') + '</span><b>' + esc(label) + '</b><small>Take or upload a photo</small></span>') + '</button>';
+  };
+  var one = d.icFront || d.passport;
+  return '<div class="formcard" id="nbs_id"><h3>ID photos</h3><p class="small muted nb-idlead">Take or upload a photo, then move, turn and zoom it so the card fills the frame. The details are read and filled in for you.</p>' +
+    '<div class="nb-idslots">' + slot('icFront', 'IC or passport', d.passport && !d.icFront ? 'passport' : 'ic', one) + slot('licence', 'Driving licence', 'licence', d.licence) + '</div>' +
+    (rd ? '<div class="banner ' + (rd.found && rd.found.length ? 'green' : 'amber') + ' nb-idread">' + I(rd.found && rd.found.length ? 'check' : 'warn') + '<div><b>' + esc(rd.note) + '.</b> ' + (rd.found && rd.found.length ? 'Check the filled fields above (marked) before you go on.' : 'Type the details above.') + '</div></div>' : '') +
+    '<button type="button" class="btn ghost sm nb-morepapers" id="nb_papers2">' + I('file') + 'More papers and IC check</button></div>';
+}
+function nbIdPick(key, kind) {
+  var get = function () { return Media.photo({ capture: false, maxPx: 2600, quality: .9 }).then(function (r) { return r.dataUrl; }); };
+  get().then(function (src) {
+    IdCrop.open({ src: src, kind: kind, title: key === 'licence' ? 'Driving licence' : 'IC or passport', retake: get,
+      onDone: function (res) { nbIdDone(key, res); } });
+  }, function () {});
+}
+var NB_ID_LABEL = { name: 'name', ic: 'IC number', passport: 'passport number', nationality: 'nationality', licenceNo: 'licence number', licenceExp: 'licence expiry' };
+function nbIdDone(key, res) {
+  if (!NB) return;
+  NB.docs = Object.assign({ icFront: null, icBack: null, passport: null, licence: null, poa: null, other: [] }, NB.docs || {});
+  var dk = key === 'licence' ? 'licence' : res.kind === 'passport' ? 'passport' : 'icFront';
+  if (dk === 'passport' && NB.docs.icFront && key === 'icFront') NB.docs.icFront = null;
+  if (dk === 'icFront' && NB.docs.passport && key === 'icFront') NB.docs.passport = null;
+  NB.docs[dk] = res.dataUrl;
+  var f = res.fields || {}, patch = {};
+  if (f.name) patch.name = f.name;
+  if (dk === 'passport' && f.passport) patch.ic = f.passport;
+  else if (f.ic && (dk === 'icFront' || !String(NB.f.ic || '').trim())) patch.ic = f.ic;
+  if (f.nationality && dk !== 'licence') patch.nationality = f.nationality;
+  if (dk === 'licence') { if (f.licenceNo) patch.licenceNo = f.licenceNo; if (f.licenceExp) patch.licenceExp = f.licenceExp; }
+  /* a known customer keeps their name unless staff change it; only empty fields are filled for them */
+  if (NB.cust && !NB.editCust) Object.keys(patch).forEach(function (k) { if (String(NB.f[k] || '').trim() && k !== 'licenceExp') delete patch[k]; });
+  var keys = Object.keys(patch).filter(function (k) { return String(NB.f[k] || '') !== String(patch[k]); });
+  if (keys.length) {
+    if (NB.cust) NB.editCust = true; else NB.newMode = true;
+    keys.forEach(function (k) { NB.f[k] = patch[k]; });
+  }
+  NB.filled = keys;
+  NB.idRead = { at: new Date().toISOString(), found: keys, note: keys.length ? 'Filled from the photo: ' + keys.map(function (k) { return NB_ID_LABEL[k]; }).join(', ') : (res.found && res.found.length ? 'Read the photo: nothing new to fill in' : (res.note || 'Photo saved') + '. Nothing could be read') };
+  nbSaveDraft(); nbRe();
+  say(keys.length ? 'Filled ' + keys.length + ' field' + (keys.length > 1 ? 's' : '') + ' from the photo' : 'Photo saved');
+}
+
+/* ---------- page 3: the agent ---------- */
+function nbAgentSection() {
+  var ag = S.staff.filter(function (p) { return (p.isAgent || NB.agents.indexOf(p.id) >= 0) && p.active !== false; });
+  var on = NB.agents || [];
+  return '<div class="formcard" id="nbs_agent"><h3>Agent</h3><p class="small muted">Who hands over and collects the car. They get a job and a notification for this booking.</p>' +
+    '<div class="nb-agents">' + (ag.length ? ag.map(function (p) {
+      var sel = on.indexOf(p.id) >= 0, jobs = typeof openTasksOf === 'function' ? openTasksOf(p.id).length : 0;
+      return '<button type="button" class="nb-agent' + (sel ? ' on' : '') + '" data-agent="' + p.id + '" aria-pressed="' + sel + '"><span class="av sm" style="background:' + avColor(p.name) + '">' + initials(p.name) + '</span><span class="grow"><b>' + esc(p.name) + '</b><small>' + (jobs ? jobs + ' open job' + (jobs > 1 ? 's' : '') : 'No open jobs') + '</small></span><span class="nb-agck">' + (sel ? I('check', 2.6) : '') + '</span></button>';
+    }).join('') : '<div class="small muted">No field agents yet. Pick anyone from the staff list.</div>') + '</div>' +
+    '<button type="button" class="btn link sm" id="nb_agentall">' + I('users') + 'Pick from all staff</button>' +
+    (on.length ? '' : '<div class="small muted nb-agnone">Optional. Leave it empty and the usual auto-assign rules pick someone when the booking is signed.</div>') + '</div>';
+}
+
+/* ---------- page 5: summary ---------- */
+function nbSummary(probs) {
+  var f = NB.f, c = NB.cust ? cust(NB.cust) : null, k = NB.car ? car(NB.car) : null, money = nbMoneyMode() !== 'hidden';
+  var row = function (l, v, cls) { return v ? '<div class="nb-kv' + (cls || '') + '"><span>' + l + '</span><b>' + v + '</b></div>' : ''; };
+  var card = function (step, title, body) { var bad = probs.some(function (p) { return nbStepOf(p.sec) === step; }); return '<div class="formcard nb-sumcard' + (bad ? ' bad' : '') + '"><div class="nb-sumh"><b>' + title + '</b><button type="button" class="btn link sm" data-step="' + step + '">' + I('edit') + 'Change</button></div>' + body + (bad ? '<div class="err">' + esc(probs.filter(function (p) { return nbStepOf(p.sec) === step; })[0].text) + '</div>' : '') + '</div>'; };
+  var s = new Date(NB.s), e = new Date(NB.e), m = k && e > s ? calcBooking(nbTemp()) : null, t = nbTemp();
+  var h = card(1, 'Car and dates', row('Car', k ? esc(k.plate + ' · ' + k.make + ' ' + k.model) : '<span class="red">No car yet</span>') + row('Pick-up', esc(dLong(s) + ', ' + hm(s))) + row('Return', esc(dLong(e) + ', ' + hm(e))) + row('Length', e > s ? esc(durationText(s, e)) : ''));
+  var docs = NB.docs || {}, nd = ['icFront', 'icBack', 'passport', 'licence', 'poa'].filter(function (x) { return docs[x]; }).length + (docs.other || []).length;
+  h += card(2, 'Customer', row('Name', esc(f.name || (c ? c.name : ''))) + row('Phone', esc(f.phone)) + row('IC / Passport', f.ic ? esc(maskIC(f.ic)) : '') + row('Nationality', esc(f.nationality)) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + dFull(f.licenceExp + 'T12:00:00') : ''].filter(Boolean).join(', '))) + row('Papers', nd ? nd + ' photo' + (nd > 1 ? 's' : '') : 'None yet') + (c ? '' : '<div class="small muted">A new customer is saved with this booking.</div>'));
+  h += card(3, 'Rental and cost', (money && m ? row('Rent', '<span class="money">' + rm(m.rent) + '</span> · ' + esc(m.duration)) + row('Damage cover', t.cover ? esc(t.cover.name) + ' · <span class="money">' + rm(m.coverTotal) + '</span>' : 'None') + (m.discount ? row('Discount', '<span class="money">-' + rm(m.discount) + '</span>') : '') + (m.others ? row('Others', '<span class="money">' + rm(m.others) + '</span>') : '') + row('Deposit', '<span class="money">' + rm(m.deposit) + '</span>') : row('Damage cover', t.cover ? esc(t.cover.name) : 'None')) +
+    row('Agent', NB.agents.length ? esc(NB.agents.map(function (x) { return who(x); }).join(', ')) : 'Auto-assign') + row('Payment', esc(NB.method + ' · ' + NB.status + (NB.payStatus ? ' · ' + NB.payStatus : ''))) + row('Note', esc(NB.note)));
+  h += card(4, 'Delivery and pick-up', row('Pick-up', esc(placeKindText(t, 'pick') || 'Not chosen') + (t.pickNote ? '<small>' + esc(t.pickNote) + '</small>' : '')) + row('Return', esc(placeKindText(t, 'ret') || 'Not chosen') + (t.retNote ? '<small>' + esc(t.retNote) + '</small>' : '')) + (money && m && (m.delivery || m['return']) ? row('Delivery and return', '<span class="money">' + rm(m.delivery + m['return']) + '</span>') : ''));
+  if (money && m) h += '<div class="formcard nb-sumtot"><div class="nb-kv big"><span>Total payable</span><b class="money">' + rm(m.payable) + '</b></div><div class="small muted">Includes the refundable deposit of <span class="money">' + rm(m.deposit) + '</span>.</div></div>';
+  return h;
+}
 function nbRe() { nbSaveDraft(); render(false, true); }
 function nbWireFooter() {
   var sv = $('#nb_save'); if (sv) sv.onclick = saveNew;
+  var nx = $('#nb_next'); if (nx) nx.onclick = nbNext;
+  var bkb = $('#nb_back'); if (bkb) bkb.onclick = function () { nbGoStep((NB.step || 1) - 1); };
   var tb = $('#nb_totbtn'); if (tb) tb.onclick = function () { NB.open.bd = !NB.open.bd; nbPaint(); };
 }
 function nbWire() {
@@ -440,6 +613,20 @@ function nbWire() {
   on('#nb_fresh', 'click', function () { var keep = JSON.stringify(NB); NB = nbFresh(); nbClearDraft(); render(false, true); undoSnack('Started a new booking', function () { NB = JSON.parse(keep); nbSaveDraft(); render(false, true); }); });
   var ld = $('.nb-leadd'); if (ld) ld.addEventListener('toggle', function () { if (NB) NB.open.lead = ld.open; });
   $$('[data-fold]').forEach(function (b) { b.onclick = function () { var k = b.dataset.fold; NB.open[k] = !NB.open[k]; nbRe(); }; });
+  $$('[data-step]').forEach(function (b) { b.onclick = function () { nbGoStep(+b.dataset.step); }; });
+  $$('[data-idslot]').forEach(function (b) { b.onclick = function () { nbIdPick(b.dataset.idslot, b.dataset.kind); }; });
+  on('#nb_papers2', 'click', nbOpenPapers);
+  /* fields just filled from a photo stay marked until they are changed */
+  (NB.filled || []).forEach(function (k) { var el = $('[data-f="' + k + '"]'); if (el) { el.classList.add('nb-filled'); el.addEventListener('input', function () { el.classList.remove('nb-filled'); NB.filled = (NB.filled || []).filter(function (x) { return x !== k; }); }, { once: true }); } });
+  $$('[data-agent]').forEach(function (b) { b.onclick = function () { var id = b.dataset.agent, a = NB.agents || []; NB.agents = a.indexOf(id) >= 0 ? a.filter(function (x) { return x !== id; }) : a.concat([id]); nbRe(); }; });
+  on('#nb_agentall', 'click', function () { Pickers.staff({ multi: true, selected: NB.agents, title: 'Agents for this booking', onPick: function (list) { if (!NB) return; NB.agents = (list || []).map(function (p) { return p.id || p; }); nbRe(); } }); });
+  var cq = $('#nb_cq');
+  if (cq) {
+    var ct = null; cq.addEventListener('input', function () { NB.carQ = cq.value; clearTimeout(ct); ct = setTimeout(nbDrawCars, 80); });
+    cq.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var f1 = $('#nb_carlist [data-car]:not(.busy)'); if (f1) f1.click(); } });
+    $$('[data-ctype]').forEach(function (b) { b.onclick = function () { NB.carType = b.dataset.ctype; $$('[data-ctype]').forEach(function (x) { x.classList.toggle('on', x === b); }); nbSaveDraft(); nbDrawCars(); }; });
+    nbDrawCars();
+  }
   /* customer */
   on('#nb_custchange', 'click', function () { NB.cust = null; NB.newMode = false; NB.editCust = false; NB.blOverride = false; NB.f = nbBlankF(); NB.q = ''; nbRe(); setTimeout(function () { var q = $('#nb_q'); if (q) q.focus(); }, 50); });
   on('#nb_editcust', 'click', function () { NB.editCust = !NB.editCust; nbRe(); });
@@ -468,20 +655,15 @@ function nbWire() {
     if (NB.q) nbSuggest();
   }
   /* dates */
-  var sd = $('#nb_sd'), st = $('#nb_st'), ed = $('#nb_ed'), et = $('#nb_et');
-  var startChanged = function () {
-    if (!NB || !sd.value) return;
+  var sIn = $('#nb_s'), eIn = $('#nb_e');
+  var parseDtl = function (v) { var q = String(v || '').split('T'); return q[0] && q[1] ? fromInputs(q[0], q[1]) : new Date(NaN); };
+  if (sIn) sIn.addEventListener('change', function () {
+    if (!NB || !sIn.value) return;
     var s0 = new Date(NB.s), e0 = new Date(NB.e), len = e0 - s0; if (!(len > 0)) len = DAY;
-    var s2 = fromInputs(sd.value, st.value); if (isNaN(s2)) return;
+    var s2 = parseDtl(sIn.value); if (isNaN(s2)) return;
     NB.s = s2.toISOString(); NB.e = new Date(s2.getTime() + len).toISOString(); nbRe();
-  };
-  sd.addEventListener('change', startChanged); st.addEventListener('change', startChanged);
-  ed.addEventListener('change', function () {
-    if (!NB || !ed.value) return; var s0 = new Date(NB.s), e0 = new Date(NB.e), p = fromInputs(ed.value, toTimeInput(e0)); if (isNaN(p)) return;
-    if (!sameDay(p, e0)) p.setHours(s0.getHours(), s0.getMinutes(), 0, 0); /* a new end day takes the start's time */
-    NB.e = p.toISOString(); nbRe();
   });
-  et.addEventListener('change', function () { if (!NB) return; var p = fromInputs(ed.value || toLocalInput(NB.e), et.value); if (isNaN(p)) return; NB.e = p.toISOString(); nbRe(); });
+  if (eIn) eIn.addEventListener('change', function () { if (!NB || !eIn.value) return; var p = parseDtl(eIn.value); if (isNaN(p)) return; NB.e = p.toISOString(); nbRe(); });
   $$('.nb-lens [data-len]').forEach(function (b) { b.onclick = function () { NB.e = new Date(new Date(NB.s).getTime() + +b.dataset.len).toISOString(); nbRe(); }; });
   /* a walk-in: start at the next quarter hour today, same length */
   $$('.nb-lens [data-now]').forEach(function (b) { b.onclick = function () { var len = new Date(NB.e) - new Date(NB.s); if (!(len > 0)) len = DAY; var q = 15 * MIN, s = new Date(Math.ceil(Date.now() / q) * q); NB.s = s.toISOString(); NB.e = new Date(s.getTime() + len).toISOString(); nbRe(); say('Starts today at ' + hm(s)); }; });
@@ -616,6 +798,8 @@ function nbOpenPapers() {
 
 /* ---------- save ---------- */
 function nbFocusProblem(p) {
+  var want = nbStepOf(p.sec);
+  if (NB && NB.step !== want) { NB.step = want; NB.tried = true; render(false, true); }
   var map = { cust: 'nbs_cust', dates: 'nbs_dates', car: 'nbs_car', price: 'nbs_price', cover: 'nbs_cover', places: 'nbs_places', top: 'nbs_cust' };
   var el = $('#nbf_' + p.key) || $('#' + map[p.sec]);
   if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('nb-flash'); setTimeout(function () { el.classList.remove('nb-flash'); }, 1400); var i = el.querySelector && el.querySelector('input:not([disabled])'); if (i && p.sec === 'cust') setTimeout(function () { try { i.focus({ preventScroll: true }); } catch (e) {} }, 350); }
@@ -626,7 +810,7 @@ function saveNew() {
   if (probs.length) {
     n.tried = true;
     if (probs[0].sec === 'cust' && !n.cust && !n.newMode) { if (String(n.q || '').trim()) { n.newMode = true; nbStartNewKeep(n.q); } }
-    render(false, true); nbFocusProblem(probs[0]); say(probs[0].short); return;
+    n.step = nbStepOf(probs[0].sec); render(false, true); nbFocusProblem(probs[0]); say(probs[0].short); return;
   }
   var steps = Promise.resolve(true);
   if (new Date(n.s) < new Date(Date.now() - 5 * MIN)) steps = steps.then(function (ok) { return ok && confirm({ icon: 'warn', title: 'Pick-up is in the past', text: 'Pick-up is in the past (' + when(n.s) + '). Continue?', ok: 'Yes, continue', cancel: 'Change the date', primary: 'cancel' }); });
@@ -726,28 +910,92 @@ function nbCommit(n) {
   /* saving the booking is what claims the lead (opening New booking from it changes nothing) */
   if (n.leadId) { var w = byId(S.wa, n.leadId); if (w) { w.status = 'Booked'; w.bookingId = b.id; w.handled = 'staff'; if (w.lead) { w.lead.state = 'booked'; w.lead.bookingId = b.id; if (!w.lead.takenBy) { w.lead.takenBy = S.me; w.lead.takenAt = nowIso; } } } }
   if (n.quoteId && typeof Quotes !== 'undefined') Quotes.markBooked(n.quoteId, b);
+  nbAssignAgents(b, n.agents || []);
   S.recentBookings = [b.id].concat((S.recentBookings || []).filter(function (x) { return x !== b.id; })).slice(0, 5);
   save();
   return b;
+}
+/* the agents picked in New booking: a pick-up job and a return job for them (a job reaches their phone as a notification) */
+function nbAssignAgents(b, ids) {
+  ids = (ids || []).filter(function (x) { return staff(x); }); if (!ids.length) return;
+  S.tasks = S.tasks || [];
+  [['pick', b.start], ['ret', b.end]].forEach(function (x) {
+    var end = x[0];
+    var t = { id: uid(), name: typeof taskName === 'function' ? taskName(b, end) : (end === 'ret' ? 'Return ' : 'Delivery ') + b.code, type: typeof taskTypeFor === 'function' ? taskTypeFor(b, end) : (end === 'ret' ? 'Return' : 'Delivery'),
+      booking: b.id, staff: ids.slice(), at: x[1], status: 'Pending', note: (end === 'ret' ? b.retNote : b.pickNote) || '', photos: [], voice: [], wa: {}, auto: false, by: S.me, created: new Date().toISOString() };
+    S.tasks.unshift(t);
+    if (typeof taskSendWa === 'function') taskSendWa(t, ids);
+  });
+  b.assigned = b.assigned || []; ids.forEach(function (s2) { if (b.assigned.indexOf(s2) < 0) b.assigned.push(s2); });
+  b.log.push({ at: new Date().toISOString(), by: S.me, text: 'Agent chosen: ' + ids.map(who).join(', ') + ' (pick-up and return jobs)' });
+  var k = car(b.car) || {};
+  ids.forEach(function (sid) { if (sid !== S.me) notify('job', 'New booking for you: ' + b.code, (cust(b.cust).name || '') + ' · ' + (k.plate || '') + ' · ' + dShort(b.start) + ', ' + hm(b.start), '#booking/' + b.id, { to: sid, from: S.me, silentToast: true }); });
 }
 function nbFormText(b) {
   var c = cust(b.cust), k = car(b.car) || {};
   return 'Hi ' + callName(c.name) + ', thank you for booking with ' + B().name + '.\n\nBooking ' + b.code + ': ' + (k.make ? k.make + ' ' + k.model + ' (' + k.plate + ')' : '') + '\n' + dLong(b.start) + ', ' + hm(b.start) + ' to ' + dLong(b.end) + ', ' + hm(b.end) +
     '\n\nPlease fill in and sign your booking form here:\n' + Links.form(b);
 }
+/* after saving: a receipt like a bank app's, with Share (the phone's share sheet: pick WhatsApp) and a straight WhatsApp button */
 function nbAfterSave(b) {
-  var c = cust(b.cust), m = calcBooking(b), money = nbMoneyModeFor();
+  var c = cust(b.cust), m = calcBooking(b), money = nbMoneyModeFor(), k = car(b.car) || {};
   var row = function (id, icon, t1, t2) { return '<button type="button" class="row nb-after-row" id="' + id + '">' + I(icon) + '<div class="grow"><div class="t1">' + t1 + '</div>' + (t2 ? '<div class="t2">' + t2 + '</div>' : '') + '</div>' + I('chev') + '</button>'; };
-  var canPay = can('billing.record_payment') && m.deposit > 0;
-  sheet('<div class="nb-after"><div class="confirm-ic info nb-ok">' + I('check', 2.6) + '</div><h3>Booking ' + esc(b.code) + ' saved</h3><p class="lead">' + esc(c.name) + ' · ' + esc((car(b.car) || {}).plate || '') + ' · ' + dShort(b.start) + ' to ' + dShort(b.end) + (money ? ' · <span class="money">' + rm(m.payable) + '</span>' : '') + '</p>' +
-    '<div class="list nb-after-list">' + (canPay ? row('nba_dep', 'cash', 'Record deposit now', 'Security deposit <span class="money">' + rm(m.deposit) + '</span>') : '') +
-    row('nba_wa', 'wa', 'Send booking form on WhatsApp', esc(c.phone)) + row('nba_sign', 'edit', 'Let the customer sign on this phone', 'Hand the phone to the customer') + '</div>' +
-    '<div class="sheet-foot"><button type="button" class="btn" id="nba_done">Done</button></div></div>', function (sh) {
-      var d = $('#nba_dep', sh); if (d) d.onclick = function () { Pay.open(b.id, { kinds: ['Security deposit'], amount: m.deposit }); };
-      $('#nba_wa', sh).onclick = function () { Share.wa(c.phone, nbFormText(b)); markFormSent(b, 'on WhatsApp'); if (route().name === 'booking') render(false, true); say('Opening WhatsApp'); };
-      $('#nba_sign', sh).onclick = function () { nbSignHere(b); };
-      $('#nba_done', sh).onclick = function () { closeSheet(); };
-    });
+  var canPay = can('billing.record_payment') && m.deposit > 0, file = null;
+  var sh = sheet('<div class="nb-after"><div class="nb-rcpt" id="nba_rcpt"><div class="nb-rcpt-wait">' + I('check', 2.6) + '</div></div>' +
+    '<button type="button" class="btn nb-sharebig" id="nba_share">' + I('share') + 'Share booking form</button>' +
+    '<p class="small muted nb-sharehint">Opens your share list: pick WhatsApp and ' + esc(callName(c.name)) + '. The picture and the form link go together.</p>' +
+    '<div class="list nb-after-list">' + row('nba_wa', 'wa', 'Send on WhatsApp to ' + esc(c.phone), 'Opens the chat with the message filled in') +
+    row('nba_copy', 'copy', 'Copy the form link', esc(Links.form(b))) +
+    (canPay ? row('nba_dep', 'cash', 'Record deposit now', 'Security deposit <span class="money">' + rm(m.deposit) + '</span>') : '') +
+    row('nba_sign', 'edit', 'Let the customer sign on this phone', 'Hand the phone to the customer') + '</div>' +
+    '<div class="sheet-foot"><button type="button" class="btn ghost" id="nba_done">Done</button></div></div>', function (sh2) {
+      var d = $('#nba_dep', sh2); if (d) d.onclick = function () { Pay.open(b.id, { kinds: ['Security deposit'], amount: m.deposit }); };
+      $('#nba_wa', sh2).onclick = function () { Share.wa(c.phone, nbFormText(b)); markFormSent(b, 'on WhatsApp'); if (route().name === 'booking') render(false, true); say('Opening WhatsApp'); };
+      $('#nba_copy', sh2).onclick = function () { Share.copy(Links.form(b), 'Form link copied'); };
+      $('#nba_share', sh2).onclick = function () {
+        var go = function () { return Share.native({ title: 'Booking ' + b.code, text: nbFormText(b), files: file ? [file] : null }).then(function () { markFormSent(b, 'by share'); if (route().name === 'booking') render(false, true); }); };
+        if (!navigator.share) { Share.wa(c.phone, nbFormText(b)); markFormSent(b, 'on WhatsApp'); return; }
+        go();
+      };
+      $('#nba_sign', sh2).onclick = function () { nbSignHere(b); };
+      $('#nba_done', sh2).onclick = function () { closeSheet(); };
+    }, { full: true });
+  nbReceipt(b, money).then(function (cv) {
+    var box = $('#nba_rcpt'); if (box) { box.innerHTML = ''; var img = new Image(); img.alt = 'Booking ' + b.code; img.src = cv.toDataURL('image/png'); box.appendChild(img); }
+    cv.toBlob(function (bl) { if (bl) file = new File([bl], 'Booking-' + b.code + '.png', { type: 'image/png' }); }, 'image/png');
+  }).catch(function () { var box = $('#nba_rcpt'); if (box) box.innerHTML = '<div class="nb-rcpt-txt"><b>Booking ' + esc(b.code) + ' saved</b></div>'; });
+  return sh;
+}
+/* the receipt picture: company, a big tick, the booking, the car, the dates and places, the total and the form link */
+function nbReceipt(b, money) {
+  return new Promise(function (res) {
+    var W = 1080, H = money ? 1360 : 1220, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var x = cv.getContext('2d'), co = B(), c = cust(b.cust), k = car(b.car) || {}, m = calcBooking(b), pri = co.primary || '#1E6BFF', font = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+    var rr = function (X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); };
+    x.fillStyle = '#EEF1F6'; x.fillRect(0, 0, W, H);
+    x.fillStyle = pri; x.fillRect(0, 0, W, 330);
+    x.fillStyle = '#fff'; x.font = '700 40px ' + font; x.textAlign = 'center'; x.fillText(co.name || '', W / 2, 66);
+    rr(60, 165, W - 120, H - 210, 36); x.fillStyle = '#fff'; x.fill();
+    x.beginPath(); x.arc(W / 2, 160, 62, 0, Math.PI * 2); x.fillStyle = '#16A34A'; x.fill(); x.lineWidth = 12; x.strokeStyle = '#fff'; x.stroke();
+    x.beginPath(); x.moveTo(W / 2 - 28, 162); x.lineTo(W / 2 - 6, 184); x.lineTo(W / 2 + 30, 140); x.lineWidth = 14; x.lineCap = 'round'; x.lineJoin = 'round'; x.stroke();
+    x.fillStyle = '#16181D'; x.font = '800 54px ' + font; x.fillText('Booking made', W / 2, 290);
+    x.fillStyle = '#697080'; x.font = '600 36px ' + font; x.fillText(b.code + ' · ' + dFull(b.created || new Date()), W / 2, 344);
+    var y = 420, line = function (label, val, sub) {
+      x.textAlign = 'left'; x.fillStyle = '#697080'; x.font = '500 30px ' + font; x.fillText(label, 120, y);
+      x.textAlign = 'right'; x.fillStyle = '#16181D'; x.font = '700 34px ' + font; var v = String(val || ''); while (x.measureText(v).width > 620 && v.length > 4) v = v.slice(0, -2); if (v !== String(val || '')) v += '…'; x.fillText(v, W - 120, y);
+      if (sub) { x.fillStyle = '#697080'; x.font = '500 28px ' + font; x.fillText(sub, W - 120, y + 40); y += 40; }
+      y += 74;
+    };
+    var sep = function () { x.fillStyle = '#E6E8EC'; x.fillRect(120, y - 40, W - 240, 2); y += 16; };
+    line('Customer', c.name || ''); line('Car', ((k.make || '') + ' ' + (k.model || '')).trim(), k.plate || ''); sep();
+    line('Pick-up', dLong(b.start) + ', ' + hm(b.start), placeText(b, 'pick')); line('Return', dLong(b.end) + ', ' + hm(b.end), placeText(b, 'ret')); line('Length', durationText(b.start, b.end));
+    if (money) { sep(); line('Total payable', rm(m.payable)); line('Deposit (refundable)', rm(m.deposit)); }
+    sep();
+    x.textAlign = 'center'; x.fillStyle = '#16181D'; x.font = '700 32px ' + font; x.fillText('Please fill in and sign your booking form:', W / 2, y + 6);
+    x.fillStyle = pri; x.font = '600 30px ' + font; var lk = Links.form(b).replace(/^https?:\/\//, ''); x.fillText(lk.length > 46 ? lk.slice(0, 45) + '…' : lk, W / 2, y + 54);
+    x.fillStyle = '#9AA0AC'; x.font = '500 26px ' + font; x.fillText([co.phone, co.site ? String(co.site).replace(/^https?:\/\//, '') : ''].filter(Boolean).join(' · '), W / 2, H - 92);
+    res(cv);
+  });
 }
 function nbMoneyModeFor() { return can('bookings.see_amounts') || can('bookings.edit_amounts'); }
 /* the rental terms the customer agrees to: the company's own (Settings, B().terms) or plain ones made from its settings */
