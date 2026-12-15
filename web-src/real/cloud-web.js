@@ -352,7 +352,10 @@
         refund: r ? { method: r.method || '', amount: NUM(r.amt), by: nameOf(r.by), at: DT(r.at), ref: r.ref || '', slip: r.slip ? fileObj(r.slip) : null, toBank: '', toAcct: '' } : null,
         markedByHand: !r && x.pay === 'Deposit Refunded', statementSent: null };
     });
-    d.bankIns = [];
+    d.bankIns = (colls.bankIns || []).map(function (x) {
+      return { id: x.id, staff: x.staff || null, amount: NUM(x.amt), at: DT(x.at), slip: x.slip ? fileObj(x.slip) : null, ref: x.ref || '', note: x.note || '', by: x.by || null, recordedAt: DT(x.created),
+        voided: !!x.voided, voidReason: x.voidReason || '', payments: [] };
+    });
 
     /* expenses and their kinds */
     var known = {}; EXPENSE_CATS.forEach(function (c) { known[c[0].toLowerCase()] = c; });
@@ -462,7 +465,7 @@
     return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + 'T' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes()) + ':' + p2(t.getUTCSeconds()) + '+08:00';
   }
   var dayMY = function (v) { var s = isoMY(v); return s ? s.slice(0, 10) : null; };
-  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
+  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
   var QT_WEB = ['at', 'start', 'end', 'by', 'booking', 'sent', 'updatedAt'];
   var fpath = function (f) { return !f ? '' : f.path ? f.path : f.dataUrl ? f.dataUrl.length + ':' + (f.name || '') : f.url || ''; };
   function vCar(c) {
@@ -480,6 +483,16 @@
       quote: [co.quotePrefix || '', co.quoteNotes || ''],
       packages: (d.damagePackages || []).map(function (p) { return [p.id, p.name || '', +p.daily || 0, +p.max || 0]; }),
       locations: (B.locations || []).map(function (l) { return [l.id, l.n || '', l.p !== false, l.d !== false, (l.agents || []).join(',')]; }) });
+  }
+  function vExp(e) {
+    return JSON.stringify({ day: isoMY(e.day), amount: +e.amount || 0, cat: e.cat || '', car: e.car || null, booking: e.booking || null, method: e.method || '', paidTo: e.paidTo || '', note: e.note || '',
+      receipt: fpath(e.receipt), staff: e.staff || null });
+  }
+  function vBankIn(b) { return JSON.stringify({ staff: b.staff, amount: +b.amount || 0, at: isoMY(b.at), slip: fpath(b.slip), ref: b.ref || '', note: b.note || '', voided: !!(b.voided || b.void), why: b.voidReason || '' }); }
+  function vDep(z) {
+    var r = z.refund;
+    return JSON.stringify({ ded: (z.deductions || []).filter(function (k) { return !k.fromPayment; }).map(function (k) { return [k.kind || 'Other', +k.amount || 0, k.note || '']; }),
+      refund: r ? [r.method || '', +r.amount || 0, isoMY(r.at), r.ref || '', fpath(r.slip), r.by || ''] : null });
   }
   function vQuote(q) { var o = {}; Object.keys(q).sort().forEach(function (k) { var v = q[k]; o[k] = v instanceof Date ? isoMY(v) : v; }); return JSON.stringify(o); }
 
@@ -503,19 +516,22 @@
   function vTask(t) { return JSON.stringify({ name: t.name || '', type: t.type || '', at: isoMY(t.at), status: t.status || '', agents: (t.agents || []).join(','), booking: t.booking || null, note: t.note || '' }); }
 
   function setupSaving(B, d, org, ws, colls, blobs) {
-    var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'settings'];
+    var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'settings', 'expenses', 'bankIns', 'deductions', 'refunds'];
     var st = blobs.settings || {}, staff = colls.staff || [];
-    var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes', 'cars'].forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
+    var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'expenses', 'bankIns', 'deductions', 'refunds'].forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
     var idOfCode = function (code) { for (var id in RAW.bookings) if (RAW.bookings[id].code === code) return id; return null; };
     var staffId = function (name) { var s = staff.filter(function (x) { return x.name === name || x.id === name; })[0]; return s ? s.id : null; };
     var meId = (S.user || {})[B.id] || ws.staffId;
     var meName = function () { var s = staff.filter(function (x) { return x.id === meId; })[0]; return s ? s.name : ''; };
-    var snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, set: null }, busy = false, again = false, timer = null, quiet = false, said = {};
+    var snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, e: {}, bi: {}, dep: {}, set: null }, busy = false, again = false, timer = null, quiet = false, said = {};
     SV = { d: d, B: B };
 
     function takeSnap() {
-      snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, set: vSettings(d, B) };
+      snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, e: {}, bi: {}, dep: {}, set: vSettings(d, B) };
       d.cars.forEach(function (c) { snap.car[c.id] = vCar(c); });
+      (d.expenses || []).forEach(function (e) { snap.e[e.id] = vExp(e); });
+      (d.bankIns || []).forEach(function (b) { snap.bi[b.id] = vBankIn(b); });
+      (d.deposits || []).forEach(function (z) { snap.dep[z.booking] = vDep(z); });
       (d.quotes || []).forEach(function (q) { snap.q[q.id] = vQuote(q); });
       d.bookings.forEach(function (x) { snap.b[x.code] = JSON.stringify(vBooking(x)); });
       d.payments.forEach(function (p) { snap.p[p.id] = vPay(p); });
@@ -624,6 +640,50 @@
       if (img && img.dataUrl) r.image = img.dataUrl; else if (img && img.path) r.image = 'file:' + img.path;
       return r;
     }
+    var catOf = function (id) { return (d.expenseCats || []).filter(function (c) { return c.id === id; })[0] || {}; };
+    var nid = function (p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 1e4); };
+    var fileRef = function (f) { return !f ? null : f.dataUrl ? f.dataUrl : f.path ? 'file:' + f.path : null; };
+    function applyExp(e, r) {
+      var c = catOf(e.cat);
+      r.kind = c.name || r.kind || 'Other'; r.kindId = c.key || r.kindId || null; r.agentFee = !!c.agentFee; r.group = c.feeGroup || null;
+      r.amt = +e.amount || 0; r.at = isoMY(e.day) || r.at; r.car = e.car || null; r.booking = e.booking ? idOfCode(e.booking) : null;
+      r.paidWith = e.method || null; r.paidTo = e.paidTo || ''; r.note = e.note || ''; r.receipt = fileRef(e.receipt); r.staff = e.staff || null;
+      r.by = r.by || staffId(e.by) || e.by || meId; r.created = r.created || isoMY(e.at || new Date()); r.voided = false;
+      return r;
+    }
+    function applyBankIn(b, r) {
+      r.staff = b.staff || meId; r.amt = +b.amount || 0; r.at = isoMY(b.at) || r.at; r.ref = b.ref || ''; r.note = b.note || ''; r.slip = fileRef(b.slip) || r.slip || null;
+      r.by = r.by || meId; r.created = r.created || isoMY(b.recordedAt || new Date());
+      var v = !!(b.voided || b.void); if (v && !r.voided) { r.voidedAt = isoMY(new Date()); r.voidedBy = meId; r.voidReason = b.voidReason || (b.void && b.void.reason) || ''; } r.voided = v;
+      return r;
+    }
+    /* a deposit on this page is one booking's deductions and refund; FMS keeps each line and the refund as records */
+    function depUps(z, was) {
+      var out = [], bid = idOfCode(z.booking); if (!bid) return out;
+      var w = was ? JSON.parse(was) : { ded: [], refund: null }, now = JSON.parse(vDep(z));
+      var rawRf = Object.keys(RAW.refunds).map(function (k) { return RAW.refunds[k]; }).filter(function (x) { return x.booking === bid && !x.voided; })[0];
+      var typed = Object.keys(RAW.deductions).map(function (k) { return RAW.deductions[k]; }).filter(function (x) { return x.booking === bid && !x.paymentId && !x.refundId && !x.voided; })
+        .sort(function (a, b) { return String(a.at).localeCompare(String(b.at)) || String(a.id).localeCompare(String(b.id)); });
+      var lines = now.ded.slice(), kept = null;
+      if (now.refund && !w.refund && lines.length > w.ded.length) kept = lines.pop();     /* the part not returned, kept with the refund */
+      lines.forEach(function (l, i) {
+        var r = typed[i] ? JSON.parse(JSON.stringify(typed[i])) : { id: nid('ddw'), booking: bid, photo: null, by: meId, at: isoMY(new Date()), paymentId: null };
+        if (typed[i] && typed[i].kind === l[0] && +typed[i].amt === l[1] && (typed[i].note || '') === l[2]) return;
+        r.kind = l[0]; r.amt = l[1]; r.note = l[2]; out.push({ coll: 'deductions', rec: r });
+      });
+      typed.slice(lines.length).forEach(function (x) { var r = JSON.parse(JSON.stringify(x)); r.voided = true; out.push({ coll: 'deductions', rec: r }); });
+      if (now.refund && !w.refund) {
+        var R = z.refund, rid = nid('rfw');
+        out.push({ coll: 'refunds', rec: { id: rid, booking: bid, amt: +R.amount || 0, method: R.amount > 0 ? R.method : '', slip: fileRef(R.slip), slipHash: R.slip ? R.slip.hash || null : null, ref: R.ref || '',
+          at: isoMY(R.at) || isoMY(new Date()), by: staffId(R.recordedBy) || meId, refundBy: R.method === 'Cash' ? staffId(R.by) : null, note: R.note || '', voided: false,
+          received: R.depositGiven || null, notRecorded: R.depositGiven ? true : undefined } });
+        if (kept) out.push({ coll: 'deductions', rec: { id: nid('ddw'), booking: bid, kind: kept[0], amt: kept[1], note: kept[2] || 'Kept when the refund was recorded', photo: null, by: meId, at: isoMY(R.at) || isoMY(new Date()), paymentId: null, refundId: rid } });
+      } else if (!now.refund && w.refund && rawRf) {
+        var v = JSON.parse(JSON.stringify(rawRf)); v.voided = true; v.voidReason = 'Reopened in Orbique FMS'; out.push({ coll: 'refunds', rec: v });
+        Object.keys(RAW.deductions).forEach(function (k) { var x = RAW.deductions[k]; if (x.refundId === rawRf.id && !x.voided) { var y = JSON.parse(JSON.stringify(x)); y.voided = true; out.push({ coll: 'deductions', rec: y }); } });
+      }
+      return out;
+    }
     function settingsBlob() {
       var v = JSON.parse(vSettings(d, B)), o = JSON.parse(JSON.stringify(blobs.settings || {}));
       o.name = v.name; o.legalName = v.legal; o.regNo = v.reg; o.phone = v.phone; o.address = v.address; o.email = v.email; o.site = v.site;
@@ -690,6 +750,23 @@
         var r = RAW.cars[c.id] ? cp(RAW.cars[c.id]) : { id: c.id, km: +c.odo || 0, kmBase: +c.odo || 0, gallery: [], ownerFiles: [], inReports: true };
         ups.push({ coll: 'cars', rec: applyCar(c, r), web: c });
       });
+      if (writable.indexOf('expenses') >= 0) {
+        var seenE = {};
+        (d.expenses || []).forEach(function (e) {
+          seenE[e.id] = 1; var ve = vExp(e); if (snap.e[e.id] === ve) return;
+          ups.push({ coll: 'expenses', rec: applyExp(e, RAW.expenses[e.id] ? cp(RAW.expenses[e.id]) : { id: e.id }), web: e });
+        });
+        Object.keys(snap.e).forEach(function (id) { if (!seenE[id] && RAW.expenses[id]) { var r = cp(RAW.expenses[id]); r.voided = true; r.voidedAt = isoMY(new Date()); r.voidedBy = meId; ups.push({ coll: 'expenses', rec: r, gone: id }); } });
+      }
+      if (writable.indexOf('bankIns') >= 0) (d.bankIns || []).forEach(function (b) {
+        var vb = vBankIn(b); if (snap.bi[b.id] === vb) return;
+        ups.push({ coll: 'bankIns', rec: applyBankIn(b, RAW.bankIns[b.id] ? cp(RAW.bankIns[b.id]) : { id: b.id }), web: b });
+      });
+      if (writable.indexOf('deductions') >= 0 && writable.indexOf('refunds') >= 0) (d.deposits || []).forEach(function (z) {
+        var vd = vDep(z); if (snap.dep[z.booking] === vd) return;
+        var list = depUps(z, snap.dep[z.booking]); snap.dep[z.booking] = vd;
+        list.forEach(function (u) { ups.push(u); });
+      });
       if (writable.indexOf('settings') >= 0 && vSettings(d, B) !== snap.set && ['owner', 'manager'].indexOf(B.memberRole) >= 0) ups.push({ coll: 'settings', blob: true, rec: settingsBlob() });
       if (!ups.length) { busy = false; return; }
       /* customers first, so a new booking's customer is there before it */
@@ -731,6 +808,9 @@
       else if (u.coll === 'customers') snap.c[u.web.id] = vPerson(u.web);
       else if (u.coll === 'quotes') snap.q[u.web.id] = vQuote(u.web);
       else if (u.coll === 'cars') snap.car[u.web.id] = vCar(u.web);
+      else if (u.coll === 'expenses') { if (u.gone) delete snap.e[u.gone]; else snap.e[u.web.id] = vExp(u.web); }
+      else if (u.coll === 'bankIns') snap.bi[u.web.id] = vBankIn(u.web);
+      else if (u.coll === 'deductions' || u.coll === 'refunds') { /* the deposit snapshot was taken when the change was read */ }
       else if (u.del) delete snap.t[u.id]; else snap.t[u.web.id] = vTask(u.web);
     }
     function renameBooking(x, from, to, n) {
