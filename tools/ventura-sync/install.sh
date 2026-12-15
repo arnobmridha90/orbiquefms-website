@@ -23,7 +23,7 @@
 #   /etc/cron.d/ventura-sync (only after --start), /var/log/ventura-sync.log, MySQL login 'fms_sync' (SELECT only).
 set -u -o pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run it as root (or with sudo)."; exit 1; }
-COMMIT=c67011be6d2577918f21e7d457a3da314ce26983
+COMMIT=a50bd6cb69ca0c66fc0e3da47523aca20262624f
 RAW=https://raw.githubusercontent.com/arnobmridha90/orbiquefms-website/$COMMIT/tools
 DIR=/opt/ventura-sync; CONF=/etc/ventura-sync; STATE=/var/lib/ventura-sync
 PY="/usr/bin/python3 -I $DIR/ventura-sync/ventura_sync.py --config $CONF/env"
@@ -88,7 +88,7 @@ while read -r sum path; do
   echo "$sum  $dest.new" | sha256sum -c --quiet || { echo "FAILED: $path is not the expected file"; rm -f "$dest.new"; exit 1; }
   mv "$dest.new" "$dest"
 done <<'SUMS'
-60bd0b36ff95e0136f8aeef160fa136543cecb0008ba6deadc15c812298e7036 ventura-sync/ventura_sync.py
+9beca80a891ef14d63a3d0c0d0b71ebcfb7b80986d10921e84fe0370a967f295 ventura-sync/ventura_sync.py
 6f0d67c297714cc98bc89b10d01a062281398f527a00ee2e95467fa73514a4db ventura-sync/ventura_writeback.py
 4de15da4c61dc132f4fb9ab763063e693d521a80fd0e87943b9a453dd4c19d6c ventura-sync/vendor/PyMySQL-1.1.1-py3-none-any.whl
 325d2986f7b2b238b97b52cf69d71e6ad8bb64b001a472fc09800356b5c82f88 ventura-import/ventura_export.py
