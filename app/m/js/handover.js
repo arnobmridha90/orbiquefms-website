@@ -112,7 +112,7 @@ var Handover = (function () {
     return '<button type="button" class="ho-slot' + (src ? ' has' : '') + '" data-slot="' + key + '">' + (src ? '<img alt="" src="' + imgSrc(src) + '"><span class="ho-slot-l">' + I('check', 2.6) + esc(label) + '</span>' :
       '<span class="ho-slot-ic">' + I('camera') + '</span><span class="ho-slot-t">' + esc(label) + '</span>') + '</button>';
   }
-  function sampleBtn(what) { return '<button type="button" class="btn link ho-sample" data-sample="' + what + '">' + I('image') + 'No camera? Use sample photos</button>'; }
+  function sampleBtn(what) { if (window.FMS_CONFIG) return ''; /* the real app: real photos only */ return '<button type="button" class="btn link ho-sample" data-sample="' + what + '">' + I('image') + 'No camera? Use sample photos</button>'; }
   function draw(focus) {
     if (!cur) return;
     var st = cur.st, b = cur.b, c = car(b.car) || {}, cu = cust(b.cust), steps = hoSteps(st.dir), s = steps[st.step], last = st.step === steps.length - 1, out = st.dir === 'out';
@@ -142,7 +142,8 @@ var Handover = (function () {
       var depLeft = typeof payDepositLeft === 'function' && m.depositReceived > 0 ? payDepositLeft(b) : null;
       if (depLeft != null && depLeft < m.depositReceived - 0.004) warn += '<div class="banner amber">' + I('bank') + '<div><b>Deposit used for payments: ' + rm(depLeft) + ' left</b> of the ' + rm(m.depositReceived) + ' received. The car goes out with less security. Collect the deposit again if you can.</div></div>';
       if (!warn) warn = '<div class="banner green">' + I('check') + '<div>Agreement signed and nothing due. Good to go.</div></div>';
-      return warn + '<p class="ho-ask">Take a photo of the customer’s ID and driving licence.</p><div class="ho-slots two">' + slot('idPhoto', 'IC or passport', st.idPhoto) + slot('licPhoto', 'Driving licence', st.licPhoto) + '</div>' + sampleBtn('papers');
+      var back = hoReturning(b);
+      return warn + (back ? '<p class="ho-ask">' + esc(firstName(cust(b.cust).name)) + ' has rented from us before, so the ID and licence photos are optional. Take them if anything has changed.</p>' : '<p class="ho-ask">Take a photo of the customer’s ID and driving licence.</p>') + '<div class="ho-slots two">' + slot('idPhoto', 'IC or passport', st.idPhoto) + slot('licPhoto', 'Driving licence', st.licPhoto) + '</div>' + sampleBtn('papers');
     }
     if (id === 'photos') {
       return '<p class="ho-ask">Walk around the car and take one photo of each side.</p><div class="ho-slots two">' + ['Front', 'Back', 'Left', 'Right'].map(function (x) { return slot('car.' + x.toLowerCase(), x, st.car[x.toLowerCase()]); }).join('') + '</div>' + sampleBtn('car');
@@ -291,12 +292,18 @@ var Handover = (function () {
     var lh = hoLateH(b, hoWhen(st) || new Date()), r = +(b.rates || {}).hourly || 0;
     if (lh && r && !st.keep.Late) st.keep.Late = { amt: hoSeesMoney() ? money2(Math.min(lh * r, +(b.rates || {}).daily || lh * r)) : '', note: lateInfo(b.end, hoWhen(st) || new Date()).text + ' late' };
   }
+  /* a returning customer: rented from us before (an earlier booking that was not cancelled). For them only the odometer and
+     the car photos are a must at handover; the ID and licence photos are optional (Arnob, 16 Dec 2026) */
+  function hoReturning(b) {
+    var t = new Date(b.start).getTime();
+    return (S.bookings || []).some(function (x) { return x.id !== b.id && x.cust === b.cust && x.bookingStatus !== 'Cancelled' && new Date(x.start).getTime() < t; });
+  }
   function stepFilled() { var st = cur && cur.st; return !!(st && (st.step > 0 || st.idPhoto || st.km)); }
 
   /* ---------- checks per step ---------- */
   function check(id) {
     var st = cur.st, b = cur.b, out = st.dir === 'out';
-    if (id === 'papers') { if (!st.idPhoto) return 'Take a photo of the customer’s IC or passport.'; if (!st.licPhoto) return 'Take a photo of the driving licence.'; }
+    if (id === 'papers' && !hoReturning(b)) { if (!st.idPhoto) return 'Take a photo of the customer’s IC or passport.'; if (!st.licPhoto) return 'Take a photo of the driving licence.'; }
     if (id === 'photos') { var miss = ['front', 'back', 'left', 'right'].filter(function (k) { return !st.car[k]; }); if (miss.length) return 'Still need the ' + miss.join(', ') + ' photo' + (miss.length > 1 ? 's' : '') + '.'; }
     if (id === 'odo') {
       if (!st.odoPhoto) return 'Take a photo of the odometer.';

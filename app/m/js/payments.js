@@ -135,7 +135,7 @@ var Pay = (function () {
     var preset = (opts.kinds && opts.kinds.length ? opts.kinds : [depFirst && payLeft(b, 'Security deposit') > 0 ? 'Security deposit' : 'Rental payment']);
     var bm = b.method === 'Online Transfer' || b.method === 'Card' || b.method === 'Cash' ? b.method : 'Online Transfer';
     var st = { items: KIND_ORDER.map(function (k) { return { kind: k, on: preset.indexOf(k) >= 0, amt: '', touched: false }; }), method: bm, cashTo: S.me, after: null, depOf: 'this', other: null,
-      atMode: 'now', date: toLocalInput(new Date()), time: toTimeInput(new Date()), ref: '', note: '', receipt: can('billing.issue_receipt'), status: null, checked: false, err: '' };
+      atMode: 'now', date: toLocalInput(new Date()), time: toTimeInput(new Date()), ref: '', note: '', receipt: can('billing.issue_receipt'), status: null, checked: false, err: '', slip: null, slipBusy: false, slipRead: null };
     if (opts.method === 'Deposit adjustment') { st.method = 'Deposit adjustment'; st.items[0].on = false; if (!st.items.some(function (i) { return i.on; })) st.items[1].on = true; if (payDepHeld(b)) st.depOf = 'other'; }
     if (opts.amount != null && st.items.filter(function (i) { return i.on; })[0]) { var f = st.items.filter(function (i) { return i.on; })[0]; f.amt = money2(opts.amount); f.touched = true; }
     var sh = sheet(sheetHead('Record payment', b.code + ' · ' + cust(b.cust).name) + '<div class="pay-body"></div>', null, { full: true, cls: 'pay-sheet',
@@ -172,7 +172,7 @@ var Pay = (function () {
     function html() {
       var m = calcBooking(b), pr = st.checked ? problems() : {}, tk = ticked().map(function (i) { return i.kind; }), fromDep = st.method === 'Deposit adjustment';
       var depL = payLeft(b, 'Security deposit'), rentL = payLeft(b, 'Rental payment', []);
-      var h = '';
+      var h = fromDep ? '' : slipHtml();
       if (can('bookings.see_amounts')) h += '<div class="pay-sum"><div><small>Booking total</small><b class="money">' + rm(m.payable) + '</b></div><div><small>Received</small><b class="money">' + rm(m.received) + '</b></div><div><small>' + (m.overpaid ? 'Extra' : 'To collect') + '</small><b class="money ' + (m.due ? 'tone-red-text' : '') + '">' + rm(m.due || m.overpaid) + '</b></div></div>';
       var chips = [];
       if (depL > 0 && rentL > 0 && !fromDep) chips.push('<button type="button" class="fchip" data-quick="bal">Balance <b class="money">' + rm(depL + rentL) + '</b></button>');
@@ -220,6 +220,62 @@ var Pay = (function () {
       if (st.err) h += '<div class="banner red pay-errb">' + I('warn') + '<div>' + esc(st.err) + '</div></div>';
       h += '<div class="sheet-foot"><button type="button" class="btn" id="paygo">' + I('cash') + '<span id="paygol">' + goText() + '</span></button></div>';
       return h;
+    }
+    /* ---------- the slip comes first: upload it and the form fills itself in ---------- */
+    function slipHtml() {
+      if (!st.slip) return '<button type="button" class="pay-slipbtn" id="payslip">' + I('camera') + '<span class="grow"><b>Upload payment slip</b><small>The amount, day, time and reference are read from it and filled in</small></span>' + I('chev') + '</button>' +
+        '<div class="pay-or"><span>or type the payment in</span></div>';
+      var r = st.slipRead, msg;
+      if (st.slipBusy) msg = '<div class="pay-slipst"><span class="pay-spin"></span>Reading the slip…</div>';
+      else if (r && (r.found || []).length) {
+        var bits = [];
+        if (r.amount != null) bits.push('<b class="money">' + rm(r.amount) + '</b>');
+        if ((r.found || []).indexOf('date') >= 0) bits.push(esc(dShort(fromInputs(r.date, r.time || '00:00'))) + ((r.found || []).indexOf('time') >= 0 ? ', ' + esc(hm(fromInputs(r.date, r.time))) : ''));
+        if (r.ref) bits.push('ref ' + esc(r.ref));
+        if (r.bank) bits.push(esc(r.bank));
+        msg = '<div class="pay-slipst ok">' + I('check', 2.4) + '<span>Filled in from the slip: ' + bits.join(' · ') + '. Check it against the slip.</span></div>';
+      } else if (r) msg = '<div class="pay-slipst bad">' + I('warn') + '<span>Nothing could be read from this slip. Type the amount and the reference below. The slip is still kept with the payment.</span></div>';
+      else msg = '';
+      return '<div class="pay-slip"><button type="button" class="pay-slipimg" id="payslipv" aria-label="Look at the slip">' + (/^data:application\/pdf/.test(st.slip.src) ? '<span class="sl-pdf">PDF</span>' : '<img alt="" src="' + st.slip.src + '">') + '</button>' +
+        '<div class="grow"><b>Payment slip</b>' + msg + '<div class="pay-slipa"><button type="button" class="btn sm ghost" id="payslipc">Change</button><button type="button" class="btn sm ghost" id="payslipx">Remove</button></div></div></div>';
+    }
+    function pickSlip() {
+      pickPicture(function (list) {
+        var sl = list[0]; if (!sl) return;
+        var d = payFindDup(sl.hash, '');
+        if (d) { confirm({ icon: 'danger', title: 'Slip already recorded', text: payDupText(d) + '. The same slip cannot be recorded twice.', ok: 'Open ' + d.b.code, cancel: 'Close', primary: 'cancel' }).then(function (go) { if (go) { closeAllSheets(); location.hash = '#booking/' + d.b.id; } }); return; }
+        st.slip = sl; st.slipBusy = true; st.slipRead = null; st.dirty = true; draw();
+        var mine = sl;
+        readSlip(sl.src, expectAmount(b)).then(function (r) {
+          if (st.slip !== mine || !document.body.contains(sh)) return;
+          if (!r.found) r.found = ['amount', 'date', 'time', 'ref', 'bank'].filter(function (k) { return r[k] != null && r[k] !== ''; });
+          st.slipBusy = false; st.slipRead = r; fillFromSlip(r); draw();
+        }, function () { if (st.slip !== mine) return; st.slipBusy = false; st.slipRead = { found: [] }; draw(); });
+      }, { booking: b.id, max: 1, amount: expectAmount(b) });
+    }
+    function fillFromSlip(r) {
+      if (st.method === 'Cash' || st.method === 'Deposit adjustment') st.method = 'Online Transfer';
+      if (r.ref) st.ref = r.ref;
+      if ((r.found || []).indexOf('date') >= 0 && r.date) {
+        var at = fromInputs(r.date, (r.found || []).indexOf('time') >= 0 && r.time ? r.time : toTimeInput(new Date()));
+        if (!isNaN(at) && at.getTime() <= Date.now() + 60000) { st.date = r.date; st.time = toTimeInput(at); st.atMode = 'custom'; st.atErr = ''; }
+      }
+      var A = r.amount != null ? Math.round(r.amount * 100) : 0; if (!(A > 0)) return;
+      var dl = Math.round(payLeft(b, 'Security deposit') * 100), rl = Math.round(payLeft(b, 'Rental payment', []) * 100);
+      var only = function (kinds) { st.items.forEach(function (i) { i.on = kinds.indexOf(i.kind) >= 0; i.touched = false; }); suggest(); };
+      /* the slip matches what is owed: tick just that */
+      if (dl > 0 && A === dl) only(['Security deposit']);
+      else if (rl > 0 && A === rl) only(['Rental payment']);
+      else if (dl > 0 && rl > 0 && A === dl + rl) only(['Security deposit', 'Rental payment']);
+      else {
+        /* share it out over what is ticked, each up to what it still owes; the rest goes on the last one */
+        var tk = ticked(); if (!tk.length) { st.items[1].on = true; tk = ticked(); }
+        /* more than the ticked items owe: the rent takes the rest too */
+        var owes = tk.reduce(function (t, i) { return t + Math.round((payLeft(b, i.kind, tk.map(function (x) { return x.kind; })) || 0) * 100); }, 0);
+        if (A > owes && rl > 0 && !tk.some(function (i) { return i.kind === 'Rental payment'; })) { st.items.forEach(function (i) { if (i.kind === 'Rental payment') i.on = true; }); tk = ticked(); tk.sort(function (x, y) { return (x.kind === 'Rental payment') - (y.kind === 'Rental payment'); }); }
+        var left = A;
+        tk.forEach(function (i, n) { var owe = Math.round((payLeft(b, i.kind, tk.map(function (x) { return x.kind; })) || 0) * 100); var take = n === tk.length - 1 ? left : Math.max(0, Math.min(left, owe)); i.amt = money2(take / 100); i.touched = true; left -= take; });
+      }
     }
     /* the line the card charge comes off: rent first, else any line but the deposit, else (only the deposit ticked) the deposit itself */
     function cardHint() {
@@ -286,6 +342,10 @@ var Pay = (function () {
       var rc = $('#payrcp', body); if (rc) rc.onchange = function () { st.receipt = rc.checked; draw(); };
       $('#paysts', body).onchange = function () { st.status = this.checked; };
       $('#paygo', body).onclick = submit;
+      var ps1 = $('#payslip', body); if (ps1) ps1.onclick = pickSlip;
+      var psc = $('#payslipc', body); if (psc) psc.onclick = pickSlip;
+      var psx = $('#payslipx', body); if (psx) psx.onclick = function () { st.slip = null; st.slipRead = null; st.slipBusy = false; draw(); };
+      var psv = $('#payslipv', body); if (psv) psv.onclick = function () { if (st.slip && !/^data:application\/pdf/.test(st.slip.src)) sheet('<div class="sv-list"><figure class="sv"><img alt="Slip" src="' + st.slip.src + '" style="width:100%"></figure></div>', null, { stack: true }); };
     }
     /* using a booking's own deposit before the car is back */
     function askOwnDeposit() {
@@ -325,7 +385,8 @@ var Pay = (function () {
       asks.then(function (ok) { return ok ? payOverAsk(payOver(b, lines)) : false; }).then(function (go) {
         if (!go) return;
         var ps = previewStatus(), stOn = st.status != null ? st.status : !!ps;
-        var res = record(b, { items: lines, method: st.method, cashTo: st.cashTo, afterCharge: after, depositOf: fromDep ? (src || b).id : null, ref: st.ref, note: st.note, at: at, issueReceipt: st.receipt && can('billing.issue_receipt'), updateStatus: stOn });
+        var slips = st.slip ? [{ src: st.slip.src, hash: st.slip.hash, at: new Date().toISOString(), by: S.me, name: st.slip.name || '', note: '' }] : null;
+        var res = record(b, { slips: slips, fromSlip: !!slips, items: lines, method: st.method, cashTo: st.cashTo, afterCharge: after, depositOf: fromDep ? (src || b).id : null, ref: st.ref, note: st.note, at: at, issueReceipt: st.receipt && can('billing.issue_receipt'), updateStatus: stOn });
         if (other) { bLog(b, 'Paid from the deposit of another customer: ' + cust(src.cust).name + ' (' + src.code + '), confirmed by ' + myName()); bLog(src, rm(tot) + ' of this deposit paid ' + cust(b.cust).name + '’s booking ' + b.code + ' (another customer), confirmed by ' + myName()); save(); }
         if (dupRef) { bLog(b, 'Recorded with reference ' + String(st.ref).trim() + ', also on ' + dupRef.b.code + ' (checked by ' + myName() + ')'); save(); }
         success(res);
@@ -450,14 +511,14 @@ var Pay = (function () {
     sheet('<h3>Add a slip</h3><p class="lead">A photo of the transfer slip or the screenshot the customer sent.</p><div class="sl-pick">' +
       '<button type="button" class="btn" data-pp="cam">' + I('camera') + 'Take a photo</button>' +
       '<button type="button" class="btn ghost" data-pp="file">' + I('image') + 'Choose from phone</button>' +
-      '<button type="button" class="btn ghost" data-pp="sample">' + I('receipt') + 'Use a sample slip (demo)</button>' +
-      (opts.dupDemo ? '<button type="button" class="btn link" data-pp="dup">Try a slip that was already recorded (demo)</button>' : '') + '</div>', function (sh) {
+      (window.FMS_CONFIG ? '' : '<button type="button" class="btn ghost" data-pp="sample">' + I('receipt') + 'Use a sample slip (demo)</button>') +
+      (opts.dupDemo && !window.FMS_CONFIG ? '<button type="button" class="btn link" data-pp="dup">Try a slip that was already recorded (demo)</button>' : '') + '</div>', function (sh) {
         $$('[data-pp]', sh).forEach(function (el) { el.onclick = function () { var k = el.dataset.pp; closeSheet(); setTimeout(function () { getPictures(k, cb, opts); }, 60); }; });
       }, { stack: true });
   }
   function getPictures(k, cb, opts) {
     var max = opts.max || 10;
-    if (k === 'cam') Media.photo({ capture: 'environment', maxPx: 1100, quality: .62 }).then(function (r) { cb([{ src: r.dataUrl, hash: r.hash, note: r.note, name: r.name }]); }, function () {});
+    if (k === 'cam') Media.photo({ capture: 'environment', maxPx: 1800, quality: .72 }).then(function (r) { cb([{ src: r.dataUrl, hash: r.hash, note: r.note, name: r.name }]); }, function () {});
     else if (k === 'file') {
       var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.multiple = max > 1; inp.style.cssText = 'position:fixed;left:-999px;top:0;opacity:0'; document.body.appendChild(inp);
       inp.onchange = function () {
@@ -466,7 +527,7 @@ var Pay = (function () {
         Promise.all(fs.map(function (f) {
           if (/pdf/.test(f.type) && f.size > 400 * 1024) return Promise.resolve({ bad: f.name + ': this PDF is too big for the demo (keep it under 400 KB)' });
           if (!/^image\/(jpe?g|png|webp)$/.test(f.type) && !/pdf/.test(f.type)) return Promise.resolve({ bad: (f.name || 'This file') + ': only JPG, PNG, WEBP or PDF files can be used as a slip' });
-          return Media.fromFile(f, { maxPx: 1100, quality: .62 }).then(function (r) { return { src: r.dataUrl, hash: r.hash, note: r.note, name: r.name }; }, function () { return { bad: (f.name || 'A file') + ' could not be read' }; });
+          return Media.fromFile(f, { maxPx: 1800, quality: .72 }).then(function (r) { return { src: r.dataUrl, hash: r.hash, note: r.note, name: r.name }; }, function () { return { bad: (f.name || 'A file') + ' could not be read' }; });
         })).then(function (rs) { var bad = rs.filter(function (r) { return r.bad; }); if (bad.length) say(bad[0].bad); var ok = rs.filter(function (r) { return !r.bad; }); if (ok.length) cb(ok); });
       };
       inp.click();
@@ -535,7 +596,7 @@ var Pay = (function () {
         cards.push(c);
         readSlip(c.src, c.booking ? expectAmount(bk(c.booking)) : null).then(function (r) {
           if (!document.body.contains(sh)) return;
-          c.reading = r; c.amount = money2(r.amount); c.date = r.date; c.time = r.time; c.ref = r.ref || ''; c.status = 'ready';
+          c.reading = r; c.amount = r.amount != null ? money2(r.amount) : ''; c.date = r.date; c.time = r.time; c.ref = r.ref || ''; c.status = 'ready';
           if (!c.dup) c.dup = payFindDup(c.hash, c.ref);
           if (!c.booking && r.from) {
             var hits = S.bookings.filter(function (b) { return b.bookingStatus !== 'Cancelled' && b.bookingStatus !== 'Completed' && String(cust(b.cust).name).toUpperCase() === r.from && (calcBooking(b).due > 0 || payLeft(b, 'Security deposit') > 0); });
@@ -618,7 +679,7 @@ var Pay = (function () {
       cards.forEach(function (c) { wireCard(c); });
       var left = 10 - cards.length;
       $('.sl-add', sh).innerHTML = !cards.length ? '<div class="sl-empty">' + I('receipt') + '<b>Add the slip pictures</b><span>Each one gets its own card. Check the booking, the amount and what it was for, then record it. The payment and its receipt are made and the slip is kept with them.</span></div>' +
-        '<div class="sl-pick"><button type="button" class="btn" data-pp="cam">' + I('camera') + 'Take a photo</button><button type="button" class="btn ghost" data-pp="file">' + I('image') + 'Choose from phone</button><button type="button" class="btn ghost" data-pp="sample">' + I('receipt') + 'Use a sample slip (demo)</button><button type="button" class="btn link" data-pp="dup">Try a slip that was already recorded (demo)</button></div>' :
+        '<div class="sl-pick"><button type="button" class="btn" data-pp="cam">' + I('camera') + 'Take a photo</button><button type="button" class="btn ghost" data-pp="file">' + I('image') + 'Choose from phone</button>' + (window.FMS_CONFIG ? '' : '<button type="button" class="btn ghost" data-pp="sample">' + I('receipt') + 'Use a sample slip (demo)</button><button type="button" class="btn link" data-pp="dup">Try a slip that was already recorded (demo)</button>') + '</div>' :
         left > 0 ? '<button type="button" class="btn ghost sl-more" data-more="1">' + I('plus', 2.2) + 'Add another slip</button>' : '<div class="hint">Up to 10 slips at a time.</div>';
       $$('[data-pp]', sh).forEach(function (el) { el.onclick = function () { getPictures(el.dataset.pp, add, { booking: fixed && fixed.id, max: 10 - cards.length }); }; });
       var mo = $('[data-more]', sh); if (mo) mo.onclick = function () { pickPicture(add, { booking: fixed && fixed.id, max: 10 - cards.length, dupDemo: true }); };

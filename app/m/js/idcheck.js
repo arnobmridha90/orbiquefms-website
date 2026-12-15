@@ -35,6 +35,11 @@ var IdCheck = (function () {
   function seedOf(s) { return parseInt(strHash(String(s)).slice(0, 6), 36) || 13; }
   /* simulated online checks. Resolves [{id, label, status: 'clear'|'flagged'|'error', message}] */
   function runOnline(ic, attempt) {
+    /* the real app has no outside sites to ask yet: it checks the company's own blacklist and says nothing made-up */
+    if (window.FMS_CONFIG) {
+      var d0 = digits(ic), hit = S.customers.filter(function (c) { return c.blacklist && digits(c.ic) === d0; })[0], ws = SITES.filter(function (s) { return s.id === 'watch'; })[0] || { id: 'watch', label: 'Blacklist' };
+      return Promise.resolve([{ id: ws.id, label: ws.label, status: hit ? 'flagged' : 'clear', message: hit ? 'On your blacklist: ' + (hit.blacklist.reason || 'no reason given') : '' }]);
+    }
     var R = rng(seedOf(digits(ic) + ':' + (attempt || 0))), d = digits(ic);
     return new Promise(function (res) {
       later(function () {
@@ -64,6 +69,15 @@ var IdCheck = (function () {
     return { at: new Date().toISOString(), ic: maskIC(chk.ic), valid: chk.valid, label: label, tone: !chk.valid ? 'red' : flagged || differs ? 'amber' : err ? 'grey' : 'green' };
   }
   function readDoc(kind, src, opts) {
+    if (/^(data:image\/(jpe?g|png|webp)|https?:|blob:)/i.test(src || '') && typeof IdRead !== 'undefined') {
+      return IdRead.read(src, kind === 'passport' ? 'passport' : 'licence').then(function (r) {
+        var f = r.fields, exp = kind === 'passport' ? f.expiry : f.licenceExp, notes = [], ed = exp ? fromInputs(exp, '00:00') : null;
+        if (ed && kind === 'passport' && ed - Date.now() < 183 * DAY) notes.push('This passport expires in under 6 months (' + dFull(ed) + ').');
+        if (ed && kind !== 'passport' && ed < new Date()) notes.push('This licence expired on ' + dFull(ed) + '.');
+        if (!r.found.length) notes.push('Nothing could be read from this photo. Type the details in.');
+        return { number: (kind === 'passport' ? f.passport : f.licenceNo) || '', nationality: f.nationality || '', expiry: exp || '', name: f.name ? String(f.name).toUpperCase() : '', notes: notes };
+      }, function () { return { number: '', nationality: '', expiry: '', name: '', notes: ['The photo could not be read. Type the details in.'] }; });
+    }
     var R = rng(seedOf(src + kind + Date.now()));
     return new Promise(function (res) {
       later(function () {
@@ -97,6 +111,7 @@ var IdCheck = (function () {
     $('#idc_done', sh).onclick = function () { closeSheet(); };
 
     var fill = function (patch, what) {
+      Object.keys(patch).forEach(function (k) { if (patch[k] == null || patch[k] === '') delete patch[k]; }); /* nothing read: keep what is there */
       var words = [];
       if (patch.name) words.push('name'); if (patch.ic || patch.passport) words.push(patch.passport ? 'passport number' : 'IC number'); if (patch.nationality) words.push('nationality');
       if (patch.licenceNo) words.push('licence number'); if (patch.licenceExp) words.push('licence expiry');
@@ -218,7 +233,7 @@ var IdCheck = (function () {
       if (st.err) res += '<div class="banner red">' + I('warn') + '<div>' + esc(st.err) + '</div></div>';
       box.innerHTML = (allowed ? '' : '<div class="banner amber idc-noacc">' + I('lock') + '<div>Reading the IC and the online checks need <b>' + esc(CODES['customers.check_ic'] || 'IC check') + '</b> access. You can still add photos.</div></div>') +
         '<div class="idc-tiles">' + tiles + '</div>' +
-        '<label class="idc-sample"><span>No camera here? Use sample pictures (demo)</span><span class="sw"><input type="checkbox" id="idc_sample"' + (st.sample ? ' checked' : '') + '><i></i></span></label>' +
+(window.FMS_CONFIG ? '' :         '<label class="idc-sample"><span>No camera here? Use sample pictures (demo)</span><span class="sw"><input type="checkbox" id="idc_sample"' + (st.sample ? ' checked' : '') + '><i></i></span></label>') +
         files + res + '<p class="small muted idc-foot">Pictures are kept with the booking. The checks are a guide: you decide.</p>';
       if (st.jump) { var j = $(st.jump, box); st.jump = null; if (j) setTimeout(function () { j.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); }
       $$('[data-slot]', box).forEach(function (el) { el.onclick = function () { take(SLOTS.filter(function (s) { return s.k === el.dataset.slot; })[0]); }; });

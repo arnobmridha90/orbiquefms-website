@@ -372,7 +372,7 @@ var Deposit = (function () {
           Media.readSlip(r.dataUrl + (sample ? st.slipHash : ''), { expect: due }).then(function (rd) {
             if (!sh.isConnected) return;
             st.busy = false; st.read = rd;
-            keep.amt = money2(rd.amount); keep.date = rd.date; keep.time = rd.time; keep.ref = rd.ref;
+            keep.amt = rd.amount != null ? money2(rd.amount) : ''; keep.date = rd.date; keep.time = rd.time; keep.ref = rd.ref;
             draw();
           });
         }, function () {});

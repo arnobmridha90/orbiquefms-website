@@ -3281,6 +3281,10 @@ button.dsh-legi:hover{background:var(--hover)}
 .inv-strike{text-decoration:line-through;color:var(--text3)}
 .inv-void{color:var(--error-text)!important}
 .inv-bin .inv-fgrid{grid-template-columns:minmax(0,1fr)}
+/* Record payment: the slip first */
+.inv-recslip { display: flex; gap: 14px; align-items: flex-start; padding: 12px; border: 1px solid var(--line, #E3E6EB); border-radius: 12px; background: #fff; }
+.inv-recslip > img, .inv-recslip-pdf { width: 92px; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line, #E3E6EB); flex: none; display: grid; place-items: center; background: #F6F7F9; font-weight: 700; color: #8A92A0; }
+.inv-recslip .grow { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 
 /* ---- pages/leads.css ---- */
 /* Booking assistant page (prefix .pg-leads, or .ld- classes used only by this page and its layers) */
@@ -5673,7 +5677,7 @@ var IdRead = (function () {
         if (k - start > 3) break;
       }
       if (!nm.length) { for (var j = 0; j < lines.length; j++) { var n2 = nameLike(lines[j]); if (n2 && n2.split(' ').length >= 2) { nm.push(n2); break; } } }
-      if (nm.length) f.name = title(nm.join(' '));
+      if (nm.length) f.name = title(fixName(nm.join(' ')));
     }
     if (kind === 'licence') {
       var ds = dates(up).sort(); if (ds.length) f.licenceExp = ds[ds.length - 1];
@@ -5686,19 +5690,247 @@ var IdRead = (function () {
     var found = []; ['name', 'ic', 'passport', 'nationality', 'licenceNo', 'licenceExp'].forEach(function (k) { if (f[k]) found.push(k); });
     return { fields: f, found: found, kind: kind };
   }
-  function read(src, kind, onProgress) {
-    progressFn = onProgress || null;
-    return getWorker().then(function (w) {
-      if (onProgress) onProgress(.35, 'reading');
-      return w.recognize(src);
-    }).then(function (r) {
-      progressFn = null;
-      var text = r && r.data ? r.data.text : '';
-      var out = parse(text, kind); out.text = text; out.confidence = r && r.data ? r.data.confidence : 0;
-      return out;
-    }, function (e) { progressFn = null; throw e; });
+  /* ---------- better pictures for the reader ---------- */
+  /* a part of the card (fractions of its width and height), made bigger, grey, with the contrast stretched;
+     bin: black and white (Otsu), which removes the patterned background of a MyKad */
+  function prep(src, box, outW, bin) {
+    box = box || [0, 0, 1, 1];
+    var sw = src.width * (box[2] - box[0]), sh = src.height * (box[3] - box[1]), w = Math.round(outW || Math.max(1600, sw)), h = Math.max(1, Math.round(w * sh / sw));
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var cx = cv.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
+    cx.drawImage(src, src.width * box[0], src.height * box[1], sw, sh, 0, 0, w, h);
+    var im = cx.getImageData(0, 0, w, h), d = im.data, n = w * h, g = new Uint8ClampedArray(n), hist = new Array(256).fill(0), i;
+    for (i = 0; i < n; i++) { var v = Math.round(d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114); g[i] = v; hist[v]++; }
+    /* stretch: the darkest 1% to black, the lightest 1% to white */
+    var lo = 0, hi = 255, acc = 0; for (i = 0; i < 256; i++) { acc += hist[i]; if (acc > n * .01) { lo = i; break; } }
+    acc = 0; for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc > n * .01) { hi = i; break; } }
+    var span = Math.max(1, hi - lo), hist2 = new Array(256).fill(0);
+    for (i = 0; i < n; i++) { var s = Math.max(0, Math.min(255, Math.round((g[i] - lo) * 255 / span))); g[i] = s; hist2[s]++; }
+    var t = -1;
+    if (bin) { /* Otsu's threshold */
+      var sum = 0, sumB = 0, wB = 0, best = 0; for (i = 0; i < 256; i++) sum += i * hist2[i];
+      for (i = 0; i < 256; i++) { wB += hist2[i]; if (!wB) continue; var wF = n - wB; if (!wF) break; sumB += i * hist2[i]; var mB = sumB / wB, mF = (sum - sumB) / wF, between = wB * wF * (mB - mF) * (mB - mF); if (between > best) { best = between; t = i; } }
+    }
+    for (i = 0; i < n; i++) { var o = t >= 0 ? (g[i] > t ? 255 : 0) : g[i]; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = o; d[i * 4 + 3] = 255; }
+    cx.putImageData(im, 0, 0);
+    return cv;
   }
-  return { read: read, parse: parse, warm: function () { getWorker().catch(function () {}); } };
+  function toCanvas(src) {
+    if (src && src.getContext) return Promise.resolve(src);
+    return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.onerror = function () { rej(new Error('The picture could not be opened')); }; im.src = src; });
+  }
+  /* one pass of the reader. psm: 3 whole page, 4 one column, 6 one block, 7 one line. allow: the only characters it may see */
+  function pass(w, cv, psm, allow) {
+    return w.setParameters({ tessedit_pageseg_mode: String(psm || 3), tessedit_char_whitelist: allow || '', preserve_interword_spaces: '1' })
+      .then(function () { return w.recognize(cv); })
+      .then(function (r) { var d = r && r.data || {}; return { text: d.text || '', conf: d.confidence || 0, lines: (d.lines || []).map(function (l) { return { text: l.text || '', conf: l.confidence || 0 }; }) }; });
+  }
+
+  /* ---------- passport lines, checked with their check digits ---------- */
+  var MRZ_W = [7, 3, 1];
+  function mrzVal(c) { return c === '<' ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55; }
+  function mrzCheck(s, d) { var t = 0; for (var i = 0; i < s.length; i++) t += mrzVal(s[i]) * MRZ_W[i % 3]; return String(t % 10) === d; }
+  function digitsOnly(s) { return s.replace(/O|Q|D/g, '0').replace(/[IL|]/g, '1').replace(/Z/g, '2').replace(/S/g, '5').replace(/B/g, '8').replace(/G/g, '6'); }
+  function lettersOnly(s) { return s.replace(/0/g, 'O').replace(/1/g, 'I').replace(/2/g, 'Z').replace(/5/g, 'S').replace(/8/g, 'B'); }
+  function mrzLines(text) {
+    return text.split(/\n/).map(function (l) { return l.toUpperCase().replace(/[«‹(\[{]/g, '<').replace(/\s+/g, '').replace(/[^A-Z0-9<]/g, ''); })
+      .filter(function (l) { return l.length >= 28 && (l.match(/</g) || []).length >= 2; });
+  }
+  /* -> {fields, ok: how many check digits passed} from the MRZ lines, fixing O/0, I/1 where a check digit says so */
+  function mrzStrict(text) {
+    var ls = mrzLines(text), l1 = null, l2 = null, i;
+    for (i = 0; i < ls.length; i++) if (/^P[A-Z<]/.test(ls[i]) && ls[i].indexOf('<<') > 0) { l1 = ls[i]; if (ls[i + 1]) l2 = ls[i + 1]; break; }
+    if (!l2) for (i = ls.length - 1; i >= 0; i--) if (ls[i] !== l1 && /\d/.test(ls[i]) && /^[A-Z0-9<]{9}[0-9OIL<]/.test(ls[i])) { l2 = ls[i]; break; }
+    if (!l1 && !l2) return null;
+    var f = {}, ok = 0;
+    if (l1) {
+      var nat1 = lettersOnly(l1.slice(2, 5)).replace(/</g, ''), body = l1.slice(5).replace(/<+$/, ''), parts = body.split(/<<+/), sur = lettersOnly(parts[0] || '').replace(/</g, ' ').trim(), giv = lettersOnly(parts.slice(1).join(' ')).replace(/</g, ' ').replace(/\s+/g, ' ').trim();
+      giv = giv.replace(/(\s|^)[KCLE]{3,}.*$/, '').trim(); /* a misread run of '<' */
+      if (sur || giv) f.name = title((giv ? giv + ' ' : '') + sur);
+      if (NAT[nat1]) f.nationality = NAT[nat1];
+    }
+    if (l2) {
+      while (l2.length < 44) l2 += '<';
+      var no = l2.slice(0, 9), noC = digitsOnly(l2[9]), nat2 = lettersOnly(l2.slice(10, 13)), dob = digitsOnly(l2.slice(13, 19)), dobC = digitsOnly(l2[19]), sex = l2[20], exp = digitsOnly(l2.slice(21, 27)), expC = digitsOnly(l2[27]), opt = l2.slice(28, 42);
+      /* the number may hold letters and digits: try the usual mix-ups until its check digit agrees */
+      var tries = [no, no.replace(/O/g, '0'), no.replace(/0/g, 'O'), no.replace(/I/g, '1'), no.replace(/O/g, '0').replace(/I/g, '1'), no.slice(0, 1) + digitsOnly(no.slice(1)), no.slice(0, 2) + digitsOnly(no.slice(2))];
+      var good = tries.filter(function (x) { return mrzCheck(x, noC); })[0];
+      if (good) { ok++; f.passport = good.replace(/</g, ''); } else if (/^[A-Z0-9<]{6,9}$/.test(no)) f.passport = no.replace(/</g, '');
+      if (NAT[nat2.replace(/</g, '')]) f.nationality = NAT[nat2.replace(/</g, '')];
+      var yy = function (s, future) { if (!/^\d{6}$/.test(s)) return ''; var y = +s.slice(0, 2), m = +s.slice(2, 4), d = +s.slice(4, 6); if (m < 1 || m > 12 || d < 1 || d > 31) return ''; var now = new Date().getFullYear() % 100; y += future ? 2000 : (y > now ? 1900 : 2000); return ymd(y, m, d); };
+      if (mrzCheck(dob, dobC)) ok++; f.dob = yy(dob, false);
+      if (mrzCheck(exp, expC)) ok++; f.expiry = yy(exp, true);
+      if (sex === 'M' || sex === 'F') f.sex = sex;
+      /* a Malaysian passport carries the IC number in its last part */
+      var icd = digitsOnly(opt.replace(/</g, ''));
+      if (nat2 === 'MYS' && /^\d{12}$/.test(icd)) f.ic = icd.slice(0, 6) + '-' + icd.slice(6, 8) + '-' + icd.slice(8);
+    }
+    return { fields: f, ok: ok };
+  }
+
+  /* ---------- an IC number, checked: a real birth date and a known state code ---------- */
+  function icFrom(text) {
+    var up = String(text || '').toUpperCase(), MAP = { O: '0', Q: '0', D: '0', I: '1', L: '1', '|': '1', S: '5', B: '8', Z: '2' };
+    /* letters read inside a run of digits are digits (no look-behind: older iPhones do not know it) */
+    for (var k = 0; k < 2; k++) up = up.replace(/(\d)([OQDIL|SBZ])/g, function (x, a, b) { return a + MAP[b]; }).replace(/([OQD])(\d)/g, function (x, a, b) { return '0' + b; });
+    var re = /(\d{6})\s?[-–—~._=]?\s?(\d{2})\s?[-–—~._=]?\s?(\d{4})/g, m, best = null;
+    while ((m = re.exec(up))) {
+      var mm = +m[1].slice(2, 4), dd = +m[1].slice(4, 6), st = +m[2], score = 0;
+      if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) score += 2; else continue;
+      if ((st >= 1 && st <= 16) || (st >= 21 && st <= 59) || (st >= 60 && st <= 99)) score++;
+      if (/[-–—]/.test(m[0])) score++;
+      if (!best || score > best.score) best = { ic: m[1] + '-' + m[2] + '-' + m[3], score: score };
+    }
+    return best ? best.ic : '';
+  }
+  /* the name on a MyKad: the first one or two name-like lines of the lower-left part (name, then address) */
+  /* common words in Malaysian names: a word read one letter off (two for long words) is put right */
+  var NAME_WORDS = ('MUHAMMAD MUHAMAD MOHAMMAD MOHAMAD MOHAMED MOHD AHMAD ABDUL ABDULLAH RAHMAN RAHIM RAHMAT HAFIZ HAFIZUDDIN HAKIM HASSAN HUSSAIN HUSIN ISMAIL IBRAHIM IDRIS ISKANDAR KAMAL KAMARUDDIN ' +
+    'KHAIRUL AZMAN AZIZ AZLAN AMIRUL AIMAN ARIFF ARIF FAIZ FAIZAL FARHAN FIRDAUS HAMZAH HARIS HAZIQ IRFAN IZZAT JAMAL KHALID MAHMUD MANSOR MUSTAFA NAJIB NASIR NAZRI OMAR OTHMAN RASHID RIDZUAN ROSLAN ' +
+    'SAIFUL SALLEH SAMAD SHAHRUL SHAFIQ SULAIMAN SYAFIQ SYAHMI YUSOF YUSOFF YUSUF ZAINAL ZAKARIA ZULKIFLI ZAINUDDIN AISYAH AISHAH AMIRAH ATIQAH FARAH FARIDAH FATIMAH HALIMAH HANIS HAWA KHADIJAH MARIAM ' +
+    'NABILAH NADIA NAJWA NORAINI NORHAYATI NURUL NURHIDAYAH NURAIN ROSLINA ROSNAH SALMAH SARAH SITI SHAHIDA SUHAILA SYAZWANI ZAINAB ZALEHA ZURAIDAH BINTI ' +
+    'CHONG CHUNG CHEONG CHEAH KHOO WONG YEOH LEONG LIANG CHAN CHEN CHIN CHUA GOH KOH LIEW LOW NGAN TEOH TIONG YAP SEOW ' +
+    'KUMAR KRISHNAN MUNIANDY MUTHU RAJAN RAMASAMY SUBRAMANIAM GOVINDASAMY SELVARAJ SIVA SUPPIAH ARUMUGAM MURUGAN GANESAN PERUMAL').split(' ');
+  function lev(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    var p = [], c, i, j; for (j = 0; j <= b.length; j++) p[j] = j;
+    for (i = 1; i <= a.length; i++) { c = [i]; var lo = i; for (j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (c[j] < lo) lo = c[j]; } if (lo > max) return max + 1; p = c; }
+    return p[b.length];
+  }
+  function fixName(n) {
+    return String(n || '').split(' ').map(function (w) {
+      var W = w.toUpperCase(); if (W.length < 5 || NAME_WORDS.indexOf(W) >= 0) return w;
+      var max = W.length >= 8 ? 2 : 1, best = null, bd = max + 1, ties = 0;
+      NAME_WORDS.forEach(function (x) { var d = lev(W, x, max); if (d < bd) { bd = d; best = x; ties = 0; } else if (d === bd) ties++; });
+      if (!best || bd > max || ties) return w;
+      return w === W ? best : best.charAt(0) + best.slice(1).toLowerCase();
+    }).join(' ');
+  }
+  /* -> {name, conf}: conf is how sure the reader was of those lines (0-100) */
+  function nameFromBlock(p) {
+    var ls = (p.lines && p.lines.length ? p.lines : String(p.text || '').split(/\n/).map(function (t) { return { text: t, conf: p.conf || 0 }; }))
+      .map(function (l) { return { text: cleanLine(String(l.text).toUpperCase()), conf: l.conf }; }).filter(function (l) { return l.text.replace(/[^A-Z]/g, '').length >= 2; }), nm = [], cf = [];
+    for (var i = 0; i < ls.length && nm.length < 2; i++) { var n = nameLike(ls[i].text); if (n) { nm.push(n); cf.push(ls[i].conf); } else if (nm.length) break; else if (i > 2) break; }
+    return nm.length ? { name: title(fixName(nm.join(' '))), conf: cf.reduce(function (a, b) { return a + b; }, 0) / cf.length } : { name: '', conf: 0 };
+  }
+  var UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', DIG = '0123456789';
+  /* the passes for each kind of card, on the cropped card (the frame has the card's own shape) */
+  function readCard(w, cv, kind, step) {
+    var full = prep(cv, null, 2000, false), out = { text: '', conf: 0 }, f = {};
+    var all = [];
+    function add(p) { all.push(p.text); out.conf = Math.max(out.conf, p.conf); return p; }
+    var chain = pass(w, full, 3).then(add).then(function (p) { step(.55); return p; });
+    if (kind === 'passport') {
+      chain = chain.then(function () { return pass(w, prep(cv, [0, .66, 1, 1], 2200, false), 6, UPPER + DIG + '<').then(add); })
+        .then(function (p) { step(.8); var a = mrzStrict(p.text); if (a && a.ok >= 2) return a; return pass(w, prep(cv, [0, .66, 1, 1], 2200, true), 6, UPPER + DIG + '<').then(add).then(function (q) { var b = mrzStrict(q.text); return !a || (b && b.ok > a.ok) ? b : a; }); })
+        .then(function (best) { if (best) Object.assign(f, best.fields); f.mrzOk = best ? best.ok : 0; });
+    } else if (kind === 'ic') {
+      chain = chain.then(function () { return pass(w, prep(cv, [0, .1, .62, .42], 1600, true), 6, DIG + '-').then(add); })
+        .then(function (p) { step(.7); f.ic = icFrom(p.text) || ''; return pass(w, prep(cv, [0, .5, .66, 1], 1800, true), 6, UPPER + DIG + " /@'.-,").then(add); })
+        .then(function (p) { step(.82); var a = nameFromBlock(p); return pass(w, prep(cv, [0, .5, .66, 1], 1800, false), 6, UPPER + DIG + " /@'.-,").then(add).then(function (q) { var b2 = nameFromBlock(q); return b2.conf > a.conf ? b2 : a; }); })
+        .then(function (best) { f.name = best.name; f.nameConf = best.conf; });
+    } else {
+      chain = chain.then(function () { return pass(w, prep(cv, null, 2000, true), 3).then(add); });
+    }
+    return chain.then(function () { return pass(w, full, 3, '').catch(function () {}); }).then(function () { /* leave the reader in its plain setting */
+      var text = all.join('\n'), base = parse(text, kind).fields;
+      /* what the special passes found wins over the whole-card reading */
+      Object.keys(f).forEach(function (k) { if (f[k]) base[k] = f[k]; });
+      if (kind === 'passport') { var m2 = mrzStrict(all.slice(1).join('\n')); if (m2 && !f.mrzOk) Object.keys(m2.fields).forEach(function (k) { if (m2.fields[k] && !base[k]) base[k] = m2.fields[k]; }); }
+      if (kind === 'ic' && !base.ic) base.ic = icFrom(text);
+      if (kind === 'ic' && base.ic) base.nationality = 'Malaysian';
+      if (kind === 'licence' && !base.ic) { var i2 = icFrom(text); if (i2) base.ic = i2; }
+      delete base.mrzOk; delete base.nameConf;
+      var found = []; ['name', 'ic', 'passport', 'nationality', 'licenceNo', 'licenceExp'].forEach(function (k) { if (base[k]) found.push(k); });
+      return { fields: base, found: found, kind: kind, text: text, confidence: out.conf, checked: f.mrzOk || 0 };
+    });
+  }
+  function read(src, kind, onProgress) {
+    progressFn = onProgress ? function (p) { onProgress(Math.min(.3, p * .3)); } : null;
+    var step = function (p) { if (onProgress) onProgress(p); };
+    return Promise.all([getWorker(), toCanvas(src)]).then(function (a) {
+      progressFn = null; step(.32);
+      return readCard(a[0], a[1], kind, step);
+    }).then(function (r) { step(1); return r; }, function (e) { progressFn = null; throw e; });
+  }
+  return { read: read, parse: parse, mrz: mrzStrict, ic: icFrom, prep: prep, pass: pass, worker: getWorker, toCanvas: toCanvas, warm: function () { getWorker().catch(function () {}); } };
+})();
+
+/* ---------------- PAYMENT SLIPS: read the amount, day, time, reference and bank from a slip or a banking app screenshot ----------------
+   SlipRead.read(canvas | dataUrl, {onProgress}) -> Promise<{amount (number or null), date 'YYYY-MM-DD', time 'HH:MM', ref, bank, from,
+     found: ['amount', 'date', ...], confidence, text}>   SlipRead.parse(text) -> the same without reading (for tests)
+   Read in this browser with the same reader as the ID cards; nothing is sent anywhere. */
+var SlipRead = (function () {
+  var BANKS = [['Maybank', /MAYBANK|MAE\b|M2U|MALAYAN BANKING/], ['CIMB', /CIMB/], ['Public Bank', /PUBLIC ?BANK|PBE(NGAGE)?\b/], ['RHB', /\bRHB/], ['Hong Leong', /HONG ?LEONG|HLB/],
+    ['AmBank', /AM ?BANK|AMONLINE/], ['Bank Islam', /BANK ?ISLAM|\bBIMB\b|GO ?BIZ/], ['BSN', /\bBSN\b|SIMPANAN NASIONAL/], ['Affin', /AFFIN/], ['Alliance', /ALLIANCE/], ['UOB', /\bUOB\b/], ['OCBC', /OCBC/],
+    ['HSBC', /HSBC/], ['Standard Chartered', /STANDARD ?CHARTERED/], ['Bank Rakyat', /BANK ?RAKYAT|I-RAKYAT/], ['Bank Muamalat', /MUAMALAT/], ['Agrobank', /AGRO ?BANK/], ['MBSB', /MBSB/], ['Al Rajhi', /RAJHI/],
+    ["Touch 'n Go", /TOUCH ?'?N ?GO|TNG ?E?WALLET/], ['GrabPay', /GRAB ?PAY/], ['Boost', /\bBOOST\b/], ['ShopeePay', /SHOPEE ?PAY/], ['BigPay', /BIG ?PAY/], ['DuitNow', /DUIT ?NOW/]];
+  var MON = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, MEI: 5, JUN: 6, JUL: 7, AUG: 8, OGO: 8, SEP: 9, OCT: 10, OKT: 10, NOV: 11, DEC: 12, DIS: 12 };
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ok(y, m, d) { return y > 2015 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31; }
+  function num(s) { return parseFloat(String(s).replace(/[,\s]/g, '').replace(/[Oo]/g, '0')); }
+  function parse(text) {
+    var T = String(text || ''), up = T.toUpperCase().replace(/[‘’`]/g, "'"), lines = up.split(/\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean), r = { amount: null, date: '', time: '', ref: '', bank: '', from: '', found: [] }, m, i;
+    /* amount: "RM 1,234.50", "MYR1234.50", "Amount 1,234.50"; a line about the amount or total wins, then the biggest */
+    var cands = [];
+    lines.forEach(function (l, k) {
+      var re = /(?:RM|MYR|RN|R M)\s?:?\s?([0-9][0-9,]{0,9}(?:[.,]\s?[0-9O]{2}))(?![0-9])/g;
+      while ((m = re.exec(l))) cands.push({ v: num(m[1].replace(/,(\d{2})$/, '.$1')), k: k, label: /AMOUNT|TOTAL|JUMLAH|AMAUN|PAID|TRANSFER(RED)?\b|SENT/.test(l) || (k > 0 && /^(AMOUNT|TOTAL|JUMLAH|AMAUN)/.test(lines[k - 1])) ? 2 : 1 });
+      if (/AMOUNT|JUMLAH|AMAUN|TOTAL/.test(l) && !/RM|MYR/.test(l)) { var m2 = l.match(/([0-9][0-9,]{0,9}\.[0-9]{2})\b/); if (m2) cands.push({ v: num(m2[1]), k: k, label: 2 }); }
+      if (/^(AMOUNT|JUMLAH|AMAUN|TOTAL( AMOUNT)?)\s*:?$/.test(l) && lines[k + 1]) { var m3 = lines[k + 1].match(/^(?:RM|MYR)?\s?([0-9][0-9,]{0,9}\.[0-9]{2})\b/); if (m3) cands.push({ v: num(m3[1]), k: k + 1, label: 2 }); }
+    });
+    cands = cands.filter(function (c) { return c.v > 0 && c.v < 1e7 && !/FEE|CHARGE|CAJ|BALANCE|BAKI/.test(lines[c.k]); });
+    cands.sort(function (a, b) { return b.label - a.label || b.v - a.v; });
+    if (cands.length) { r.amount = Math.round(cands[0].v * 100) / 100; r.found.push('amount'); }
+    /* day */
+    var dd = null;
+    if ((m = up.match(/\b(\d{1,2})\s?(JAN|FEB|MAR|APR|MAY|MEI|JUN|JUL|AUG|OGO|SEP|OCT|OKT|NOV|DEC|DIS)[A-Z]*\.?,?\s?(\d{4})\b/)) && ok(+m[3], MON[m[2]], +m[1])) dd = [+m[3], MON[m[2]], +m[1]];
+    else if ((m = up.match(/\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s(\d{1,2}),?\s(\d{4})\b/)) && ok(+m[3], MON[m[1]], +m[2])) dd = [+m[3], MON[m[1]], +m[2]];
+    else if ((m = up.match(/\b(20\d{2})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/)) && ok(+m[1], +m[2], +m[3])) dd = [+m[1], +m[2], +m[3]];
+    else if ((m = up.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](20\d{2}|\d{2})\b/))) { var y = +m[3]; if (y < 100) y += 2000; if (ok(y, +m[2], +m[1])) dd = [y, +m[2], +m[1]]; }
+    if (dd) { r.date = dd[0] + '-' + pad(dd[1]) + '-' + pad(dd[2]); r.found.push('date'); }
+    /* time: 14:35, 14:35:22, 2:35 PM */
+    if ((m = up.match(/\b(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s?(AM|PM|A\.M\.|P\.M\.)?(?![\d.,])/))) {
+      var h = +m[1], mi = +m[2], ap = (m[4] || '').charAt(0);
+      if (ap === 'P' && h < 12) h += 12; if (ap === 'A' && h === 12) h = 0;
+      if (h < 24 && mi < 60) { r.time = pad(h) + ':' + pad(mi); r.found.push('time'); }
+    }
+    /* reference: the value after a reference / transaction label (on the same line or the next) */
+    var REF = /(REFERENCE|REF\.?|TRANSACTION|TXN|TRX|RUJUKAN|NO\.? RUJUKAN|INVOICE)\s*(NO\.?|NUMBER|ID|NUM)?\b/;
+    for (i = 0; i < lines.length && !r.ref; i++) {
+      var l = lines[i]; if (!REF.test(l) || /RECIPIENT REF|PAYMENT DETAILS|OTHER PAYMENT/.test(l) && !/ID|NO/.test(l.replace(/RECIPIENT REF[A-Z]*/, ''))) continue;
+      var rest = l.replace(/^.*?(REFERENCE|REF\.?|TRANSACTION|TXN|TRX|RUJUKAN|INVOICE)\s*(NO\.?|NUMBER|ID|NUM)?\s*[:.#]?\s*/, ''), pick = function (s) { var t = (s.match(/\b([A-Z0-9][A-Z0-9-]{5,40})\b/g) || []).filter(function (x) { return /\d/.test(x) && x.replace(/\D/g, '').length >= 4; }); return t[0] || ''; };
+      r.ref = pick(rest) || (lines[i + 1] ? pick(lines[i + 1]) : '');
+    }
+    if (!r.ref) { var lg = up.match(/\b(?=[A-Z0-9]*\d{6})[A-Z0-9]{10,32}\b/); if (lg && !/^\d{10,11}$/.test(lg[0])) r.ref = lg[0]; } /* a long code (not a phone number) */
+    if (r.ref) r.found.push('ref');
+    for (i = 0; i < BANKS.length; i++) if (BANKS[i][1].test(up)) { r.bank = BANKS[i][0]; r.found.push('bank'); break; }
+    /* who paid: "From", "Sender", "Pengirim" */
+    for (i = 0; i < lines.length && !r.from; i++) {
+      var fm = lines[i].match(/^(FROM|SENDER( NAME)?|PENGIRIM|PAYER|FROM ACCOUNT NAME)\s*:?\s*([A-Z][A-Z @'\/.-]{3,60})$/);
+      if (fm && !/\d/.test(fm[3]) && !/ACCOUNT|SAVINGS|CURRENT|BANK/.test(fm[3])) r.from = fm[3].trim();
+    }
+    return r;
+  }
+  function read(src, o) {
+    o = o || {}; var step = function (p) { if (o.onProgress) o.onProgress(p); };
+    return Promise.all([IdRead.worker(), IdRead.toCanvas(src)]).then(function (a) {
+      var w = a[0], cv = a[1], scale = Math.max(1, Math.min(2.2, 1800 / Math.max(cv.width, 1))), texts = [], conf = 0;
+      step(.3);
+      return IdRead.pass(w, IdRead.prep(cv, null, Math.round(cv.width * scale), false), 4).then(function (p) {
+        texts.push(p.text); conf = p.conf; step(.7);
+        var r = parse(p.text);
+        if (r.amount != null && r.date) return r;
+        /* not everything: once more in black and white, then take what each found */
+        return IdRead.pass(w, IdRead.prep(cv, null, Math.round(cv.width * scale), true), 6).then(function (q) {
+          texts.push(q.text); conf = Math.max(conf, q.conf); var r2 = parse(q.text);
+          ['amount', 'date', 'time', 'ref', 'bank', 'from'].forEach(function (k) { if ((r[k] == null || r[k] === '') && r2[k] != null && r2[k] !== '') { r[k] = r2[k]; if (r.found.indexOf(k) < 0 && k !== 'from') r.found.push(k); } });
+          return r;
+        });
+      }).then(function (r) { return IdRead.pass(w, cv, 3).catch(function () {}).then(function () { r.text = texts.join('\n'); r.confidence = Math.round(conf); step(1); return r; }); });
+    });
+  }
+  return { read: read, parse: parse };
 })();
 
 var IdCrop = (function () {
@@ -5815,7 +6047,7 @@ var IdCrop = (function () {
     function finish(res) { close(); if (o.onDone) o.onDone(res); }
     function done() {
       if (st.busy) return;
-      var cv = crop(1400), dataUrl = cv.toDataURL('image/jpeg', .86);
+      var cv = crop(2000), small = document.createElement('canvas'); small.width = 1400; small.height = Math.round(cv.height * 1400 / cv.width); small.getContext('2d').drawImage(cv, 0, 0, small.width, small.height); var dataUrl = small.toDataURL('image/jpeg', .86);
       if (o.read === false) { finish({ dataUrl: dataUrl, kind: kind, fields: {}, found: [], text: '' }); return; }
       st.busy = true; root.classList.add('busy'); doneBtn.disabled = true;
       readBox.hidden = false; readBox.innerHTML = '<div class="idc2-bar"><i style="width:4%"></i></div><span>Reading the card… the first time takes a few seconds</span>';
@@ -9557,7 +9789,7 @@ function moneyBar(x) {
 function taxChip(c) { if (!c.tax) return '<span class="chip">Not recorded</span>'; var dd = Math.round((c.tax - TODAY) / DAY); return '<span class="chip ' + (dd < 0 ? 'bad' : dd <= 30 ? 'warn' : 'ok') + '">' + (dd < 0 ? 'Expired ' + (-dd) + ' day' + (dd === -1 ? '' : 's') + ' ago' : dd === 0 ? 'Expires today' : dd <= 30 ? 'Expires in ' + dd + ' days' : 'Valid') + '</span>'; }
 function kv(l, v) { return '<div class="kv"><span>' + l + '</span><b>' + v + '</b></div>'; }
 /* the address of a booking's customer pages */
-function siteLink(x, kind) { var base = 'https://' + B().slug + '.orbiquefms.com/book/'; return kind === 'pdf' ? base + x.formId + '/download' : kind === 'agent' ? base + 'vehicle-inspection/agent/' + x.agentToken : kind === 'customer' ? base + 'vehicle-inspection/customer/' + x.formId : base + x.formId; }
+function siteLink(x, kind) { var w = String(B().website || '').trim().replace(/\/+$/, ''), base = w ? (/^https?:\/\//i.test(w) ? w : 'https://' + w) + '/' : 'https://' + B().slug + '.orbiquefms.com/book/'; return kind === 'pdf' ? base + x.formId + '/download' : kind === 'agent' ? base + 'vehicle-inspection/agent/' + x.agentToken : kind === 'customer' ? base + 'vehicle-inspection/customer/' + x.formId : base + x.formId; }
 
 /* ---- shell.js ---- */
 /* ===================================================================
@@ -16285,6 +16517,31 @@ function invPayKeep(el, st) {
   if (f.upd !== undefined) st.update = f.upd;
   return st;
 }
+/* Record payment: the slip comes first */
+function invRecSlipHtml(st) {
+  if (st.method === 'Deposit adjustment') return '';
+  if (!st.slip) return '<div data-recslip></div>';
+  var r = st.slipRead, msg = st.slipBusy ? UI.alert('Reading the slip…', 'info', { icon: 'scan' }) : r && r.found && r.found.length ? UI.alert('Filled in from the slip' + (r.bank ? ' (' + esc(r.bank) + ')' : '') + ': ' + [r.amount != null ? UI.fmt.money(r.amount) : '', r.ref ? 'reference ' + esc(r.ref) : '', r.found.indexOf('date') >= 0 ? 'the day and time' : ''].filter(Boolean).join(', ') + '. Check them against the slip.', 'ok', { icon: 'scan' }) : r ? UI.alert('Nothing could be read from this slip. Type the details in; the slip is still kept with the payment.', 'warn') : '';
+  return '<div class="inv-recslip">' + (/^image\//.test(st.slip.type || '') || /^data:image/.test(st.slip.dataUrl || '') ? '<img alt="Payment slip" src="' + st.slip.dataUrl + '">' : '<span class="inv-recslip-pdf">PDF</span>') + '<div class="grow"><b>' + esc(st.slip.name || 'Payment slip') + '</b>' + msg + UI.btn('Remove the slip', { kind: 'g', size: 'sm', icon: 'x', attrs: { 'data-recslipx': true } }) + '</div></div>';
+}
+/* what a slip said, into a payment form's state: amount on the ticked items (or just the deposit / just the rent when
+   the slip matches it exactly), the reference, the time, and Online Transfer to the bank */
+function invSlipApply(st, r) {
+  var x = st.booking ? findBooking(st.booking) : null;
+  st.read = { amount: r.amount != null, ref: !!r.ref, at: (r.found || []).indexOf('date') >= 0 };
+  if (r.ref) st.ref = r.ref;
+  if ((r.found || []).indexOf('date') >= 0) { var p = String(r.date).split('-'), t = String(r.time || '').split(':'), d = new Date(+p[0], +p[1] - 1, +p[2], (r.found.indexOf('time') >= 0 ? +t[0] : 12) || 0, (r.found.indexOf('time') >= 0 ? +t[1] : 0) || 0); if (!isNaN(d) && d <= new Date(Date.now() + 6e4)) st.at = d; }
+  if (st.method === 'Cash' || st.method === 'Deposit adjustment') { st.method = 'Online Transfer'; st.depositedTo = 'Bank'; }
+  if (r.amount == null || !(r.amount > 0)) return;
+  st.slipAmount = invR2(r.amount).toFixed(2);
+  if (!x) return;
+  var A = invR2(r.amount), only = function (ks) { INV_KINDS.forEach(function (k) { st.items[k].on = ks.indexOf(k) >= 0; st.items[k].touched = false; }); invItemsRefresh(st.items, x); };
+  var dep = Number(invItemSuggest(x, 'Security deposit', ['Security deposit'])) || 0, rent = Number(invItemSuggest(x, 'Rental payment', ['Rental payment'])) || 0;
+  if (dep > 0 && Math.abs(A - dep) < .005) only(['Security deposit']);
+  else if (rent > 0 && Math.abs(A - rent) < .005) only(['Rental payment']);
+  else if (dep > 0 && rent > 0 && Math.abs(A - dep - rent) < .005) only(['Security deposit', 'Rental payment']);
+  else if (Math.abs(invItemsTotal(st.items) - A) > .005) { var tk = invTicked(st.items); if (!tk.length) { st.items['Rental payment'].on = true; tk = ['Rental payment']; } tk.forEach(function (k, n) { if (n) { st.items[k].on = false; } }); st.items[tk[0]].amount = A.toFixed(2); st.items[tk[0]].touched = true; }
+}
 function invPayState(code) {
   var x = code ? findBooking(code) : null, method = x && LISTS.bookingMethods.indexOf(x.method) >= 0 ? x.method : 'Cash', items = invItemsState(x);
   return { booking: code || '', items: items, method: method, depositedTo: method === 'Card' ? 'Stripe' : method === 'Online Transfer' ? 'Bank' : 'Cash to ' + me().name, depOf: 'this', depOther: '', at: NOW(), ref: '', note: '', receipt: true, update: invSuggestsUpdate(x, items), updTouched: false, afterCharge: null, feePct: null, itemsChecked: false, refUsed: null };
@@ -16368,7 +16625,7 @@ function invRecordPayment(code) {
         '<div class="inv-done">' + UI.kv('Booking', esc(p.booking)) + UI.kv('What for', esc(invKindsText(p))) + UI.kv('Method', esc(methodLabel(p.method) + (p.ref ? ' · ' + p.ref : ''))) + UI.kv(p.method === 'Deposit adjustment' ? 'Deposit of' : 'Deposited to', esc(p.method === 'Deposit adjustment' ? p.depositOf : p.depositedTo)) + '</div>';
     }
     var x = st.booking ? findBooking(st.booking) : null;
-    return '<div class="col gap16"><div data-bkp="main"></div>' + (x ? invBookingCard(x) + invPayFieldsHtml(st, x) + UI.textarea({ key: 'note', label: 'Note (optional)', rows: 2, value: st.note }) +
+    return '<div class="col gap16"><div data-bkp="main"></div>' + (x ? invRecSlipHtml(st) + invBookingCard(x) + invPayFieldsHtml(st, x) + UI.textarea({ key: 'note', label: 'Note (optional)', rows: 2, value: st.note }) +
       UI.switch({ key: 'mkReceipt', label: 'Create a receipt', checked: st.receipt, help: 'The payment goes on the booking\'s one receipt. Without it the payment is still recorded.', disabled: !can('billing.issue_receipt') }) +
       UI.switch({ key: 'upd', label: 'Also update the booking\'s payment status', checked: st.update, help: 'Moves it to Deposit Received, Full Payment Received or Extension paid when the money covers it.' }) +
       (err ? UI.alert(err, 'bad') : '') : '<p class="b2 inv-pickhelp">Find the booking by its ID (just the number works), the customer, the phone or the plate.</p>') + '</div>';
@@ -16376,6 +16633,19 @@ function invRecordPayment(code) {
   var mount = function (el) {
     var a = el.querySelector('[data-bkp="main"]');
     if (a) invBookingPicker(a, { value: st.booking, due: !st.booking, onChange: function (c) { var keepAt = st.at; st = invPayState(c); st.at = keepAt; err = ''; dl.setTitle('Record payment', c ? c + ' · ' + findBooking(c).cust.name : 'Choose the booking first'); redraw(); if (!c) return; } });
+    var z = el.querySelector('[data-recslip]');
+    if (z && !z.firstChild) UI.dropzone(z, { accept: 'image/*,.pdf', multiple: false, camera: true, label: 'Upload the payment slip first', hint: 'The amount, day, time and reference are read from it and filled in below. Drop it here, choose it, or paste with Ctrl+V.', onFiles: function (fs) {
+      var f = fs[0]; if (!f) return;
+      UI.readImage(f).then(function (r) {
+        invPayKeep(dl.body, st);
+        var file = invFileSlip(r), used = invSlipUsed(file.hash);
+        if (used) { err = invUsedText(used); redraw(); return; }
+        st.slip = file; st.slipBusy = !/pdf/.test(file.type) && typeof SlipRead !== 'undefined'; st.slipRead = null; err = ''; redraw();
+        if (!st.slipBusy) { st.slipRead = { found: [] }; redraw(); return; }
+        SlipRead.read(file.dataUrl).then(function (sr) { if (st.slip !== file) return; invPayKeep(dl.body, st); st.slipBusy = false; st.slipRead = sr; invSlipApply(st, sr); redraw(); }, function () { st.slipBusy = false; st.slipRead = { found: [] }; redraw(); });
+      });
+    } });
+    var zx = el.querySelector('[data-recslipx]'); if (zx) zx.onclick = function () { invPayKeep(dl.body, st); st.slip = null; st.slipRead = null; st.slipBusy = false; redraw(); };
     var b = el.querySelector('[data-bkp="dep"]');
     if (b) invBookingPicker(b, { value: st.depOther, label: 'Booking whose deposit pays this', dueToggle: false, emptyText: 'No other booking has a deposit left to use.', filter: function (bk) { return bk.code !== st.booking && depLeft(bk.code) > 0; }, badge: function (bk) { return { text: UI.fmt.money(depLeft(bk.code)) + ' left', tone: 'info' }; }, onChange: function (c) { invPayKeep(dl.body, st); st.depOther = c; st.depErr = ''; redraw(); } });
   };
@@ -16389,7 +16659,7 @@ function invRecordPayment(code) {
     var x = findBooking(st.booking); if (!x) return false;
     err = invPayProblem(st, x);
     if (err) { redraw(); var bad = d.body.querySelector('.ui-err,.alert.bad'); if (bad && bad.scrollIntoView) bad.scrollIntoView({ block: 'center' }); return false; }
-    var lines = invItemLines(st.items), o = { booking: x.code, items: lines, method: st.method, depositedTo: st.depositedTo, at: st.at, ref: st.ref, note: (st.note || '').trim(), afterCharge: st.method === 'Card' ? st.afterValue : null, receipt: st.receipt && can('billing.issue_receipt'), updateStatus: st.update, depositOf: st.method === 'Deposit adjustment' ? (st.depOf === 'other' ? st.depOther : x.code) : null };
+    var lines = invItemLines(st.items), o = { booking: x.code, items: lines, method: st.method, depositedTo: st.depositedTo, at: st.at, ref: st.ref, note: (st.note || '').trim(), afterCharge: st.method === 'Card' ? st.afterValue : null, receipt: st.receipt && can('billing.issue_receipt'), updateStatus: st.update, slips: st.slip ? [Object.assign({}, st.slip, { at: NOW(), by: me().name })] : undefined, depositOf: st.method === 'Deposit adjustment' ? (st.depOf === 'other' ? st.depOther : x.code) : null };
     var go = function () {
       var dup = invRecentDup(o);
       done = dup ? { payment: dup, receipt: dup.receipt ? byId(D().receipts, dup.receipt) : null, dup: true } : invDoRecord(o);
@@ -16635,21 +16905,27 @@ function invUploadSlips() {
       });
     });
   }
-  /* slip reading: a made-up result here (the real system reads the slip on the server) */
+  /* slip reading: read in this browser (SlipRead); the booking is found from the payer's name and the amount when it can be */
   function readSlip(c) {
     if (cards.indexOf(c) < 0) return;
-    keepAll(); c.status = 'new';
-    if (/pdf/.test(c.file.type) || /blank|empty/i.test(c.file.name)) { c.readOk = false; redraw(); return; }
-    var used = cards.map(function (z) { return z.booking; });
-    var cand = D().bookings.filter(function (x) { return x.status !== 'Cancelled' && invDueOf(x) > 0 && used.indexOf(x.code) < 0; }).sort(function (a, b) { return a.start - b.start; })[0];
-    if (!cand) { c.readOk = false; redraw(); return; }
-    Object.assign(c, invPayState(cand.code), { method: 'Online Transfer', depositedTo: 'Bank' });
-    var k0 = invTicked(c.items)[0], amt = Number(c.items[k0].amount) || invDueOf(cand);
-    c.slipAmount = invR2(amt).toFixed(2); c.items[k0].amount = c.slipAmount; c.items[k0].touched = true;
-    c.ref = 'FT' + String(26100000000 + (parseInt(String(c.file.hash).slice(0, 7), 16) || cand.n * 7919 + c.id) % 899999999).slice(0, 11);   /* made up from the file: the same picture reads the same, another picture never clashes */ c.at = new Date(NOW().getTime() - 3 * 36e5); c.at.setSeconds(0, 0);
-    c.readOk = true; c.readBank = 'Bank Contoh'; c.read = { amount: 1, ref: 1, at: 1 };
-    c.refUsed = invRefUsed(c.ref);
-    redraw();
+    keepAll(); c.status = 'reading'; redraw();
+    if (/pdf/.test(c.file.type) || typeof SlipRead === 'undefined') { c.status = 'new'; c.readOk = false; redraw(); return; }
+    SlipRead.read(c.file.dataUrl).then(function (r) {
+      if (cards.indexOf(c) < 0) return;
+      keepAll(); c.status = 'new';
+      if (!r.found.length) { c.readOk = false; redraw(); return; }
+      if (!c.booking) {
+        var used = cards.map(function (z) { return z.booking; }), due = D().bookings.filter(function (x) { return x.status !== 'Cancelled' && invDueOf(x) > 0 && used.indexOf(x.code) < 0; });
+        var byName = r.from ? due.filter(function (x) { return String(x.cust && x.cust.name || '').toUpperCase().replace(/\s+/g, ' ') === r.from; }) : [];
+        var byAmt = r.amount ? (byName.length ? byName : due).filter(function (x) { return Math.abs(invDueOf(x) - r.amount) < .005 || Math.abs((x.dep || 0) - r.amount) < .005; }) : [];
+        var pick = byAmt.length === 1 ? byAmt[0] : byName.length === 1 ? byName[0] : null;
+        if (pick) Object.assign(c, invPayState(pick.code), { method: 'Online Transfer', depositedTo: 'Bank' });
+      }
+      invSlipApply(c, r);
+      c.readOk = true; c.readBank = r.bank || 'the slip';
+      c.refUsed = invRefUsed(c.ref);
+      redraw();
+    }, function () { c.status = 'new'; c.readOk = false; redraw(); });
   }
   /* record one card; resolves true when it was recorded */
   function recordOne(c) {
