@@ -392,7 +392,8 @@ var FMS_CLOUD = (function () {
   }
 
   function cloudSignOut() {
-    sb.auth.signOut().then(function () { try { localStorage.removeItem('fms.ws'); } catch (x) {} location.replace(location.pathname); });
+    var out = function () { try { localStorage.removeItem('fms.ws'); } catch (x) {} location.replace(location.pathname); };
+    sb.auth.signOut({ scope: 'local' }).then(out, out);
   }
 
   return { boot: boot, client: sb, ws: function () { return ws; }, flush: flush, on: true };

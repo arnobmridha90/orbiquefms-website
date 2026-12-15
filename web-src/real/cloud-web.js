@@ -86,7 +86,12 @@
       });
     };
   }
-  window.cloudSignOut = function () { sb.auth.signOut().then(function () { location.reload(); }); };
+  window.cloudSignOut = function () {
+    loading('Signing out…');
+    var out = function () { location.replace(location.pathname); };
+    /* forget this browser's session even if the server cannot be reached */
+    sb.auth.signOut({ scope: 'local' }).then(out, out);
+  };
 
   function boot() {
     loading('Opening…');
