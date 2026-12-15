@@ -462,8 +462,25 @@
     return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + 'T' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes()) + ':' + p2(t.getUTCSeconds()) + '+08:00';
   }
   var dayMY = function (v) { var s = isoMY(v); return s ? s.slice(0, 10) : null; };
-  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes' };
+  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
   var QT_WEB = ['at', 'start', 'end', 'by', 'booking', 'sent', 'updatedAt'];
+  var fpath = function (f) { return !f ? '' : f.path ? f.path : f.dataUrl ? f.dataUrl.length + ':' + (f.name || '') : f.url || ''; };
+  function vCar(c) {
+    return JSON.stringify({ make: c.make || '', model: c.model || '', type: c.type || '', seats: +c.seats || null, cc: +c.cc || null, shape: c.shape || '', fuel: c.fuel || '', trans: c.trans || '',
+      plate: c.plate || '', color: c.color || '', year: +c.year || null, rate: +c.rate || 0, hourly: +c.hourly || 0, deposit: +c.deposit || 0, web: c.web !== false, fleet: c.fleet || '',
+      vin: c.vin || c.chassis || '', engine: c.engine || '', spec: c.spec || '', boughtOn: dayMY(c.boughtOn), boughtFor: c.boughtFor == null ? null : +c.boughtFor,
+      owner: c.owner ? [c.owner.name || '', c.owner.mobile || '', c.owner.ic || ''] : null, inst: c.instalment ? [c.instalment.day, +c.instalment.amount || 0] : null,
+      tracker: c.tracker || null, dashcam: c.dashcam || null, image: fpath(c.image || (c.gallery || [])[0]) });
+  }
+  function vSettings(d, B) {
+    var co = d.company || {}, bk = co.bank || {}, nb = co.numbering || {}, tx = co.tax || {}, ft = co.footers || {};
+    return JSON.stringify({ name: co.trading || B.name || '', legal: co.legal || '', reg: co.reg || '', phone: co.phone || '', address: co.address || '', email: co.email || '', site: co.website || '',
+      bank: [bk.bank || bk.name || '', bk.accName || '', bk.accNo || '', bk.note || ''], num: [nb.invPrefix || '', nb.rcpPrefix || '', nb.digits || 5, nb.resetYearly !== false],
+      tax: [!!tx.on, tx.name || '', +tx.rate || 0, tx.regNo || ''], foot: [ft.invoice || '', ft.receipt || ''], cc: co.countryCode || '',
+      quote: [co.quotePrefix || '', co.quoteNotes || ''],
+      packages: (d.damagePackages || []).map(function (p) { return [p.id, p.name || '', +p.daily || 0, +p.max || 0]; }),
+      locations: (B.locations || []).map(function (l) { return [l.id, l.n || '', l.p !== false, l.d !== false, (l.agents || []).join(',')]; }) });
+  }
   function vQuote(q) { var o = {}; Object.keys(q).sort().forEach(function (k) { var v = q[k]; o[k] = v instanceof Date ? isoMY(v) : v; }); return JSON.stringify(o); }
 
   /* what of each web record we save: a plain picture, compared before and after */
@@ -486,18 +503,19 @@
   function vTask(t) { return JSON.stringify({ name: t.name || '', type: t.type || '', at: isoMY(t.at), status: t.status || '', agents: (t.agents || []).join(','), booking: t.booking || null, note: t.note || '' }); }
 
   function setupSaving(B, d, org, ws, colls, blobs) {
-    var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes'];
+    var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'settings'];
     var st = blobs.settings || {}, staff = colls.staff || [];
-    var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes'].forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
+    var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes', 'cars'].forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
     var idOfCode = function (code) { for (var id in RAW.bookings) if (RAW.bookings[id].code === code) return id; return null; };
     var staffId = function (name) { var s = staff.filter(function (x) { return x.name === name || x.id === name; })[0]; return s ? s.id : null; };
     var meId = (S.user || {})[B.id] || ws.staffId;
     var meName = function () { var s = staff.filter(function (x) { return x.id === meId; })[0]; return s ? s.name : ''; };
-    var snap = { b: {}, p: {}, c: {}, t: {}, q: {} }, busy = false, again = false, timer = null, quiet = false, said = {};
+    var snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, set: null }, busy = false, again = false, timer = null, quiet = false, said = {};
     SV = { d: d, B: B };
 
     function takeSnap() {
-      snap = { b: {}, p: {}, c: {}, t: {}, q: {} };
+      snap = { b: {}, p: {}, c: {}, t: {}, q: {}, car: {}, set: vSettings(d, B) };
+      d.cars.forEach(function (c) { snap.car[c.id] = vCar(c); });
       (d.quotes || []).forEach(function (q) { snap.q[q.id] = vQuote(q); });
       d.bookings.forEach(function (x) { snap.b[x.code] = JSON.stringify(vBooking(x)); });
       d.payments.forEach(function (p) { snap.p[p.id] = vPay(p); });
@@ -512,7 +530,11 @@
       if (quiet || !e || !e.coll) return;
       var raw = WEB_TO_RAW[e.coll];
       if (!raw || writable.indexOf(raw) < 0) {
-        if (['activity', 'notifications', 'staffMsgLog', 'receipts', 'invoices'].indexOf(e.coll) >= 0) return;
+        if (['activity', 'notifications', 'staffMsgLog', 'receipts', 'invoices'].indexOf(e.coll) >= 0) {
+          /* a settings page often only writes the log line: look for changes all the same */
+          if (writable.indexOf('settings') >= 0 || writable.indexOf('cars') >= 0) { clearTimeout(timer); timer = setTimeout(flush, 400); }
+          return;
+        }
         toast('ro:' + e.coll, B.mirror ? 'Not saved: ' + noun(e.coll) + ' changes are still made in ' + (B.mirror.from || 'the other system') + '. Bookings, payments, customers and tasks are saved here.' : 'Not saved: this kind of change cannot be saved from the computer yet.');
         return;
       }
@@ -589,6 +611,35 @@
       if (r.updatedAt) r.updatedBy = meId;
       return r;
     }
+    function applyCar(c, r) {
+      var v = JSON.parse(vCar(c));
+      r.make = v.make; r.model = v.model; r.type = v.type; r.seats = v.seats; r.cc = v.cc; r.shape = v.shape || r.shape; r.fuel = v.fuel; r.gear = v.trans;
+      r.plate = String(v.plate).trim().toUpperCase(); r.color = v.color; r.year = v.year; r.rate = v.rate; r.hourly = v.hourly; r.deposit = v.deposit; r.showOnWebsite = v.web;
+      if (v.fleet === 'Sold') r.status = 'sold'; else if (v.fleet === 'Not in use') r.status = 'inactive'; else if (r.status === 'sold' || r.status === 'inactive' || r.status === 'not_in_use' || !r.status) r.status = 'active';
+      r.serial = v.vin; r.engineNo = v.engine; r.spec = v.spec; r.purchase = { date: v.boughtOn, price: v.boughtFor };
+      r.owner = v.owner && v.owner[0] ? { name: v.owner[0], phone: v.owner[1], ic: v.owner[2] } : null;
+      r.instalment = v.inst && v.inst[1] ? { monthly: v.inst[1], day: v.inst[0] } : null;
+      r.tracker = v.tracker; r.dashcam = v.dashcam;
+      var img = c.image || (c.gallery || [])[0];
+      if (img && img.dataUrl) r.image = img.dataUrl; else if (img && img.path) r.image = 'file:' + img.path;
+      return r;
+    }
+    function settingsBlob() {
+      var v = JSON.parse(vSettings(d, B)), o = JSON.parse(JSON.stringify(blobs.settings || {}));
+      o.name = v.name; o.legalName = v.legal; o.regNo = v.reg; o.phone = v.phone; o.address = v.address; o.email = v.email; o.site = v.site;
+      o.bank = { name: v.bank[0], accName: v.bank[1], accNo: v.bank[2] }; o.paymentNote = v.bank[3];
+      o.invoicePrefix = String(v.num[0]).replace(/-$/, '') || 'INV'; o.receiptPrefix = String(v.num[1]).replace(/-$/, '') || 'RCP'; o.numberPadding = v.num[2]; o.resetYearly = v.num[3];
+      o.tax = { on: v.tax[0], name: v.tax[1], rate: v.tax[2] }; o.taxId = v.tax[3]; o.invoiceFooter = v.foot[0]; o.receiptFooter = v.foot[1];
+      if (v.cc) o.country = String(v.cc).replace(/^\+/, '');
+      o.quotePrefix = v.quote[0]; o.quoteNotes = v.quote[1];
+      var oldPk = {}; (o.packages || []).forEach(function (p) { oldPk[p.id] = p; });
+      o.packages = v.packages.map(function (p, k) { return Object.assign({}, oldPk[p[0]] || {}, { id: p[0], name: p[1], daily: p[2], max: p[3], default: oldPk[p[0]] ? !!oldPk[p[0]].default : k === 0 }); });
+      var oldL = {}; (o.locations || []).forEach(function (l) { oldL[l.id] = l; });
+      var shown = v.locations.map(function (l) { return Object.assign({}, oldL[l[0]] || { short: String(l[1]).split(',')[0].slice(0, 24) }, { id: l[0], name: l[1], pickup: l[2], dropoff: l[3], active: true, agents: l[4] ? l[4].split(',') : [] }); });
+      var hidden = (o.locations || []).filter(function (l) { return !v.locations.some(function (x) { return x[0] === l.id; }); }).map(function (l) { return Object.assign({}, l, { active: false }); });
+      o.locations = shown.concat(hidden);
+      return o;
+    }
     function flush() {
       if (busy) { again = true; return; }
       busy = true;
@@ -634,6 +685,12 @@
         var r = RAW.quotes[q.id] ? cp(RAW.quotes[q.id]) : { id: q.id };
         ups.push({ coll: 'quotes', rec: applyQuote(q, r), web: q });
       });
+      if (writable.indexOf('cars') >= 0) d.cars.forEach(function (c) {
+        var vc = vCar(c); if (snap.car[c.id] === vc) return;
+        var r = RAW.cars[c.id] ? cp(RAW.cars[c.id]) : { id: c.id, km: +c.odo || 0, kmBase: +c.odo || 0, gallery: [], ownerFiles: [], inReports: true };
+        ups.push({ coll: 'cars', rec: applyCar(c, r), web: c });
+      });
+      if (writable.indexOf('settings') >= 0 && vSettings(d, B) !== snap.set && ['owner', 'manager'].indexOf(B.memberRole) >= 0) ups.push({ coll: 'settings', blob: true, rec: settingsBlob() });
       if (!ups.length) { busy = false; return; }
       /* customers first, so a new booking's customer is there before it */
       ups.sort(function (a, b) { return (a.coll === 'customers' ? 0 : 1) - (b.coll === 'customers' ? 0 : 1); });
@@ -642,6 +699,13 @@
         .then(function () { busy = false; if (again) { again = false; flush(); } });
     }
     function save(u) {
+      if (u.blob) return uploadData(u.rec, 'settings').then(function () {
+        return sb.from('blobs').upsert({ org_id: org.id, key: 'settings', data: { v: u.rec } });
+      }).then(function (res) {
+        if (res.error) toast('e:settings', 'Could not save the settings (' + res.error.message + ').', 'bad');
+        else { blobs.settings = u.rec; SELF['blob:settings'] = JSON.stringify(u.rec); }
+        snap.set = vSettings(d, B);
+      });
       var r = u.rec, isNew = !!r.isNew; delete r.isNew;
       var pre = isNew ? sb.rpc('take_booking_no', { p_org: org.id }).then(function (n) {
         if (n.error) throw n.error;
@@ -666,6 +730,7 @@
       if (u.coll === 'bookings') { snap.b[u.web.code] = JSON.stringify(vBooking(u.web)); u.pays.forEach(function (p) { snap.p[p.id] = vPay(p); }); }
       else if (u.coll === 'customers') snap.c[u.web.id] = vPerson(u.web);
       else if (u.coll === 'quotes') snap.q[u.web.id] = vQuote(u.web);
+      else if (u.coll === 'cars') snap.car[u.web.id] = vCar(u.web);
       else if (u.del) delete snap.t[u.id]; else snap.t[u.web.id] = vTask(u.web);
     }
     function renameBooking(x, from, to, n) {
