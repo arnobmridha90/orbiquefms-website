@@ -134,6 +134,7 @@ function expOpen(id) {
    paid to and a note. Change: one amount and one kind. */
 var EXP_LAST = null;
 function expSheet(rec, prefill) {
+  var only = !rec && prefill && (prefill.only === 'income' || prefill.only === 'expense') ? prefill.only : null;
   var edit = !!rec, today = new Date(NOW().getFullYear(), NOW().getMonth(), NOW().getDate()), yest = new Date(today.getTime() - DAY), uid = (me() || {}).id;
   var blank = function () { return { day: today, dayTouched: false, amount: '', cat: '', lines: [], car: '', booking: '', staff: '', method: 'Cash', own: false, paidTo: '', note: '', receipt: null, shrink: '', dup: '', rcErr: '', reading: false, readText: '', readTone: '', total: null, q: '', all: false }; };
   var st = Object.assign(blank(), rec ? { day: rec.day, dayTouched: true, amount: (Number(rec.amount) || 0).toFixed(2), cat: rec.cat, car: rec.car || '', booking: rec.booking || '', staff: rec.staff || '', method: rec.method || 'Cash', own: !!rec.own, paidTo: rec.paidTo || '', note: rec.note || '', receipt: rec.receipt } : {});
@@ -144,6 +145,7 @@ function expSheet(rec, prefill) {
     else if (prefill.amount) st.pendingAmount = String(prefill.amount);
     if (st.booking && !st.car) { var pb = findBooking(st.booking); if (pb) st.car = pb.car.id; }
   }
+  if (only === 'income') st.all = true;   /* handover fees are not in the Everyday shortlist */
   function expLineFor(c, amount) {
     if (c.agentFee) { var f = expFeeFor(c); return { cat: c.id, amount: f != null ? f.toFixed(2) : '', fixed: true }; }
     if (c.fixedAmount) return c.locked ? { cat: c.id, amount: Number(c.fixedAmount).toFixed(2), fixed: true } : { cat: c.id, amount: Number(c.fixedAmount).toFixed(2) };
@@ -220,7 +222,7 @@ function expSheet(rec, prefill) {
       UI.dateField({ id: 'exp-dp', key: 'dayPick', value: st.day && !isT && !isY ? st.day : null, chips: false, placeholder: 'Or pick another day', max: new Date(today.getTime() + DAY), error: de, aria: 'Or pick another day' }) + '</div>';
   };
   var shownCats = function () {
-    var all = expCats().filter(function (c) { return !c.hidden || st.lines.some(function (l) { return l.cat === c.id; }); }).filter(function (c) { return expMayUse(c) || st.lines.some(function (l) { return l.cat === c.id; }); });
+    var all = expCats().filter(function (c) { return !only || (only === 'income' ? !!c.agentFee : !c.agentFee); }).filter(function (c) { return !c.hidden || st.lines.some(function (l) { return l.cat === c.id; }); }).filter(function (c) { return expMayUse(c) || st.lines.some(function (l) { return l.cat === c.id; }); });
     var order = function (list) { return EXP_GROUPS.reduce(function (a, g) { return a.concat(list.filter(function (c) { return expGroupOf(c) === g; })); }, []); };
     var ticked = function (c) { return st.lines.some(function (l) { return l.cat === c.id; }); };
     var q = st.q.trim();
@@ -320,7 +322,7 @@ function expSheet(rec, prefill) {
     var c = check();
     return '<div class="exp-sf"><p class="b2' + (c.ok ? '' : c.miss.length ? '' : ' exp-errt') + '" id="exp-hint" role="status">' + esc(hint(c)) + '</p><div class="row gap8">' + UI.btn(edit ? 'Save changes' : 'Save', { icon: 'check', disabled: !c.ok || (edit && sig() === start), attrs: { 'data-save': '1' } }) + (edit ? '' : UI.btn('Save and add another', { kind: 'tonal', icon: 'plus', disabled: !c.ok, attrs: { 'data-save2': '1' } })) + '</div></div>';
   };
-  var dr = UI.drawer({ title: edit ? 'Change expense' : 'Add expense', subtitle: edit ? rptExpName(rec) + ' · ' + UI.fmt.date(rec.day) : '', width: 520, body: body, foot: foot(),
+  var dr = UI.drawer({ title: edit ? 'Change expense' : only === 'income' ? 'Record staff income' : 'Add expense', subtitle: edit ? rptExpName(rec) + ' · ' + UI.fmt.date(rec.day) : '', width: 520, body: body, foot: foot(),
     dirty: function () { keep(dr.body); return sig() !== start; }, dirtyTitle: 'Leave without saving?', onClose: function () { document.removeEventListener('paste', onPaste); } });
   dr.el.classList.add('exp-sheet');
   var keep = function (el) { var f = UI.form(el); ['amount', 'paidTo', 'note', 'cat'].forEach(function (k) { if (f[k] !== undefined) st[k] = f[k]; }); };
