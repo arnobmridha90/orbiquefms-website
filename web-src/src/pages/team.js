@@ -165,7 +165,7 @@ function teamPwDialog(u) {
     buttons: [{ label: 'Cancel', kind: 'g', close: false, onClick: function (d2) { d2.close(); } }, { label: 'Set password', icon: 'key', onClick: function (dl) {
       var pw = dl.body.querySelector('[data-key="password"]').value, er = dl.body.querySelector('.tm-pwerr');
       if (!teamPwOk(pw, u.username)) { er.textContent = 'The password does not follow the rules above yet.'; er.hidden = false; return false; }
-      u.pwSetAt = NOW(); DB.log('Password reset', 'Team member', u.id, me().name + ' set a new password for ' + u.name); emit('data', { coll: 'users', op: 'update', rec: u });
+      u.pwSetAt = NOW(); if (window.FMS_PW) FMS_PW(u, pw); DB.log('Password reset', 'Team member', u.id, me().name + ' set a new password for ' + u.name); emit('data', { coll: 'users', op: 'update', rec: u });
       UI.toast('New password set for ' + u.name + '. Pass it on to them yourself.');
     } }] });
 }
@@ -491,6 +491,7 @@ function teamLoginDrawer(o) {
       if (!teamPwOk(f.password, un)) return bad('The password does not follow the rules yet.', 'password');
       var u = DB.add('users', { name: f.name.trim(), username: un, email: f.email.trim(), role: f.role || 'role-none', extra: [], removed: [], active: true, superAdmin: false, agent: f.agent || null, lastSignIn: null, created: NOW(), pwSetAt: NOW() }, { where: 'Team member', text: me().name + ' added a login for ' + f.name.trim() });
       if (f.agent) { var ag = employeeById(f.agent); if (ag) ag.login = u.id; }
+      if (window.FMS_PW) FMS_PW(u, f.password);
       UI.toast('Login added for ' + u.name + '. Pass the password on to them yourself.');
       setTimeout(function () { teamOpenPerson(u.id, 'access'); }, 200);
     } }] });

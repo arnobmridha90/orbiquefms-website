@@ -36,10 +36,26 @@ var FMS_CLOUD = (function () {
     return '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#244060"/><circle cx="32" cy="32" r="15" fill="none" stroke="#C8A444" stroke-width="5"/><circle cx="32" cy="32" r="5" fill="#C8A444"/></svg>';
   }
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  /* sign in with a username or an email: an email tries the normal FMS sign-in first; a username (or an email that did not
+     work) goes to the staff-auth function, which also accepts the password from the system the company came from */
+  function staffSignIn(name, pass, company) {
+    name = String(name || '').trim();
+    var viaFn = function () {
+      return fetch(cfg.url + '/functions/v1/staff-auth', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key }, body: JSON.stringify({ op: 'login', username: name, password: pass, company: company || undefined }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (x) {
+          if (!x.ok || !x.j.access_token) return { error: (x.j && x.j.error) || 'That username and password do not match.' };
+          return sb.auth.setSession({ access_token: x.j.access_token, refresh_token: x.j.refresh_token }).then(function (r) { return r.error ? { error: r.error.message } : {}; });
+        }, function () { return { error: 'No connection. Check the internet and try again.' }; });
+    };
+    if (name.indexOf('@') > 0) return sb.auth.signInWithPassword({ email: name, password: pass }).then(function (r) { return r.error ? viaFn() : {}; });
+    return viaFn();
+  }
   function signInScreen(start, msg, isErr) {
     shell('<form class="card si-form" id="clForm" novalidate>' +
       (msg ? '<div class="banner ' + (isErr ? 'red' : 'blue') + '" role="alert"><div>' + e(msg) + '</div></div>' : '') +
-      '<label class="field"><span>Email</span><input class="inp" id="clEmail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@company.com"></label>' +
+      '<label class="field"><span>Username or email</span><input class="inp" id="clEmail" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Your username or email"></label>' +
       '<label class="field"><span>Password</span><input class="inp" id="clPass" type="password" autocomplete="current-password" placeholder="Your password"></label>' +
       '<button class="btn big" type="submit" id="clGo">Sign in</button>' +
       '<button class="btn link" type="button" id="clForgot">Forgot password, or first time here?</button></form>' +
@@ -50,15 +66,15 @@ var FMS_CLOUD = (function () {
     document.getElementById('clForm').onsubmit = function (ev) {
       ev.preventDefault();
       var btn = document.getElementById('clGo'); btn.disabled = true; btn.textContent = 'Signing in…';
-      sb.auth.signInWithPassword({ email: em.value.trim(), password: pw.value }).then(function (r) {
-        if (r.error) { signInScreen(start, r.error.message === 'Invalid login credentials' ? 'That email and password do not match.' : r.error.message, true); return; }
+      staffSignIn(em.value, pw.value).then(function (r) {
+        if (r.error) { signInScreen(start, r.error, true); return; }
         try { localStorage.setItem('fms.lastEmail', em.value.trim()); } catch (x) {}
         afterSignIn(start);
       });
     };
     document.getElementById('clForgot').onclick = function () {
       var addr = em.value.trim();
-      if (!/^\S+@\S+\.\S+$/.test(addr)) { signInScreen(start, 'Type your email first, then tap this again.', true); return; }
+      if (!/^\S+@\S+\.\S+$/.test(addr)) { signInScreen(start, 'Type your email first, then tap this again. No email? Ask the owner to set a new password for you in Team.', true); return; }
       sb.auth.resetPasswordForEmail(addr, { redirectTo: location.origin + location.pathname }).then(function (r) {
         signInScreen(start, r.error ? r.error.message : 'We sent a link to ' + addr + '. Open it on this phone to set your password.', !!r.error);
       });

@@ -100,7 +100,7 @@ class FMS:
         return org[0]
 
     def upsert(self, table, rows):
-        conflict = {'records': 'org_id,coll,id', 'blobs': 'org_id,key', 'import_map': 'org_id,source,source_table,source_id'}[table]
+        conflict = {'records': 'org_id,coll,id', 'blobs': 'org_id,key', 'import_map': 'org_id,source,source_table,source_id', 'staff_logins': 'org_id,staff_id'}[table]
         for r in rows:
             r['org_id'] = self.org
         for i in range(0, len(rows), BATCH):
@@ -250,6 +250,21 @@ def connect(cfg):
     return conn
 
 
+def staff_logins(conn):
+    """Ventura logins that can sign in: FMS staff id, username, email and the Django password hash."""
+    out, used = [], set()
+    with conn.cursor() as c:
+        c.execute('select id, username, password, email, is_active from auth_user')
+        for r in c.fetchall():
+            name = str(r['username'] or '').strip().lstrip('@').lower()
+            pw = str(r['password'] or '')
+            if not name or name in used or not pw.startswith('pbkdf2_sha256$') or not r['is_active']:
+                continue
+            used.add(name)
+            out.append({'staff_id': 'u%d' % r['id'], 'username': name, 'email': (str(r['email'] or '').strip().lower() or None), 'legacy_hash': pw})
+    return out
+
+
 def staff_employees(conn):
     """FMS staff id -> Ventura employee id (tasks are given to employees)."""
     out = {}
@@ -289,6 +304,7 @@ def run(cfg, dry):
         elif two_way:
             st['wb_since'] = time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())
         d = ventura_export.export(conn, 'VEN')
+        logins = staff_logins(conn)
     finally:
         conn.close()
     t_export = time.time() - t0
@@ -349,6 +365,19 @@ def run(cfg, dry):
             st['settingsLast'] = ventura_writeback.settings_view(val)     # what FMS holds from Ventura: FMS edits are compared to it
     if d['nextNo'] > (next_no or 0) and not dry:
         fms.next_no(d['nextNo'])
+
+    # ---- sign-ins: each login's username and Ventura password hash, so staff sign in to FMS with what they already use.
+    # Sent only when it changed; FMS drops the hash once the person has signed in there (their FMS password takes over).
+    if not dry and not isinstance(fms, SignedFMS):
+        seen = st.setdefault('pw', {})
+        fresh_l = [l for l in logins if seen.get(l['staff_id']) != fp(l)]
+        try:
+            if fresh_l:
+                fms.upsert('staff_logins', [dict(l) for l in fresh_l])
+                for l in fresh_l:
+                    seen[l['staff_id']] = fp(l)
+        except Exception as e:  # an older FMS without the table: try again next run
+            print('sign-ins not sent: %s' % str(e)[:200])
 
     # ---- import map (only new pairs)
     have = set(tuple(x) for x in st.get('src', []))
