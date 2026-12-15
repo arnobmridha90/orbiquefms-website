@@ -136,7 +136,7 @@ var EXP_LAST = null;
 function expSheet(rec, prefill) {
   var only = !rec && prefill && (prefill.only === 'income' || prefill.only === 'expense') ? prefill.only : null;
   var edit = !!rec, today = new Date(NOW().getFullYear(), NOW().getMonth(), NOW().getDate()), yest = new Date(today.getTime() - DAY), uid = (me() || {}).id;
-  var blank = function () { return { day: today, dayTouched: false, amount: '', cat: '', lines: [], car: '', booking: '', staff: '', method: 'Cash', own: false, paidTo: '', note: '', receipt: null, shrink: '', dup: '', rcErr: '', reading: false, readText: '', readTone: '', total: null, q: '', all: false }; };
+  var blank = function () { return { day: today, dayTouched: false, amount: '', cat: '', lines: [], car: '', booking: '', staff: '', method: 'Cash', own: false, paidTo: '', note: '', receipt: null, shrink: '', dup: '', rcErr: '', reading: false, readText: '', readTone: '', total: null, q: '', all: false, page: 1 }; };
   var st = Object.assign(blank(), rec ? { day: rec.day, dayTouched: true, amount: (Number(rec.amount) || 0).toFixed(2), cat: rec.cat, car: rec.car || '', booking: rec.booking || '', staff: rec.staff || '', method: rec.method || 'Cash', own: !!rec.own, paidTo: rec.paidTo || '', note: rec.note || '', receipt: rec.receipt } : {});
   if (!rec && prefill) {
     ['car', 'booking', 'paidTo', 'note', 'staff', 'method'].forEach(function (k) { if (prefill[k]) st[k] = prefill[k]; });
@@ -201,6 +201,13 @@ function expSheet(rec, prefill) {
     if (String(st.note).length > EXP_MAX_NOTE) bad.push('note');
     if (String(st.paidTo).length > EXP_MAX_PAYEE) bad.push('payee');
     return { miss: miss, bad: bad, clashes: clashes, lineErr: lineErr, ok: !miss.length && !bad.length && !clashes.length };
+  };
+  /* a new entry comes in two short pages: 1 the day and what it was for (with the receipt), 2 car, booking, paid with, paid to and note */
+  var two = !edit;
+  var p1Miss = function (c) { return c.miss.filter(function (m) { return m === 'the day' || m === 'what it was for' || m.indexOf('the amount') === 0; }); };
+  var p1Ok = function (c) { return !p1Miss(c).length && !Object.keys(c.lineErr).length && !c.bad.some(function (b) { return /^Tick at most/.test(b); }); };
+  var summaryHtml = function () {
+    return '<div class="exp-sum"><div class="grow"><b>' + esc(st.lines.map(function (l) { var c = expCat(l.cat); return c ? c.name : 'Expense'; }).join(', ')) + '</b><small>' + esc(UI.fmt.date(st.day)) + (st.receipt ? ' · receipt added' : '') + '</small></div><b class="num">' + UI.fmt.money(linesTotal()) + '</b>' + UI.btn('Change', { kind: 't', size: 'sm', attrs: { 'data-back': '1' } }) + '</div>';
   };
   var hint = function (c) { if (c.ok) return saved ? saved + ' saved so far.' : 'Ready to save.'; if (c.miss.length && (c.bad.length || c.clashes.length)) return 'To save, choose ' + expList(c.miss) + ', and fix what is marked in red.'; if (c.miss.length) return 'To save, choose ' + expList(c.miss) + '.'; return 'To save, fix what is marked in red.'; };
 
@@ -281,9 +288,13 @@ function expSheet(rec, prefill) {
   var body = function (el) {
     var h = '';
     if (edit) { var ed = expEditInfo(rec); if (ed.ok && ed.note) h += '<p class="exp-edit ok">' + i('clock') + esc(ed.note) + '</p>'; }
-    if (!edit) h += '<div data-rcp>' + receiptHtml() + '</div>';
-    h += dayHtml();
-    h += edit ? editKindHtml() : linesHtml();
+    if (two) h += '<ol class="exp-steps"><li class="' + (st.page === 1 ? 'on' : 'done') + '"><span>1</span>Day and what it was for</li><li class="' + (st.page === 2 ? 'on' : '') + '"><span>2</span>Car, booking and payment</li></ol>';
+    if (two && st.page === 1) {
+      h += '<div data-rcp>' + receiptHtml() + '</div>' + dayHtml() + linesHtml();
+      el.innerHTML = h; return;
+    }
+    if (two) h += summaryHtml();
+    else { h += dayHtml(); h += editKindHtml(); }
     if (paysStaff()) h += '<div data-stp></div>';
     h += overlapHtml();
     h += '<div data-carp></div>';
@@ -320,6 +331,8 @@ function expSheet(rec, prefill) {
   };
   var foot = function () {
     var c = check();
+    if (two && st.page === 1) { var m1 = p1Miss(c); return '<div class="exp-sf"><p class="b2" id="exp-hint" role="status">' + esc(m1.length ? 'Next: choose ' + expList(m1) + '.' : p1Ok(c) ? 'Next: the car, booking and how it was paid.' : 'Fix what is marked in red.') + '</p><div class="row gap8">' + UI.btn('Next', { attrs: { 'data-next': '1' } }) + '</div></div>'; }
+    if (two) return '<div class="exp-sf"><p class="b2' + (c.ok ? '' : c.miss.length ? '' : ' exp-errt') + '" id="exp-hint" role="status">' + esc(hint(c)) + '</p><div class="row gap8">' + UI.btn('Back', { kind: 'o', icon: 'chevron-left', attrs: { 'data-back': '1' } }) + UI.btn('Save', { icon: 'check', disabled: !c.ok, attrs: { 'data-save': '1' } }) + UI.btn('Save and add another', { kind: 'tonal', icon: 'plus', disabled: !c.ok, attrs: { 'data-save2': '1' } }) + '</div></div>';
     return '<div class="exp-sf"><p class="b2' + (c.ok ? '' : c.miss.length ? '' : ' exp-errt') + '" id="exp-hint" role="status">' + esc(hint(c)) + '</p><div class="row gap8">' + UI.btn(edit ? 'Save changes' : 'Save', { icon: 'check', disabled: !c.ok || (edit && sig() === start), attrs: { 'data-save': '1' } }) + (edit ? '' : UI.btn('Save and add another', { kind: 'tonal', icon: 'plus', disabled: !c.ok, attrs: { 'data-save2': '1' } })) + '</div></div>';
   };
   var dr = UI.drawer({ title: edit ? 'Change expense' : only === 'income' ? 'Record staff income' : 'Add expense', subtitle: edit ? rptExpName(rec) + ' · ' + UI.fmt.date(rec.day) : '', width: 520, body: body, foot: foot(),
@@ -430,7 +443,7 @@ function expSheet(rec, prefill) {
   var save = function (again, sure) {
     keep(dr.body);
     var c = check();
-    if (!c.ok) { UI.toast(c.clashes[0] || hint(c), { tone: 'warn' }); redraw(); return; }
+    if (!c.ok) { if (two && !p1Ok(c)) st.page = 1; UI.toast(c.clashes[0] || hint(c), { tone: 'warn' }); redraw(); return; }
     var b = bookingObj(), car = st.car || (b ? b.car.id : null);
     var base = { day: st.day, car: car || null, booking: noBooking() ? null : (st.booking || null), method: st.method, own: st.method !== 'Cash' && !!st.own, paidTo: st.paidTo.trim(), note: st.note.trim(), receipt: st.receipt };
     if (edit) {
@@ -469,6 +482,8 @@ function expSheet(rec, prefill) {
     if (t.closest('[data-cam]')) { pick(true); return; }
     if (t.closest('[data-paste]')) { pasteBtn(); return; }
     if (t.closest('[data-rmrc]')) { keep(dr.body); st.receipt = null; st.shrink = ''; st.dup = ''; st.total = null; st.readText = ''; st.reading = false; readTicket++; st.lines.forEach(function (l) { if (l.auto) { l.amount = ''; l.auto = false; } }); redraw(); return; }
+    if (t.closest('[data-next]')) { keep(dr.body); var c4 = check(); if (!p1Ok(c4)) { UI.toast(p1Miss(c4).length ? 'Choose ' + expList(p1Miss(c4)) + ' first.' : 'Fix what is marked in red first.', { tone: 'warn' }); return; } st.page = 2; dr.setBody(body); dr.body.scrollTop = 0; dr.setFoot(foot()); return; }
+    if (t.closest('[data-back]')) { keep(dr.body); st.page = 1; dr.setBody(body); dr.body.scrollTop = 0; dr.setFoot(foot()); return; }
     if (t.closest('[data-save]')) { save(false); return; }
     if (t.closest('[data-save2]')) { save(true); return; }
   });
