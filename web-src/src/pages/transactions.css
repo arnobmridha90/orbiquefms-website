@@ -1,0 +1,18 @@
+/* Transactions page styles (prefix every rule with .pg-transactions) */
+.pg-transactions .tx{display:flex;flex-direction:column;gap:18px;max-width:1100px}
+.pg-transactions .tx-step{display:flex;flex-direction:column;gap:10px}
+.pg-transactions .tx-q{margin:0;font-size:12.5px;font-weight:600;letter-spacing:.5px;color:var(--text3)}
+.pg-transactions .tx-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.pg-transactions .tx-tile{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--divider);border-radius:8px;background:var(--paper);text-align:left;font:inherit;color:var(--text);cursor:pointer;min-height:64px}
+.pg-transactions .tx-tile:hover{border-color:rgb(var(--c));background:rgb(var(--c) / .04)}
+.pg-transactions .tx-tile.on{border:2px solid rgb(var(--c));padding:11px}
+.pg-transactions .tx-tile.away{opacity:.6}
+.pg-transactions .tx-ic{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:6px;flex:none;background:rgb(var(--c) / .16);color:rgb(var(--c));font-size:20px}
+.pg-transactions .tx-t{display:flex;flex-direction:column;min-width:0}
+.pg-transactions .tx-t b{font-weight:600;line-height:1.25}
+.pg-transactions .tx-t small{font-size:12.5px;color:var(--text2);line-height:1.3}
+.pg-transactions .tx-back{display:inline-flex;align-items:center;gap:6px;font-weight:600;min-height:36px}
+.pg-transactions .tx-find{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:560px}
+.pg-transactions .tx-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:1100px){.pg-transactions .tx-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.pg-transactions .tx-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
