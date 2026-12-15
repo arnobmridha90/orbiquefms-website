@@ -27,8 +27,13 @@ function hmText(v) { var p = String(v).split(':'), h = +p[0], m = +p[1]; return 
 VIEWS.notifs = function () {
   var perm = 'Notification' in window ? Notification.permission : 'unsupported', on = !!PUSH.sub && perm === 'granted';
   if (ANDROID) { try { on = FMSAndroid.canNotify(); } catch (e) { on = false; } }
-  var status;
-  if (ANDROID && !on) status = '<div class="card nt-card"><div class="b">Allow notifications for this app</div><div class="small muted">If nothing pops up, allow them in Settings › Apps › ' + esc(B().appName) + ' › Notifications.</div><button class="btn" onclick="FMSAndroid.askPermission();setTimeout(render,4000)">' + I('bell') + 'Allow notifications</button></div>';
+  var NAT = window.FMSNative, status; /* the phone app (app/s/native/bridge.js): Firebase notifications */
+  if (NAT) on = NAT.push.registered;
+  if (NAT && !NAT.push.available) status = '<div class="banner amber">' + I('info') + '<div>This version of the app cannot show phone notifications yet. You still see them inside the app.</div></div>';
+  else if (NAT && on) status = '<div class="banner green">' + I('check', 2.4) + '<div><b>Phone notifications are on.</b> They arrive even when the app is closed or the phone is locked.</div></div>';
+  else if (NAT && NAT.push.perm === 'denied') status = '<div class="banner amber">' + I('info') + '<div><b>Notifications are blocked</b> for this app. Allow them in Settings › Apps › ' + esc(B().appName || 'Orbique FMS') + ' › Notifications, then come back.</div></div>';
+  else if (NAT) status = '<div class="card nt-card"><div class="b">Get notifications on this phone</div><div class="small muted">You will be asked to allow them once.</div><button class="btn" onclick="enablePush()">' + I('bell') + 'Turn on phone notifications</button></div>';
+  else if (ANDROID && !on) status = '<div class="card nt-card"><div class="b">Allow notifications for this app</div><div class="small muted">If nothing pops up, allow them in Settings › Apps › ' + esc(B().appName) + ' › Notifications.</div><button class="btn" onclick="FMSAndroid.askPermission();setTimeout(render,4000)">' + I('bell') + 'Allow notifications</button></div>';
   else if (on) status = '<div class="banner green">' + I('check', 2.4) + '<div><b>Phone notifications are on.</b> They arrive even when the app is closed or the phone is locked.</div></div>';
   else if (isIOS() && !standalone()) status = '<div class="banner amber">' + I('info') + '<div><b>On iPhone, install the app first.</b> Apple only allows notifications from apps on the Home Screen (iOS 16.4 or newer). <a href="#install" class="b">How to install</a></div></div>';
   else if (perm === 'denied') status = '<div class="banner amber">' + I('info') + '<div><b>Notifications are blocked</b> for this app in your phone settings. Allow them there, then come back.</div></div>';
@@ -42,7 +47,7 @@ VIEWS.notifs = function () {
     '<div class="sec"><h2>Quiet hours</h2></div><div class="card nt-card"><label class="nt-qrow"><span class="grow"><b>No sound at night</b><small>' + (q.on ? 'From ' + hmText(q.from) + ' to ' + hmText(q.to) + '. Late returns still ring.' : 'Off. Notifications ring at any time.') + '</small></span><span class="sw"><input type="checkbox" id="ntQ"' + (q.on ? ' checked' : '') + '><i></i></span></label>' +
     (q.on ? '<div class="two nt-times"><label class="field"><span>From</span><input class="inp" type="time" id="ntQf" value="' + q.from + '" step="900"></label><label class="field"><span>To</span><input class="inp" type="time" id="ntQt" value="' + q.to + '" step="900"></label></div>' : '') +
     (inQuiet() ? '<div class="small nt-now">' + I('clock') + 'Quiet hours are on right now</div>' : '') + '</div>' +
-    '<p class="demo-note">' + (on ? 'Try it: tap, then lock your phone or leave the app. A sample arrives in 10 seconds.' : 'Try it shows a sample of each one. It changes nothing.') + '<br>' + (PUSH.sub ? 'Push: connected' : 'Push: not connected') + ' · ' + (standalone() ? 'running as installed app' : 'running in the browser') + '</p></main>';
+    '<p class="demo-note">' + (on ? 'Try it: tap, then lock your phone or leave the app. A sample arrives in 10 seconds.' : 'Try it shows a sample of each one. It changes nothing.') + '<br>' + (PUSH.sub || on ? 'Push: connected' : 'Push: not connected') + ' · ' + (standalone() ? 'running as installed app' : 'running in the browser') + '</p></main>';
   return { html: html, keepScroll: true, after: function () {
     $$('.nt-row .sw input').forEach(function (i) { i.onchange = function () { S.prefs[i.dataset.k] = i.checked; save(); say(KINDS[i.dataset.k].label + (i.checked ? ' on' : ' off, still kept in the inbox')); }; });
     $$('[data-try]').forEach(function (b) { b.onclick = function () { simulate(b.dataset.try); }; });
@@ -69,7 +74,7 @@ function simulate(kind) {
   var ev = [kind, x[0], x[1], '#inbox'], show = function (o) { notify(ev[0], ev[1], ev[2], ev[3], Object.assign({ to: S.me }, o || {})); };
   if (S.prefs[kind] === false) { show({ silentToast: true }); say('Sent to your inbox without a sound, because this kind is off'); return; }
   if (ANDROID) { say('Coming in 10 seconds. Lock your phone or leave the app'); later(show, 10000); return; }
-  if (PUSH.sub && Notification.permission === 'granted') {
+  if ((window.FMSNative && FMSNative.push.registered) || (PUSH.sub && Notification.permission === 'granted')) {
     serverPush(ev[0], ev[1], ev[2], ev[3], 10).then(function () {
       say('Sending in 10 seconds. Lock your phone now');
       later(function () { show({ silentToast: document.visibilityState === 'hidden' }); }, 10000);

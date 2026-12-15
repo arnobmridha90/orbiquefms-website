@@ -107,6 +107,11 @@
   ],
   "redirects": [
     {
+      "source": "/s/orbique-fms.apk",
+      "destination": "https://github.com/arnobmridha90/orbiquefms-website/releases/download/android-app/Orbique-FMS.apk",
+      "permanent": false
+    },
+    {
       "source": "/",
       "has": [
         {

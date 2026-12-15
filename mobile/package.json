@@ -1,0 +1,24 @@
+{
+  "name": "orbique-fms-phone-app",
+  "private": true,
+  "description": "Orbique FMS phone app (Android and iPhone): the staff app at app.orbiquefms.com/s/ inside Capacitor. See mobile/README.md.",
+  "scripts": {
+    "sync": "npx cap sync",
+    "web": "node scripts/web-vendor.mjs",
+    "assets": "python3 scripts/assets.py"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.5.3",
+    "@capacitor/filesystem": "^8.1.4",
+    "@capacitor/ios": "^8.5.3",
+    "@capacitor/push-notifications": "^8.1.3",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.5.3"
+  }
+}

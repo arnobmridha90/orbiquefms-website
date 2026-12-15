@@ -1,7 +1,9 @@
 // Real phone notifications for subscriber companies. Called only by the database (trigger records_push, see
 // supabase/migrations/0002_push.sql) with the shared secret FMS_PUSH_SECRET; sends one message to each phone listed
-// and tells the database which phones are gone so they are not tried again.
+// and tells the database which phones are gone so they are not tried again. Browsers and Home Screen apps get web
+// push (VAPID keys); the phone app (mobile/, endpoint "fcm:<token>") gets Firebase Cloud Messaging (api/_fcm.js).
 const webpush = require('web-push');
+const { isFcm, sendFcm, fcmReady } = require('./_fcm');
 const crypto = require('crypto');
 
 const ALLOWED = /^https:\/\/([a-z0-9-]+\.)*(push\.services\.mozilla\.com|fcm\.googleapis\.com|android\.googleapis\.com|notify\.windows\.com|push\.apple\.com|web\.push\.apple\.com)\//i;
@@ -14,18 +16,23 @@ const same = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from
 module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
   const secret = process.env.FMS_PUSH_SECRET, pub = process.env.VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
-  if (!secret || !pub || !priv) { res.status(503).json({ error: 'push not set up' }); return; }
+  if (!secret || (!(pub && priv) && !fcmReady())) { res.status(503).json({ error: 'push not set up' }); return; }
   if (!same(req.headers['x-fms-secret'], secret)) { res.status(403).json({ error: 'no' }); return; }
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
   const m = (body && body.msg) || {};
   const subs = Array.isArray(body && body.subs) ? body.subs.slice(0, 200) : [];
   const payload = JSON.stringify({ title: clip(m.title, 80), body: clip(m.body, 200), url: clip(m.url, 200), tag: clip(m.tag, 60), icon: '/s/icon-192.png' });
-  webpush.setVapidDetails('mailto:noreply@orbiquefms.com', pub, priv);
+  if (pub && priv) webpush.setVapidDetails('mailto:noreply@orbiquefms.com', pub, priv);
   const gone = [];
   let sent = 0;
   await Promise.all(subs.map(async (s) => {
-    if (!s || !s.endpoint || !ALLOWED.test(s.endpoint) || !s.keys) return;
+    if (s && isFcm(s.endpoint)) {
+      const r = await sendFcm(s.endpoint, { title: clip(m.title, 80), body: clip(m.body, 200), url: clip(m.url, 200), tag: clip(m.tag, 60), kind: clip(m.kind, 20) }, 3600);
+      if (r === 'sent') sent++; else if (r === 'gone') gone.push(s.endpoint);
+      return;
+    }
+    if (!pub || !priv || !s || !s.endpoint || !ALLOWED.test(s.endpoint) || !s.keys) return;
     try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, payload, { TTL: 3600, urgency: 'high', topic: clip(m.tag, 32).replace(/[^A-Za-z0-9_-]/g, '') || undefined }); sent++; }
     catch (e) { if (e.statusCode === 404 || e.statusCode === 410) gone.push(s.endpoint); }
   }));
