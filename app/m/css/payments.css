@@ -120,3 +120,22 @@
 .pay-err { color: var(--t-red); font-size: 12.5px; font-weight: 600; }
 .carfield .pay-pn { font-size: 15.5px; font-weight: 700; letter-spacing: 0; }
 .sl-card .btn.sm.sl-rec { width: 100%; height: 44px; margin-top: 4px; }
+
+/* Record payment: the slip comes first */
+.pay-slipbtn { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px; margin: 2px 0 6px; border-radius: 14px; border: 1.5px dashed var(--primary, #2563EB); background: color-mix(in srgb, var(--primary, #2563EB) 7%, #fff); color: var(--ink, #16181D); font: inherit; cursor: pointer; }
+.pay-slipbtn > svg:first-child { width: 26px; height: 26px; color: var(--primary, #2563EB); flex: none; }
+.pay-slipbtn b { display: block; font-size: 15.5px; }
+.pay-slipbtn small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.pay-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin: 8px 0 12px; }
+.pay-or::before, .pay-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.pay-slip { display: flex; gap: 12px; align-items: flex-start; padding: 10px; margin: 2px 0 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.pay-slipimg { flex: none; width: 74px; height: 98px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #F6F7F9; padding: 0; cursor: zoom-in; display: grid; place-items: center; }
+.pay-slipimg img { width: 100%; height: 100%; object-fit: cover; }
+.pay-slip > .grow > b { font-size: 14.5px; }
+.pay-slipst { display: flex; gap: 7px; align-items: flex-start; font-size: 13px; line-height: 1.4; margin: 5px 0 8px; color: var(--muted); }
+.pay-slipst svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.pay-slipst.ok { color: #116B3A; }
+.pay-slipst.bad { color: #9A5B00; }
+.pay-slipa { display: flex; gap: 8px; }
+.pay-spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--primary, #2563EB); animation: paySpin .8s linear infinite; margin-top: 2px; }
+@keyframes paySpin { to { transform: rotate(360deg); } }

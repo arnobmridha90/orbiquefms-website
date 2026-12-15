@@ -623,6 +623,31 @@ function invPayKeep(el, st) {
   if (f.upd !== undefined) st.update = f.upd;
   return st;
 }
+/* Record payment: the slip comes first */
+function invRecSlipHtml(st) {
+  if (st.method === 'Deposit adjustment') return '';
+  if (!st.slip) return '<div data-recslip></div>';
+  var r = st.slipRead, msg = st.slipBusy ? UI.alert('Reading the slip…', 'info', { icon: 'scan' }) : r && r.found && r.found.length ? UI.alert('Filled in from the slip' + (r.bank ? ' (' + esc(r.bank) + ')' : '') + ': ' + [r.amount != null ? UI.fmt.money(r.amount) : '', r.ref ? 'reference ' + esc(r.ref) : '', r.found.indexOf('date') >= 0 ? 'the day and time' : ''].filter(Boolean).join(', ') + '. Check them against the slip.', 'ok', { icon: 'scan' }) : r ? UI.alert('Nothing could be read from this slip. Type the details in; the slip is still kept with the payment.', 'warn') : '';
+  return '<div class="inv-recslip">' + (/^image\//.test(st.slip.type || '') || /^data:image/.test(st.slip.dataUrl || '') ? '<img alt="Payment slip" src="' + st.slip.dataUrl + '">' : '<span class="inv-recslip-pdf">PDF</span>') + '<div class="grow"><b>' + esc(st.slip.name || 'Payment slip') + '</b>' + msg + UI.btn('Remove the slip', { kind: 'g', size: 'sm', icon: 'x', attrs: { 'data-recslipx': true } }) + '</div></div>';
+}
+/* what a slip said, into a payment form's state: amount on the ticked items (or just the deposit / just the rent when
+   the slip matches it exactly), the reference, the time, and Online Transfer to the bank */
+function invSlipApply(st, r) {
+  var x = st.booking ? findBooking(st.booking) : null;
+  st.read = { amount: r.amount != null, ref: !!r.ref, at: (r.found || []).indexOf('date') >= 0 };
+  if (r.ref) st.ref = r.ref;
+  if ((r.found || []).indexOf('date') >= 0) { var p = String(r.date).split('-'), t = String(r.time || '').split(':'), d = new Date(+p[0], +p[1] - 1, +p[2], (r.found.indexOf('time') >= 0 ? +t[0] : 12) || 0, (r.found.indexOf('time') >= 0 ? +t[1] : 0) || 0); if (!isNaN(d) && d <= new Date(Date.now() + 6e4)) st.at = d; }
+  if (st.method === 'Cash' || st.method === 'Deposit adjustment') { st.method = 'Online Transfer'; st.depositedTo = 'Bank'; }
+  if (r.amount == null || !(r.amount > 0)) return;
+  st.slipAmount = invR2(r.amount).toFixed(2);
+  if (!x) return;
+  var A = invR2(r.amount), only = function (ks) { INV_KINDS.forEach(function (k) { st.items[k].on = ks.indexOf(k) >= 0; st.items[k].touched = false; }); invItemsRefresh(st.items, x); };
+  var dep = Number(invItemSuggest(x, 'Security deposit', ['Security deposit'])) || 0, rent = Number(invItemSuggest(x, 'Rental payment', ['Rental payment'])) || 0;
+  if (dep > 0 && Math.abs(A - dep) < .005) only(['Security deposit']);
+  else if (rent > 0 && Math.abs(A - rent) < .005) only(['Rental payment']);
+  else if (dep > 0 && rent > 0 && Math.abs(A - dep - rent) < .005) only(['Security deposit', 'Rental payment']);
+  else if (Math.abs(invItemsTotal(st.items) - A) > .005) { var tk = invTicked(st.items); if (!tk.length) { st.items['Rental payment'].on = true; tk = ['Rental payment']; } tk.forEach(function (k, n) { if (n) { st.items[k].on = false; } }); st.items[tk[0]].amount = A.toFixed(2); st.items[tk[0]].touched = true; }
+}
 function invPayState(code) {
   var x = code ? findBooking(code) : null, method = x && LISTS.bookingMethods.indexOf(x.method) >= 0 ? x.method : 'Cash', items = invItemsState(x);
   return { booking: code || '', items: items, method: method, depositedTo: method === 'Card' ? 'Stripe' : method === 'Online Transfer' ? 'Bank' : 'Cash to ' + me().name, depOf: 'this', depOther: '', at: NOW(), ref: '', note: '', receipt: true, update: invSuggestsUpdate(x, items), updTouched: false, afterCharge: null, feePct: null, itemsChecked: false, refUsed: null };
@@ -706,7 +731,7 @@ function invRecordPayment(code) {
         '<div class="inv-done">' + UI.kv('Booking', esc(p.booking)) + UI.kv('What for', esc(invKindsText(p))) + UI.kv('Method', esc(methodLabel(p.method) + (p.ref ? ' · ' + p.ref : ''))) + UI.kv(p.method === 'Deposit adjustment' ? 'Deposit of' : 'Deposited to', esc(p.method === 'Deposit adjustment' ? p.depositOf : p.depositedTo)) + '</div>';
     }
     var x = st.booking ? findBooking(st.booking) : null;
-    return '<div class="col gap16"><div data-bkp="main"></div>' + (x ? invBookingCard(x) + invPayFieldsHtml(st, x) + UI.textarea({ key: 'note', label: 'Note (optional)', rows: 2, value: st.note }) +
+    return '<div class="col gap16"><div data-bkp="main"></div>' + (x ? invRecSlipHtml(st) + invBookingCard(x) + invPayFieldsHtml(st, x) + UI.textarea({ key: 'note', label: 'Note (optional)', rows: 2, value: st.note }) +
       UI.switch({ key: 'mkReceipt', label: 'Create a receipt', checked: st.receipt, help: 'The payment goes on the booking\'s one receipt. Without it the payment is still recorded.', disabled: !can('billing.issue_receipt') }) +
       UI.switch({ key: 'upd', label: 'Also update the booking\'s payment status', checked: st.update, help: 'Moves it to Deposit Received, Full Payment Received or Extension paid when the money covers it.' }) +
       (err ? UI.alert(err, 'bad') : '') : '<p class="b2 inv-pickhelp">Find the booking by its ID (just the number works), the customer, the phone or the plate.</p>') + '</div>';
@@ -714,6 +739,19 @@ function invRecordPayment(code) {
   var mount = function (el) {
     var a = el.querySelector('[data-bkp="main"]');
     if (a) invBookingPicker(a, { value: st.booking, due: !st.booking, onChange: function (c) { var keepAt = st.at; st = invPayState(c); st.at = keepAt; err = ''; dl.setTitle('Record payment', c ? c + ' · ' + findBooking(c).cust.name : 'Choose the booking first'); redraw(); if (!c) return; } });
+    var z = el.querySelector('[data-recslip]');
+    if (z && !z.firstChild) UI.dropzone(z, { accept: 'image/*,.pdf', multiple: false, camera: true, label: 'Upload the payment slip first', hint: 'The amount, day, time and reference are read from it and filled in below. Drop it here, choose it, or paste with Ctrl+V.', onFiles: function (fs) {
+      var f = fs[0]; if (!f) return;
+      UI.readImage(f).then(function (r) {
+        invPayKeep(dl.body, st);
+        var file = invFileSlip(r), used = invSlipUsed(file.hash);
+        if (used) { err = invUsedText(used); redraw(); return; }
+        st.slip = file; st.slipBusy = !/pdf/.test(file.type) && typeof SlipRead !== 'undefined'; st.slipRead = null; err = ''; redraw();
+        if (!st.slipBusy) { st.slipRead = { found: [] }; redraw(); return; }
+        SlipRead.read(file.dataUrl).then(function (sr) { if (st.slip !== file) return; invPayKeep(dl.body, st); st.slipBusy = false; st.slipRead = sr; invSlipApply(st, sr); redraw(); }, function () { st.slipBusy = false; st.slipRead = { found: [] }; redraw(); });
+      });
+    } });
+    var zx = el.querySelector('[data-recslipx]'); if (zx) zx.onclick = function () { invPayKeep(dl.body, st); st.slip = null; st.slipRead = null; st.slipBusy = false; redraw(); };
     var b = el.querySelector('[data-bkp="dep"]');
     if (b) invBookingPicker(b, { value: st.depOther, label: 'Booking whose deposit pays this', dueToggle: false, emptyText: 'No other booking has a deposit left to use.', filter: function (bk) { return bk.code !== st.booking && depLeft(bk.code) > 0; }, badge: function (bk) { return { text: UI.fmt.money(depLeft(bk.code)) + ' left', tone: 'info' }; }, onChange: function (c) { invPayKeep(dl.body, st); st.depOther = c; st.depErr = ''; redraw(); } });
   };
@@ -727,7 +765,7 @@ function invRecordPayment(code) {
     var x = findBooking(st.booking); if (!x) return false;
     err = invPayProblem(st, x);
     if (err) { redraw(); var bad = d.body.querySelector('.ui-err,.alert.bad'); if (bad && bad.scrollIntoView) bad.scrollIntoView({ block: 'center' }); return false; }
-    var lines = invItemLines(st.items), o = { booking: x.code, items: lines, method: st.method, depositedTo: st.depositedTo, at: st.at, ref: st.ref, note: (st.note || '').trim(), afterCharge: st.method === 'Card' ? st.afterValue : null, receipt: st.receipt && can('billing.issue_receipt'), updateStatus: st.update, depositOf: st.method === 'Deposit adjustment' ? (st.depOf === 'other' ? st.depOther : x.code) : null };
+    var lines = invItemLines(st.items), o = { booking: x.code, items: lines, method: st.method, depositedTo: st.depositedTo, at: st.at, ref: st.ref, note: (st.note || '').trim(), afterCharge: st.method === 'Card' ? st.afterValue : null, receipt: st.receipt && can('billing.issue_receipt'), updateStatus: st.update, slips: st.slip ? [Object.assign({}, st.slip, { at: NOW(), by: me().name })] : undefined, depositOf: st.method === 'Deposit adjustment' ? (st.depOf === 'other' ? st.depOther : x.code) : null };
     var go = function () {
       var dup = invRecentDup(o);
       done = dup ? { payment: dup, receipt: dup.receipt ? byId(D().receipts, dup.receipt) : null, dup: true } : invDoRecord(o);
@@ -973,21 +1011,27 @@ function invUploadSlips() {
       });
     });
   }
-  /* slip reading: a made-up result here (the real system reads the slip on the server) */
+  /* slip reading: read in this browser (SlipRead); the booking is found from the payer's name and the amount when it can be */
   function readSlip(c) {
     if (cards.indexOf(c) < 0) return;
-    keepAll(); c.status = 'new';
-    if (/pdf/.test(c.file.type) || /blank|empty/i.test(c.file.name)) { c.readOk = false; redraw(); return; }
-    var used = cards.map(function (z) { return z.booking; });
-    var cand = D().bookings.filter(function (x) { return x.status !== 'Cancelled' && invDueOf(x) > 0 && used.indexOf(x.code) < 0; }).sort(function (a, b) { return a.start - b.start; })[0];
-    if (!cand) { c.readOk = false; redraw(); return; }
-    Object.assign(c, invPayState(cand.code), { method: 'Online Transfer', depositedTo: 'Bank' });
-    var k0 = invTicked(c.items)[0], amt = Number(c.items[k0].amount) || invDueOf(cand);
-    c.slipAmount = invR2(amt).toFixed(2); c.items[k0].amount = c.slipAmount; c.items[k0].touched = true;
-    c.ref = 'FT' + String(26100000000 + (parseInt(String(c.file.hash).slice(0, 7), 16) || cand.n * 7919 + c.id) % 899999999).slice(0, 11);   /* made up from the file: the same picture reads the same, another picture never clashes */ c.at = new Date(NOW().getTime() - 3 * 36e5); c.at.setSeconds(0, 0);
-    c.readOk = true; c.readBank = 'Bank Contoh'; c.read = { amount: 1, ref: 1, at: 1 };
-    c.refUsed = invRefUsed(c.ref);
-    redraw();
+    keepAll(); c.status = 'reading'; redraw();
+    if (/pdf/.test(c.file.type) || typeof SlipRead === 'undefined') { c.status = 'new'; c.readOk = false; redraw(); return; }
+    SlipRead.read(c.file.dataUrl).then(function (r) {
+      if (cards.indexOf(c) < 0) return;
+      keepAll(); c.status = 'new';
+      if (!r.found.length) { c.readOk = false; redraw(); return; }
+      if (!c.booking) {
+        var used = cards.map(function (z) { return z.booking; }), due = D().bookings.filter(function (x) { return x.status !== 'Cancelled' && invDueOf(x) > 0 && used.indexOf(x.code) < 0; });
+        var byName = r.from ? due.filter(function (x) { return String(x.cust && x.cust.name || '').toUpperCase().replace(/\s+/g, ' ') === r.from; }) : [];
+        var byAmt = r.amount ? (byName.length ? byName : due).filter(function (x) { return Math.abs(invDueOf(x) - r.amount) < .005 || Math.abs((x.dep || 0) - r.amount) < .005; }) : [];
+        var pick = byAmt.length === 1 ? byAmt[0] : byName.length === 1 ? byName[0] : null;
+        if (pick) Object.assign(c, invPayState(pick.code), { method: 'Online Transfer', depositedTo: 'Bank' });
+      }
+      invSlipApply(c, r);
+      c.readOk = true; c.readBank = r.bank || 'the slip';
+      c.refUsed = invRefUsed(c.ref);
+      redraw();
+    }, function () { c.status = 'new'; c.readOk = false; redraw(); });
   }
   /* record one card; resolves true when it was recorded */
   function recordOne(c) {

@@ -54,6 +54,29 @@ V_DED = {'Damage': 'damage', 'Fuel': 'fuel', 'Cleaning': 'cleaning', 'Summons': 
 V_RF_METHOD = {'Bank transfer': 'Online Transfer', 'Online Transfer': 'Online Transfer', 'Cash': 'Cash', 'Card': 'Card'}
 V_PAID_WITH = {'Cash': 'cash', 'Card': 'card', 'Bank transfer': 'bank_transfer', 'E-wallet': 'e_wallet', 'Other': 'other'}
 MYT = dt.timezone(dt.timedelta(hours=8))
+FMS_ID = re.compile(r'^(?!b\d+$)')   # a booking made in FMS (Ventura's own are b<number>)
+
+
+def v_task_type(typ):
+    """FMS phone names for handover jobs -> Ventura's task types ("Delivery from our location, Midtown" -> "Car delivery from our location")."""
+    t = (typ or 'General').strip().replace('’', "'")
+    if t.startswith('Car ') or t == 'General':
+        out = t
+    elif t.startswith('Delivery from our location'):
+        out = 'Car delivery from our location'
+    elif t.startswith('Return to our location'):
+        out = 'Car return to our location'
+    elif t.startswith('Delivery to client'):
+        out = "Car delivery to client's location"
+    elif t.startswith(('Return from client', 'Collect from client')):
+        out = "Car return from client's location"
+    elif t.startswith('Delivery to '):
+        out = 'Car delivery to ' + t[len('Delivery to '):]
+    elif t.startswith('Return from '):
+        out = 'Car return from ' + t[len('Return from '):]
+    else:
+        out = t
+    return out.replace("'", '’') if 'client' in out else out
 
 
 class Refused(Exception):
@@ -299,7 +322,10 @@ class WriteBack:
         if vid is None:
             body = {k: v for k, v in booking_fields(b).items() if v is not None}
             body.update({k: v for k, v in customer_fields(cust or {}).items() if v is not None})
-            body['form_id'] = 'fms-' + uuid.uuid4().hex[:8]
+            # the same form id as in FMS, so the booking-form and inspection links FMS sends work on the website
+            body['form_id'] = b.get('formId') or 'fms-' + uuid.uuid4().hex[:8]
+            if b.get('agentToken'):
+                body['inspection_agent_token'] = b['agentToken']
             body.setdefault('booking_status', 'Confirmed')
             body['filled_by_admin'] = True
             if self.dry:
@@ -316,13 +342,21 @@ class WriteBack:
             self.remember('bookings', 'b', vid, b['id'])
             if cust:
                 self.remember('customers', 'cb', vid, cust['id'])
-            # the FMS record takes Ventura's number at once (booking numbers are unique in a company)
-            self.fms.patch_record('bookings', b['id'], {**b, 'no': vid, 'code': made.get('booking_code') or b.get('code')})
+            # the FMS record takes Ventura's number at once (booking numbers are unique in a company),
+            # and Ventura's form id and agent token when it chose its own, so every link FMS sends opens on the website
+            upd = {**b, 'no': vid, 'code': made.get('booking_code') or b.get('code')}
+            if made.get('form_id'):
+                upd['formId'] = made['form_id']
+            if made.get('inspection_agent_token'):
+                upd['agentToken'] = made['inspection_agent_token']
+            self.fms.patch_record('bookings', b['id'], upd)
+            self.st.setdefault('formIdSet', []).append(b['id'])
             self.log('created Ventura booking %s for FMS %s' % (made.get('booking_code'), b['id']))
             errors = self.payments(r, vid, b, {'payments': []})
             if errors:
                 raise Refused(' | '.join(errors))
             return
+        self.fix_form_id(vid, b)
         if last is None:
             raise Refused('no earlier copy of this booking to compare with; change it again after the next sync')
         # money first (each payment on its own), then the booking itself: one refusal does not stop the rest
@@ -335,6 +369,21 @@ class WriteBack:
                 errors.append(str(e))
         if errors:
             raise Refused(' | '.join(errors))
+
+    def fix_form_id(self, vid, b):
+        # bookings made in FMS before 16 Dec 2026 got another form id in Ventura: give Ventura FMS's (once per booking)
+        done = self.st.setdefault('formIdSet', [])
+        if self.dry or not b.get('formId') or b['id'] in done or not FMS_ID.match(b['id']):
+            return
+        body = {'form_id': b['formId']}
+        if b.get('agentToken'):
+            body['inspection_agent_token'] = b['agentToken']
+        try:
+            self.v.call('PATCH', '/api/admin/bookings/%d/' % vid, body)
+            self.log('form id of %s set to %s' % (b.get('code'), b['formId']))
+        except Refused as e:
+            self.log('form id of %s not changed: %s' % (b.get('code'), e))
+        done.append(b['id'])
 
     def payments(self, r, vid, b, last):
         errors = []
@@ -402,9 +451,9 @@ class WriteBack:
 
     # tasks
     def task_fields(self, t):
-        typ = t.get('type') or 'General'
+        typ = v_task_type(t.get('type'))
         return {'name': t.get('name') or 'Task', 'note': t.get('note') or '', 'scheduled_at': local(t.get('at')),
-                'task_type': typ.replace("'", '’') if 'client' in typ else typ, 'status': t.get('status') or 'Pending',
+                'task_type': typ, 'status': t.get('status') or 'Pending',
                 'agents': sorted(e for e in (self.staff_emp.get(s) for s in t.get('staff') or []) if e),
                 'booking': self.bvid(t.get('booking')) if t.get('booking') else None}
 

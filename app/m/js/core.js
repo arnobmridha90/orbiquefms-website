@@ -996,8 +996,20 @@ var Media = {
   /* a made-up picture for the demo (no camera on a laptop): Media.sample('slip', 'Bank slip') -> same shape as photo() */
   sample: function (kind, label) { var u = demoImg(kind || 'doc', label || ''); return Promise.resolve({ dataUrl: u, note: 'Sample picture (demo)', before: u.length, after: u.length, hash: strHash(u + Math.random()) }); },
   /* simulated slip / receipt reading. opts.expect = the amount you expect (the read lands on it most of the time). Resolves after ~0.9 s. */
+  /* reads a slip. A real photo or screenshot is read for real (SlipRead, in this browser); only the demo's drawn sample
+     slips get made-up readings. Resolves {amount (null when not found), date, time (now when not found), ref, bank, from, found[], confidence} */
   readSlip: function (dataUrl, opts) {
-    opts = opts || {}; var h = parseInt(strHash(dataUrl).slice(0, 6), 36) || 7, R = rng(h);
+    opts = opts || {};
+    var raster = /^data:image\/(jpe?g|png|webp)/i.test(dataUrl || '') || /^(https?:|blob:)/.test(dataUrl || '');
+    if (raster && typeof SlipRead !== 'undefined') {
+      var src = String(dataUrl).replace(/(base64,[A-Za-z0-9+\/=]+)[^A-Za-z0-9+\/=].*$/, '$1');
+      return SlipRead.read(src, { onProgress: opts.onProgress }).then(function (r) {
+        var n = new Date();
+        return { amount: r.amount, date: r.date || toLocalInput(n), time: r.time || toTimeInput(n), ref: r.ref || '', bank: r.bank || '', from: r.from || '', found: r.found, confidence: r.confidence, real: true };
+      }, function () { var n = new Date(); return { amount: null, date: toLocalInput(n), time: toTimeInput(n), ref: '', bank: '', from: '', found: [], confidence: 0, real: true, failed: true }; });
+    }
+    if (window.FMS_CONFIG) { var n0 = new Date(); return Promise.resolve({ amount: null, date: toLocalInput(n0), time: toTimeInput(n0), ref: '', bank: '', from: '', found: [], confidence: 0, real: true }); }
+    var h = parseInt(strHash(dataUrl).slice(0, 6), 36) || 7, R = rng(h);
     return new Promise(function (res) {
       setTimeout(function () {
         var now = new Date(Date.now() - Math.round(R() * 5) * HOUR), amt = opts.expect != null && R() < .8 ? +opts.expect : Math.round((50 + R() * 900) * 100) / 100;
@@ -1008,7 +1020,15 @@ var Media = {
   },
   /* simulated IC reading. opts: {name, ic} to steer the result. Resolves {ic, name, valid, facts:{born, age, state, sex}, issues[]} */
   readIC: function (dataUrl, opts) {
-    opts = opts || {}; var h = parseInt(strHash(dataUrl).slice(0, 6), 36) || 11, R = rng(h);
+    opts = opts || {};
+    /* a real photo is read for real; only the demo's sample pictures get made-up readings */
+    if (/^(data:image\/(jpe?g|png|webp)|https?:|blob:)/i.test(dataUrl || '') && typeof IdRead !== 'undefined') {
+      return IdRead.read(dataUrl, 'ic').then(function (r) {
+        var ic = r.fields.ic || '', f = ic ? icFacts(ic) : { facts: {}, issues: ['The IC number could not be read: type it in'] };
+        return { ic: ic, name: r.fields.name ? String(r.fields.name).toUpperCase() : '', valid: !!ic && !f.issues.length, facts: f.facts, issues: f.issues, real: true };
+      }, function () { return { ic: '', name: '', valid: false, facts: {}, issues: ['The photo could not be read: type the IC number in'], real: true }; });
+    }
+    var h = parseInt(strHash(dataUrl).slice(0, 6), 36) || 11, R = rng(h);
     return new Promise(function (res) {
       setTimeout(function () {
         var ic = opts.ic;
@@ -1036,11 +1056,17 @@ function icFacts(ic) {
 function maskIC(ic) { var s = String(ic || ''); if (s.length < 8) return s; return s.slice(0, 3) + s.slice(3, -3).replace(/\d/g, 'X') + s.slice(-3); }
 
 /* ---------------- sharing and customer links ---------------- */
+/* the company's website, always as a full address: settings may hold just "www.example.my" */
+function siteBase() {
+  var s = String(B().site || '').trim().replace(/\/+$/, '');
+  if (!s) return 'https://' + (B().slug || CO || 'app') + '.orbiquefms.com';
+  return /^https?:\/\//i.test(s) ? s : 'https://' + s;
+}
 var Links = {
-  form: function (b) { return B().site + '/' + b.formId; },
-  pdf: function (b) { return B().site + '/download/' + b.formId; },
-  agent: function (b) { return b.agentToken ? B().site + '/vehicle-inspection/agent/' + b.agentToken : ''; },
-  customer: function (b) { return B().site + '/vehicle-inspection/customer/' + b.formId; }
+  form: function (b) { return siteBase() + '/' + b.formId; },
+  pdf: function (b) { return siteBase() + '/' + b.formId + '/download'; },
+  agent: function (b) { return b.agentToken ? siteBase() + '/vehicle-inspection/agent/' + b.agentToken : ''; },
+  customer: function (b) { return siteBase() + '/vehicle-inspection/customer/' + b.formId; }
 };
 var Share = {
   /* opens WhatsApp with the number in full international form and the message filled in */
