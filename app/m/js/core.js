@@ -379,6 +379,22 @@ function paidDueLine(b) {
   return '<span class="bal pd-paid">Paid <b class="money">' + rm(paid) + '</b></span><span class="pd-dot">·</span>' +
     (m.overpaid ? '<span class="bal extra">Extra <b class="money">' + rm(m.overpaid) + '</b></span>' : m.due ? '<span class="bal due">Due <b class="money">' + rm(m.due) + '</b></span>' : '<span class="bal paid">Nothing due</span>');
 }
+/* each part of the booking (deposit, rental, delivery, return, coverage) with what is still due for it, as Ventura shows it
+   (Arnob, 2026-12-15): the booking page shows them under the money card, the Bookings list when the money line is tapped */
+function moneyParts(b) {
+  var m = calcBooking(b);
+  return [['Security deposit', 'Deposit', m.deposit], ['Rental payment', 'Rental', m.charges - m.delivery - m['return'] - m.coverTotal],
+    ['Delivery charge', 'Delivery', m.delivery], ['Return charge', 'Return', m['return']], ['Damage coverage', 'Coverage', m.coverTotal]]
+    .filter(function (x) { return x[2] > 0.004; })
+    .map(function (x) { var got = paidOf(b, x[0]); return { kind: x[0], label: x[1], amount: x[2], received: got, due: Math.max(0, x[2] - got) }; });
+}
+function partsChips(b) {
+  if (b.bookingStatus === 'Cancelled') return '';
+  var ps = moneyParts(b); if (!ps.length) return '';
+  return '<div class="bk-parts">' + ps.map(function (p) {
+    return '<span class="bk-part ' + (p.due > 0.99 ? 'due' : 'ok') + '"><b>' + p.label + '</b><span class="money">' + rm(p.amount) + '</span><small>' + (p.due > 0.99 ? rm(p.due) + ' due' : 'paid') + '</small></span>';
+  }).join('') + '</div>';
+}
 function moneyLine(b) { /* 'RM 680.00 due' / 'Paid' / 'RM 20.00 extra' as a small coloured span */
   if (b.bookingStatus === 'Cancelled') return '';
   var m = calcBooking(b);
