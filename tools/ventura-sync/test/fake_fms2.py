@@ -2,6 +2,7 @@
 POST /edit {coll, id, data} plays a staff member saving a record in the FMS app (updated_by set)."""
 import datetime as dt
 import json
+import os
 import http.server
 import urllib.parse
 
@@ -38,7 +39,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if path == '/rest/v1/orgs':
             return self.send(200, [{'id': ORG, 'next_no': DB['next_no']}])
         if path == '/rest/v1/members':
-            return self.send(200, [{'user_id': USER, 'staff_id': 'u1'}])
+            return self.send(200, [{'user_id': USER, 'staff_id': os.environ.get('FAKE_STAFF', 'u1')}])
         if path == '/rest/v1/blobs':
             k = q.get('key', ['eq.'])[0][3:]
             return self.send(200, [{'data': DB['blobs'][k]['data']}] if k in DB['blobs'] else [])
@@ -58,8 +59,8 @@ class H(http.server.BaseHTTPRequestHandler):
                     rows = [r for r in rows if r['updated_at'] > v[3:]]
                 elif k == 'deleted':
                     rows = [r for r in rows if not r.get('deleted')]
-                elif k == 'data->>cust':
-                    rows = [r for r in rows if r['data'].get('cust') == v[3:]]
+                elif k.startswith('data->>'):
+                    rows = [r for r in rows if str(r['data'].get(k[7:])) == v[3:]]
             rows.sort(key=lambda r: (r['updated_at'], r['id']))
             off, lim = int(q.get('offset', ['0'])[0]), int(q.get('limit', ['100000'])[0])
             return self.send(200, rows[off:off + lim])

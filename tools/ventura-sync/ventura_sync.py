@@ -143,6 +143,11 @@ class FMS:
         q = '/rest/v1/records?org_id=eq.%s&coll=eq.bookings&deleted=eq.false&data->>cust=eq.%s&select=id' % (self.org, urllib.parse.quote(cust))
         return self.call('GET', q) or []
 
+    def of(self, coll, field, value):
+        """The records of one collection whose data.<field> is value (deductions of a booking and the like)."""
+        q = '/rest/v1/records?org_id=eq.%s&coll=eq.%s&deleted=eq.false&data->>%s=eq.%s&select=id,data' % (self.org, coll, field, urllib.parse.quote(str(value)))
+        return [r['data'] for r in self.call('GET', q) or []]
+
     def patch_record(self, coll, rid, data):
         self.call('PATCH', '/rest/v1/records?org_id=eq.%s&coll=eq.%s&id=eq.%s' % (self.org, coll, urllib.parse.quote(rid)),
                   {'data': data, 'updated_by': None}, {'Prefer': 'return=minimal'})
@@ -268,7 +273,7 @@ def run(cfg, dry):
             if isinstance(fms, SignedFMS):
                 sys.exit('two-way sync needs FMS_SERVICE_KEY mode')
             v = ventura_writeback.Ventura(cfg['VENTURA_API'], cfg['VENTURA_USER'], cfg['VENTURA_PASSWORD'])
-            wb = ventura_writeback.WriteBack(fms, v, st, staff_employees(conn), dry=dry)
+            wb = ventura_writeback.WriteBack(fms, v, st, staff_employees(conn), dry=dry, act_as=cfg.get('VENTURA_ACT_AS') == '1')
             since = wb.run(st.get('wb_since'))
             wrote = wb.done
             if not dry:

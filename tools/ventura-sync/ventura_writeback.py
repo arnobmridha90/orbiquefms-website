@@ -11,6 +11,10 @@ What goes back (everything else stays view-only in FMS, see WRITABLE):
     customers  name, phone, e-mail, IC/passport, licence, address, emergency contact (on the customer's newest booking,
                which is where Ventura keeps them)
     tasks      new task, name, note, time, type, status, staff, booking
+    expenses   new expense or staff income (handover fee) with its receipt, changes, deletes   } only with VENTURA_ACT_AS=1:
+    bankIns    new bank-in with its slip, voids                                             } written as the staff
+    deductions what is kept from a deposit; refunds: the refund with its slip, reopen       }
+                                                                                            } member who did it
 
 How a change is found: a record whose FMS row was saved by a person (updated_by set) after the last run, and whose data
 differs from what the sync itself last sent (state 'last'). The difference between those two versions is what is
@@ -31,7 +35,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
-WRITABLE = ('bookings', 'customers', 'tasks')
+WRITABLE = ('bookings', 'customers', 'tasks', 'expenses', 'bankIns', 'deductions', 'refunds')
 # fields never kept in state 'last' (big, and never written back)
 HEAVY = ('signature', 'inspection', 'log', 'docs', 'signatureTyped')
 
@@ -44,6 +48,9 @@ V_KIND = {'Security deposit': 'deposit', 'Rental payment': 'rent', 'Extension pa
           'Return charge': 'return', 'Damage coverage': 'coverage', 'Other payment': 'other'}
 V_PLACE = {'our': 'our_location', 'client': 'client_location', 'place': 'klia'}
 V_DEPOSITED = {'Card': 'stripe', 'Online Transfer': 'bank', 'Cash': 'staff'}
+V_DED = {'Damage': 'damage', 'Fuel': 'fuel', 'Cleaning': 'cleaning', 'Summons': 'summons', 'Late return fee': 'late_fee', 'Other': 'other'}
+V_RF_METHOD = {'Bank transfer': 'Online Transfer', 'Online Transfer': 'Online Transfer', 'Cash': 'Cash', 'Card': 'Card'}
+V_PAID_WITH = {'Cash': 'cash', 'Card': 'card', 'Bank transfer': 'bank_transfer', 'E-wallet': 'e_wallet', 'Other': 'other'}
 MYT = dt.timezone(dt.timedelta(hours=8))
 
 
@@ -84,8 +91,10 @@ class Ventura:
         self.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
         self.signed = False
 
-    def _send(self, method, path, body=None, raw=None, ctype=None):
+    def _send(self, method, path, body=None, raw=None, ctype=None, act_as=None):
         h = {'Accept': 'application/json', 'Origin': self.base}
+        if act_as:
+            h['X-Act-As'] = str(act_as)        # Ventura's integration login acting as this staff member
         data = None
         if raw is not None:
             data, h['Content-Type'] = raw, ctype
@@ -103,12 +112,12 @@ class Ventura:
         self._send('POST', '/api/auth/token/', {'username': self.user, 'password': self.password})
         self.signed = True
 
-    def call(self, method, path, body=None, raw=None, ctype=None):
+    def call(self, method, path, body=None, raw=None, ctype=None, act_as=None):
         if not self.signed:
             self.login()
         for attempt in range(3):
             try:
-                return self._send(method, path, body, raw, ctype)
+                return self._send(method, path, body, raw, ctype, act_as)
             except urllib.error.HTTPError as e:
                 msg = e.read()[:600].decode('utf-8', 'replace')
                 if e.code == 401 and attempt == 0:
@@ -168,8 +177,11 @@ def changed(new, old):
 
 
 class WriteBack:
-    def __init__(self, fms, ventura, st, staff_emp, log=print, dry=False):
+    def __init__(self, fms, ventura, st, staff_emp, log=print, dry=False, act_as=False):
         self.fms, self.v, self.st, self.dry, self.log = fms, ventura, st, dry, log
+        self.act_as = act_as                  # Ventura takes X-Act-As (expenses and bank-ins are written as the person)
+        self.cats = None
+        self.ded_done = set()
         self.staff_emp = staff_emp            # FMS staff id ('u6') -> Ventura employee id (task agents)
         self.st.setdefault('idmap', {})       # coll -> {'b812': '<fms id>'}
         self.st.setdefault('last', {})
@@ -195,11 +207,11 @@ class WriteBack:
 
     # main
     def run(self, since):
-        rows = self.fms.changes(WRITABLE, since)
+        rows = self.fms.changes(WRITABLE if self.act_as else WRITABLE[:3], since)
         members = self.fms.members()
         self.who = {m['user_id']: m['staff_id'] for m in members}
         newest = since
-        order = {'customers': 0, 'bookings': 1, 'tasks': 2}
+        order = {'customers': 0, 'bookings': 1, 'tasks': 2, 'expenses': 3, 'bankIns': 4, 'deductions': 5, 'refunds': 6}
         rows.sort(key=lambda r: (order[r['coll']], r['updated_at']))
         for r in rows:
             newest = max(newest or '', r['updated_at'])
@@ -220,7 +232,7 @@ class WriteBack:
         d = r['data']
         msg = readable(msg)
         self.problems.append({'at': dt.datetime.now(MYT).replace(microsecond=0).isoformat(), 'coll': r['coll'], 'id': r['id'],
-                              'what': d.get('code') or d.get('name') or r['id'], 'by': self.who.get(r.get('updated_by')),
+                              'what': d.get('code') or d.get('name') or ('%s, RM %.2f' % (d.get('kind') or {'bankIns': 'Bank-in', 'refunds': 'Deposit refund', 'deductions': 'Deposit deduction'}.get(r['coll'], 'Expense'), float(d.get('amt') or 0)) if 'amt' in d else r['id']), 'by': self.who.get(r.get('updated_by')),
                               'error': msg[:300]})
         self.log('WRITE-BACK REFUSED %s %s: %s' % (r['coll'], r['id'], msg[:300]))
 
@@ -359,6 +371,158 @@ class WriteBack:
         if diff and not self.dry:
             self.v.call('PATCH', '/api/task/admin/tasks/%d/' % tv, diff)
 
+    # expenses and staff income: written as the person who recorded them (Ventura credits fees and cash to them)
+    def person(self, sid):
+        n = num(sid, 'u')
+        return n if n and self.act_as else None
+
+    def category(self, e):
+        if self.cats is None:
+            res = self.v.call('GET', '/api/admin/expenses/categories/?include_hidden=1')
+            self.cats = (res or {}).get('results') or []
+        k, name = e.get('kindId'), (e.get('kind') or '').strip().lower()
+        hit = next((c for c in self.cats if k and c.get('key') == k), None) or next((c for c in self.cats if (c.get('name') or '').strip().lower() == name), None)
+        if not hit:
+            raise Refused('Ventura has no expense kind called "%s"' % e.get('kind'))
+        return hit['id']
+
+    def expense_fields(self, e):
+        f = {'expense_date': (local(e.get('at')) or '')[:10] or None, 'amount': amt(e.get('amt')), 'category': self.category(e),
+             'car': num(e.get('car'), 'car'), 'booking': self.bvid(e.get('booking')) if e.get('booking') else None,
+             'paid_with': V_PAID_WITH.get(e.get('paidWith') or 'Cash', 'other'), 'payee': e.get('paidTo') or '',
+             'staff': num(e.get('staff'), 'u') if e.get('toStaff') else None, 'note': e.get('note') or ''}
+        return f
+
+    def editor(self, r):
+        """The staff member who saved this change in FMS (a change or a void is theirs, not the first recorder's)."""
+        return self.person(self.who.get(r.get('updated_by')))
+
+    def w_expenses(self, r, e, last):
+        xv = self.vid('expenses', e['id'], 'x')
+        who = self.person(e.get('by')) if xv is None else self.editor(r)
+        if xv is None:
+            if e.get('voided'):
+                return
+            f = {k: v for k, v in self.expense_fields(e).items() if v not in (None, '')}
+            if not who:
+                f['note'] = ' · '.join(x for x in [f.get('note'), self.by_note(r)] if x)
+            f['client_key'] = 'fms-' + e['id'][:59]
+            if self.dry:
+                self.log('would record expense %s %s' % (e.get('kind'), f['amount']))
+                return
+            rc = e.get('receipt') if isinstance(e.get('receipt'), str) and e['receipt'].startswith('file:') else None
+            if rc:
+                data, ctype = self.fms.download(rc[5:])
+                made = self.v.call('POST', '/api/admin/expenses/', raw=multipart_fields(f, 'receipt', rc.rsplit('/', 1)[-1], data, ctype), ctype=MULTIPART, act_as=who)
+            else:
+                made = self.v.call('POST', '/api/admin/expenses/', f, act_as=who)
+            self.remember('expenses', 'x', made['id'], e['id'])
+            return
+        if last is None:
+            raise Refused('no earlier copy of this expense to compare with; change it again after the next sync')
+        if e.get('voided'):
+            if not last.get('voided') and not self.dry:
+                self.v.call('DELETE', '/api/admin/expenses/%d/' % xv, act_as=who)
+            return
+        diff = changed(self.expense_fields(e), self.expense_fields(last))
+        if diff and not self.dry:
+            self.v.call('PATCH', '/api/admin/expenses/%d/' % xv, diff, act_as=who)
+
+    # bank-ins: cash a staff member paid into the bank, with the slip (never edited; voided with a reason)
+    def w_bankIns(self, r, x, last):
+        bv = self.vid('bankIns', x['id'], 'bi')
+        who = self.person(x.get('by')) if bv is None else self.editor(r)
+        if bv is None:
+            if x.get('voided'):
+                return
+            slip = next((s for s in [x.get('slip')] + list(x.get('slips') or []) if isinstance(s, str) and s.startswith('file:')), None)
+            if not slip:
+                raise Refused('Ventura needs the bank slip to record a bank-in')
+            f = {'amount': amt(x.get('amt')), 'banked_at': local(x.get('at')), 'staff': num(x.get('staff'), 'u'),
+                 'reference': x.get('ref') or '', 'note': x.get('note') or ''}
+            f = {k: v for k, v in f.items() if v not in (None, '')}
+            if self.dry:
+                self.log('would record bank-in %s' % f['amount'])
+                return
+            data, ctype = self.fms.download(slip[5:])
+            made = self.v.call('POST', '/api/admin/expenses/bank-ins/', raw=multipart_fields(f, 'slip', slip.rsplit('/', 1)[-1], data, ctype), ctype=MULTIPART, act_as=who)
+            self.remember('bankIns', 'bi', made['id'], x['id'])
+            return
+        if x.get('voided') and not (last or {}).get('voided') and not self.dry:
+            self.v.call('POST', '/api/admin/expenses/bank-ins/%d/void/' % bv, {'reason': x.get('voidReason') or 'Voided in Orbique FMS'}, act_as=who)
+
+    # deposits: what is kept (typed deductions) and the refund. Ventura keeps one settlement per booking and saves the
+    # typed deductions as a whole list, so the list sent is the booking's whole list in FMS, and each line Ventura
+    # makes is mapped back to its FMS record.
+    def typed(self, bid):
+        rows = [x for x in self.fms.of('deductions', 'booking', bid) if not x.get('paymentId') and not x.get('refundId') and not x.get('voided')]
+        return sorted(rows, key=lambda x: (x.get('at') or '', x['id']))
+
+    def map_lines(self, detail, fms_rows):
+        lines = [x for x in (detail or {}).get('deductions') or [] if x.get('kind') != 'used']
+        for vd, fd in zip(lines, fms_rows):
+            self.remember('deductions', 'dd', vd['id'], fd['id'])
+        return lines
+
+    def put_deductions(self, bid, vb, who):
+        if bid in self.ded_done:
+            return
+        rows = self.typed(bid)
+        body = {'lines': [{'kind': V_DED.get(x.get('kind'), 'other'), 'amount': amt(x.get('amt')), 'note': (x.get('note') or '')[:200]} for x in rows]}
+        if self.dry:
+            self.log('would save %d deductions on booking %d' % (len(rows), vb))
+            return
+        detail = self.v.call('PUT', '/api/deposits/admin/rows/%d/deductions/' % vb, body, act_as=who)
+        self.map_lines(detail, rows)
+        self.ded_done.add(bid)
+
+    def w_deductions(self, r, d, last):
+        if d.get('paymentId') or d.get('refundId'):
+            return                              # written by Ventura itself (a payment from the deposit, or with the refund)
+        vb = self.bvid(d.get('booking'))
+        if vb is None:
+            raise Refused('the booking of this deduction is not in Ventura yet')
+        self.put_deductions(d['booking'], vb, self.editor(r))
+
+    def w_refunds(self, r, rf, last):
+        vb = self.bvid(rf.get('booking'))
+        if vb is None:
+            raise Refused('the booking of this refund is not in Ventura yet')
+        sv = self.vid('refunds', rf['id'], 'rf')
+        if sv is not None:
+            if rf.get('voided') and not (last or {}).get('voided') and not self.dry:
+                self.v.call('POST', '/api/deposits/admin/rows/%d/reopen/' % vb, {'reason': rf.get('voidReason') or 'Undone in Orbique FMS'}, act_as=self.editor(r))
+            return
+        if rf.get('voided'):
+            return
+        who = self.person(rf.get('by'))
+        self.put_deductions(rf['booking'], vb, who)
+        kept = next((x for x in self.fms.of('deductions', 'refundId', rf['id'])), None)
+        method = V_RF_METHOD.get(rf.get('method') or '', '') if float(rf.get('amt') or 0) > 0 else ''
+        f = {'method': method, 'reference': rf.get('ref') or '', 'refunded_at': local(rf.get('at')),
+             'note': ' · '.join(x for x in [rf.get('note'), None if who else self.by_note(r)] if x),
+             'refund_staff': num(rf.get('refundBy'), 'u') if method == 'Cash' else None,
+             'amount': amt(rf['amt']) if float(rf.get('amt') or 0) > 0 else None,
+             'deposit': amt(rf['received']) if rf.get('notRecorded') and rf.get('received') else None,
+             'kept_kind': V_DED.get(kept.get('kind'), 'other') if kept else '', 'kept_note': (kept.get('note') or '')[:200] if kept else '',
+             'confirm_duplicate': 'true', 'confirm_booking': 'true'}
+        f = {k: v for k, v in f.items() if v not in (None, '')}
+        if self.dry:
+            self.log('would record the refund of booking %d' % vb)
+            return
+        slip = rf.get('slip') if isinstance(rf.get('slip'), str) and rf['slip'].startswith('file:') else None
+        if slip:
+            data, ctype = self.fms.download(slip[5:])
+            detail = self.v.call('POST', '/api/deposits/admin/rows/%d/refund/' % vb, raw=multipart_fields(f, 'file', slip.rsplit('/', 1)[-1], data, ctype), ctype=MULTIPART, act_as=who)
+        else:
+            detail = self.v.call('POST', '/api/deposits/admin/rows/%d/refund/' % vb, f, act_as=who)
+        sid = ((detail or {}).get('settlement') or {}).get('id')
+        if sid:
+            self.remember('refunds', 'rf', sid, rf['id'])
+        lines = self.map_lines(detail, self.typed(rf['booking']))
+        if kept and len(lines) > len(self.typed(rf['booking'])):
+            self.remember('deductions', 'dd', lines[-1]['id'], kept['id'])
+
 
 def readable(msg):
     """'400 /api/admin/bookings/: {"car": ["This car is ..."]}' -> 'This car is ...' (several refusals joined with ' | ')."""
@@ -390,6 +554,15 @@ def readable(msg):
 
 
 MULTIPART = 'multipart/form-data; boundary=fmsSyncBoundary7MA4YWxk'
+
+
+def multipart_fields(fields, field, name, data, ctype):
+    """A form with plain fields and one file."""
+    b = b'fmsSyncBoundary7MA4YWxk'
+    out = b''
+    for k, v in fields.items():
+        out += b'--' + b + b'\r\nContent-Disposition: form-data; name="' + k.encode() + b'"\r\n\r\n' + str(v).encode() + b'\r\n'
+    return out + multipart(field, name, data, ctype)
 
 
 def multipart(field, name, data, ctype):
