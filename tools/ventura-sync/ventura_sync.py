@@ -44,6 +44,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'ventura-import'))
 sys.path.insert(0, os.path.join(HERE, 'vendor', 'PyMySQL-1.1.1-py3-none-any.whl'))   # pure Python, so no pip needed on the server
 import ventura_export  # noqa: E402
+import ventura_writeback  # noqa: E402
 
 BATCH = 100
 
@@ -116,6 +117,48 @@ class FMS:
     def upload(self, path, body, ctype):
         self.call('POST', '/storage/v1/object/company-files/%s/%s' % (self.org, urllib.parse.quote(path)), raw=body, ctype=ctype,
                   headers={'x-upsert': 'true'})
+
+    # ---- two-way sync (ventura_writeback.py): what people changed in FMS
+    def changes(self, colls, since, ids_only=False):
+        out, step = [], 1000
+        sel = 'coll,id,updated_at' if ids_only else 'coll,id,data,deleted,updated_at,updated_by'
+        while True:
+            q = ('/rest/v1/records?org_id=eq.%s&coll=in.(%s)&updated_by=not.is.null&select=%s&order=updated_at.asc,id.asc&limit=%d&offset=%d'
+                 % (self.org, ','.join(colls), sel, step, len(out)))
+            if since:
+                q += '&updated_at=gt.' + urllib.parse.quote(since)
+            part = self.call('GET', q) or []
+            out += part
+            if len(part) < step:
+                return out
+
+    def members(self):
+        return self.call('GET', '/rest/v1/members?org_id=eq.%s&select=user_id,staff_id' % self.org) or []
+
+    def record(self, coll, rid):
+        r = self.call('GET', '/rest/v1/records?org_id=eq.%s&coll=eq.%s&id=eq.%s&select=data' % (self.org, coll, urllib.parse.quote(rid)))
+        return r[0]['data'] if r else None
+
+    def bookings_of(self, cust):
+        q = '/rest/v1/records?org_id=eq.%s&coll=eq.bookings&deleted=eq.false&data->>cust=eq.%s&select=id' % (self.org, urllib.parse.quote(cust))
+        return self.call('GET', q) or []
+
+    def patch_record(self, coll, rid, data):
+        self.call('PATCH', '/rest/v1/records?org_id=eq.%s&coll=eq.%s&id=eq.%s' % (self.org, coll, urllib.parse.quote(rid)),
+                  {'data': data, 'updated_by': None}, {'Prefer': 'return=minimal'})
+
+    def download(self, path):
+        h = {'apikey': self.key}
+        if self.key.startswith('eyJ'):
+            h['Authorization'] = 'Bearer ' + self.key
+        req = urllib.request.Request(self.url + '/storage/v1/object/company-files/%s/%s' % (self.org, urllib.parse.quote(path)), headers=h)
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return r.read(), r.headers.get('Content-Type')
+
+    def put_problems(self, items):
+        old = self.call('GET', '/rest/v1/blobs?org_id=eq.%s&key=eq.syncProblems&select=data' % self.org) or []
+        keep = ((old[0]['data'] or {}).get('v') or []) if old else []
+        self.upsert('blobs', [{'org_id': self.org, 'key': 'syncProblems', 'data': {'v': (items + keep)[:50]}}])
 
 
 class SignedFMS(FMS):
@@ -197,33 +240,76 @@ def connect(cfg):
     return conn
 
 
+def staff_employees(conn):
+    """FMS staff id -> Ventura employee id (tasks are given to employees)."""
+    out = {}
+    with conn.cursor() as c:
+        c.execute('select id from employee_employee')
+        for r in c.fetchall():
+            out['e%d' % r['id']] = r['id']
+        c.execute('select user_id, employee_id from access_staffaccess where user_id is not null and employee_id is not null')
+        for r in c.fetchall():
+            out['u%d' % r['user_id']] = r['employee_id']
+    return out
+
+
 def run(cfg, dry):
     t0 = time.time()
     st = load_state(cfg['STATE_DIR'])
+    two_way = cfg.get('TWO_WAY') == '1'
+    fms = SignedFMS(cfg) if cfg.get('SYNC_CLIENT_ID') else FMS(cfg)
+    org = fms.hello()
+    org_id, next_no = org['id'], org['next_no']
     conn = connect(cfg)
+    wrote = 0
     try:
+        # ---- FMS -> Ventura first (two-way only), so the copy taken below already holds what staff did in FMS
+        if two_way and 'last' in st:
+            if isinstance(fms, SignedFMS):
+                sys.exit('two-way sync needs FMS_SERVICE_KEY mode')
+            v = ventura_writeback.Ventura(cfg['VENTURA_API'], cfg['VENTURA_USER'], cfg['VENTURA_PASSWORD'])
+            wb = ventura_writeback.WriteBack(fms, v, st, staff_employees(conn), dry=dry)
+            since = wb.run(st.get('wb_since'))
+            wrote = wb.done
+            if not dry:
+                st['wb_since'] = since
+                if wb.problems:
+                    fms.put_problems(wb.problems)
+                save_state(cfg['STATE_DIR'], st)
+        elif two_way:
+            st['wb_since'] = time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())
         d = ventura_export.export(conn, 'VEN')
     finally:
         conn.close()
     t_export = time.time() - t0
-    fms = SignedFMS(cfg) if cfg.get('SYNC_CLIENT_ID') else FMS(cfg)
-    org = fms.hello()
-    org_id, next_no = org['id'], org['next_no']
+    if two_way:
+        d['collections'] = ventura_writeback.rename_ids(d['collections'], st.get('idmap', {}))
+    # records people changed in FMS while this run was busy wait for the next run (their change goes to Ventura first)
+    busy = set()
+    if two_way and st.get('wb_since') and not dry:
+        busy = set((r['coll'], r['id']) for r in fms.changes(ventura_writeback.WRITABLE, st['wb_since'], ids_only=True))
 
     # ---- records
     sent, gone = 0, 0
     for coll, rows in d['collections'].items():
         old = st['h'].get(coll, {})
         new = {r['id']: fp(r) for r in rows}
+        for r in rows:
+            if (coll, r['id']) in busy:
+                new[r['id']] = old.get(r['id'])
         changed = [r for r in rows if old.get(r['id']) != new[r['id']]]
         removed = [i for i in old if i not in new]
+        if two_way and coll in ventura_writeback.WRITABLE and not dry:
+            prev = st.setdefault('last', {}).get(coll, {})
+            st['last'][coll] = {r['id']: (prev.get(r['id']) if (coll, r['id']) in busy else ventura_writeback.slim(r)) for r in rows}
         if dry:
             if changed or removed:
                 print('%-14s %5d to send, %4d to mark deleted' % (coll, len(changed), len(removed)))
             sent += len(changed); gone += len(removed)
             continue
         if changed:
-            fms.upsert('records', [{'org_id': org_id, 'coll': coll, 'id': r['id'], 'data': r, 'deleted': False} for r in changed])
+            fms.upsert('records', [dict({'org_id': org_id, 'coll': coll, 'id': r['id'], 'data': r, 'deleted': False}, **({'updated_by': None} if two_way else {}))
+                                   for r in changed])
             sent += len(changed)
         for i in range(0, len(removed), 100):
             part = removed[i:i + 100]
@@ -288,6 +374,8 @@ def run(cfg, dry):
         with open(os.path.join(cfg['STATE_DIR'], 'last-ok'), 'w') as fh:
             fh.write(time.strftime('%Y-%m-%d %H:%M:%S %z') + '\n')
     left = len(todo) - up - missing
+    if two_way:
+        print('two-way: %d FMS changes written to Ventura' % wrote)
     print('%s %s: export %.1fs, %d records sent, %d marked deleted, %d files (%.1f MB) uploaded, %d files waiting, %d missing on disk, %.1fs total'
           % (time.strftime('%Y-%m-%d %H:%M:%S'), 'DRY RUN' if dry else 'SYNC OK', t_export, sent, gone, up, up_bytes / 1048576, max(left, 0),
              missing, time.time() - t0))
