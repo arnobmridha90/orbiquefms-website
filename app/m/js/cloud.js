@@ -23,7 +23,14 @@ var FMS_CLOUD = (function () {
 
   /* ---------- small screens of our own (before the app starts) ---------- */
   function shell(inner) {
-    host().innerHTML = '<main class="no-nav si-main"><div class="si-brand"><div class="si-logo cl-logo">' + orbiqueMark() + '</div><h1>Orbique FMS</h1></div>' + inner + '</main>';
+    host().innerHTML = '<main class="no-nav si-main"><div class="si-brand"><div class="si-logo cl-logo">' + (FACE ? markFor(FACE) : orbiqueMark()) + '</div>' +
+      (FACE ? '<h1>' + e(FACE.name) + '</h1><p class="muted">Orbique FMS</p>' : '<h1>Orbique FMS</h1>') + '</div>' + inner + '</main>';
+  }
+  /* ---------- which company: <slug>.orbiquefms.com/s/ opens only that company; app.orbiquefms.com/s/ any of yours ---------- */
+  var RESERVED = ['app', 'www', 'staff-preview'], FACE = null;
+  function hostSlug() {
+    var m = /^([a-z0-9][a-z0-9-]{1,40})\.orbiquefms\.com$/i.exec(location.hostname);
+    return m && RESERVED.indexOf(m[1].toLowerCase()) < 0 ? m[1].toLowerCase() : null;
   }
   function orbiqueMark() {
     return '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#244060"/><circle cx="32" cy="32" r="15" fill="none" stroke="#C8A444" stroke-width="5"/><circle cx="32" cy="32" r="5" fill="#C8A444"/></svg>';
@@ -78,6 +85,15 @@ var FMS_CLOUD = (function () {
   /* ---------- sign in, pick the company, load its data ---------- */
   function boot(start) {
     loadingScreen('Opening…');
+    var slug = hostSlug();
+    if (!slug) return boot2(start);
+    sb.rpc('company_face', { p_slug: slug }).then(function (r) {
+      if (!r.error && !r.data) return shell('<div class="card" style="padding:16px"><p style="margin-top:0"><b>' + e(location.hostname) + '</b> is not a company on Orbique FMS. Check the address, or ask your company for its link.</p><a class="btn" href="https://app.orbiquefms.com/s/">Open the Orbique FMS app</a></div>');
+      if (r.data) { FACE = r.data; document.title = FACE.name; }
+      boot2(start);
+    }, function () { boot2(start); });
+  }
+  function boot2(start) {
     sb.auth.onAuthStateChange(function (ev) { if (ev === 'PASSWORD_RECOVERY') setPasswordScreen(start); });
     if (RECOVERY) { sb.auth.getSession().then(function (s) { if (s.data.session) setPasswordScreen(start); else signInScreen(start, 'That link has expired or was already used. Tap "Forgot password" for a new one.', true); }); return; }
     sb.auth.getSession().then(function (s) { if (s.data.session) afterSignIn(start); else signInScreen(start); });
@@ -89,6 +105,15 @@ var FMS_CLOUD = (function () {
       user = r.data;
       var list = (user.workspaces || []).filter(function (w) { return w.memberStatus === 'active'; });
       if (!list.length) { shell('<div class="card"><p>Your account (' + e(user.email) + ') is not part of a company yet. Ask your company’s owner to add you.</p><button class="btn" id="clOut">Sign out</button></div>'); document.getElementById('clOut').onclick = cloudSignOut; return; }
+      var here = hostSlug();
+      if (here) {
+        var mine = list.filter(function (w) { return w.slug === here; })[0];
+        if (mine) return open(mine, start);
+        shell('<div class="card" style="padding:16px"><p style="margin:0">Your account (' + e(user.email) + ') is not part of ' + e(FACE ? FACE.name : here) + '.' + (list.length ? ' Open your own company instead:' : ' Ask its owner to add you.') + '</p></div>' +
+          (list.length ? '<div class="list">' + list.map(function (w) { return '<a class="row" href="https://' + e(w.slug) + '.orbiquefms.com/s/"><div class="grow"><div class="t1">' + e(w.name) + '</div><div class="t2">' + e(w.slug) + '.orbiquefms.com</div></div></a>'; }).join('') + '</div>' : '') +
+          '<button class="btn link" id="clOut">Sign in with another account</button>');
+        document.getElementById('clOut').onclick = cloudSignOut; return;
+      }
       var want = (location.search.match(/[?&]co=([\w-]+)/) || [])[1]; try { want = want || localStorage.getItem('fms.ws'); } catch (x) {}
       var pick = list.filter(function (w) { return w.slug === want; })[0] || (list.length === 1 ? list[0] : null);
       if (pick) return open(pick, start);

@@ -21531,12 +21531,25 @@ if (!window.FMS_REAL) fmsMain();
   window.FMS_CLOUD = { sb: sb };
 
   /* ---------- which company: the first part of the address, or ?co= ---------- */
+  var RESERVED = ['app', 'www', 'staff-preview'];
+  function hostSlug() {
+    var m = /^([a-z0-9][a-z0-9-]{1,40})\.orbiquefms\.com$/i.exec(location.hostname);
+    return m && RESERVED.indexOf(m[1].toLowerCase()) < 0 ? m[1].toLowerCase() : null;
+  }
   function wantedSlug() {
     var q = (location.search.match(/[?&]co=([\w-]+)/) || [])[1];
-    if (q) return q.toLowerCase();
-    var h = location.hostname.split('.');
-    if (h.length >= 3 && ['app', 'www', 'staff-preview'].indexOf(h[0]) < 0 && !/vercel\.app$/.test(location.hostname)) return h[0].toLowerCase();
-    return null;
+    return q ? q.toLowerCase() : hostSlug();
+  }
+  /* each company's own address; off orbiquefms.com (test copies) the same page with ?co= */
+  function addressOf(slug) {
+    return /(^|\.)orbiquefms\.com$/i.test(location.hostname) ? 'https://' + slug + '.orbiquefms.com/' : location.pathname + '?co=' + encodeURIComponent(slug);
+  }
+  /* the company named by the address, before sign-in: its name and colours only (public.company_face) */
+  var FACE = null;
+  function colourOk(c) { return /^#[0-9a-f]{3,8}$/i.test(String(c || '')) ? c : null; }
+  function faceMark(f) {
+    var ini = String(f.short || f.name || '?').replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase();
+    return '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true"><rect width="64" height="64" rx="14" fill="' + (colourOk(f.dark) || colourOk(f.primary) || '#244060') + '"/><text x="32" y="41" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="24" fill="' + (colourOk(f.accent) || '#C8A444') + '">' + esc0(ini) + '</text></svg>';
   }
 
   /* ---------- our own small screens (before the app starts) ---------- */
@@ -21548,10 +21561,13 @@ if (!window.FMS_REAL) fmsMain();
     '.cw .lnk{background:none;color:#244060;margin-top:10px;font-weight:500}.cw .msg{border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:8px}.cw .err{background:#fdecec;color:#9b1c1c}.cw .ok{background:#e8f1fb;color:#1d4f86}' +
     '.cw-spin{width:28px;height:28px;border:3px solid #dfe3ea;border-top-color:#244060;border-radius:50%;animation:cwspin 1s linear infinite;margin:0 auto 12px}@keyframes cwspin{to{transform:rotate(360deg)}}</style>';
   var LOGO = '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#244060"/><circle cx="32" cy="32" r="15" fill="none" stroke="#C8A444" stroke-width="5"/><circle cx="32" cy="32" r="5" fill="#C8A444"/></svg>';
-  function screen(inner) { host.innerHTML = CSS + '<div class="cw"><div class="cw-card">' + LOGO + inner + '</div></div>'; }
+  function screen(inner) {
+    var brand = FACE ? '<style>.cw button{background:' + (colourOk(FACE.dark) || colourOk(FACE.primary) || '#244060') + '}.cw .lnk{background:none;color:' + (colourOk(FACE.dark) || colourOk(FACE.primary) || '#244060') + '}</style>' : '';
+    host.innerHTML = CSS + brand + '<div class="cw"><div class="cw-card">' + (FACE ? faceMark(FACE) : LOGO) + inner + '</div></div>';
+  }
   function loading(text) { screen('<div style="text-align:center;padding:12px 0"><div class="cw-spin"></div><p>' + esc0(text) + '</p></div>'); }
   function signIn(msg, isErr) {
-    screen('<h1>Sign in</h1><p>Orbique FMS</p>' + (msg ? '<div class="msg ' + (isErr ? 'err' : 'ok') + '">' + esc0(msg) + '</div>' : '') +
+    screen('<h1>Sign in</h1><p>' + (FACE ? esc0(FACE.name) + ' · Orbique FMS' : 'Orbique FMS') + '</p>' + (msg ? '<div class="msg ' + (isErr ? 'err' : 'ok') + '">' + esc0(msg) + '</div>' : '') +
       '<form id="cwF"><label>Email</label><input id="cwE" type="email" autocomplete="username" autocapitalize="none"><label>Password</label><input id="cwP" type="password" autocomplete="current-password">' +
       '<button id="cwGo">Sign in</button><button type="button" class="lnk" id="cwForgot">Forgot password, or first time here?</button></form>');
     var em = document.getElementById('cwE'), pw = document.getElementById('cwP');
@@ -21591,6 +21607,15 @@ if (!window.FMS_REAL) fmsMain();
 
   function boot() {
     loading('Opening…');
+    var slug = wantedSlug();
+    if (!slug) return boot2();
+    sb.rpc('company_face', { p_slug: slug }).then(function (r) {
+      if (!r.error && !r.data && hostSlug()) return screen('<h1>No company here</h1><p><b>' + esc0(location.hostname) + '</b> is not a company on Orbique FMS. Check the address, or ask your company for its link.</p><button onclick="location.href=\'https://orbiquefms.com\'">Go to orbiquefms.com</button>');
+      if (r.data) { FACE = r.data; document.title = FACE.name + ' · Orbique FMS'; }
+      boot2();
+    }, boot2);
+  }
+  function boot2() {
     if (RECOVERY) { sb.auth.getSession().then(function (s) { if (s.data.session) setPassword(); else signIn('That link has expired or was already used. Tap "Forgot password" for a new one.', true); }); return; }
     sb.auth.getSession().then(function (s) { if (s.data.session) afterSignIn(); else signIn(); });
   }
@@ -21601,8 +21626,11 @@ if (!window.FMS_REAL) fmsMain();
       var list = (r.data.workspaces || []).filter(function (w) { return w.memberStatus === 'active'; });
       var slug = wantedSlug(), ws = list.filter(function (w) { return w.slug === slug; })[0] || (!slug && list.length === 1 ? list[0] : null);
       if (!ws) {
+        var go = function (w) { return '<button onclick="location.href=\'' + esc0(addressOf(w.slug)) + '\'">' + esc0(w.name) + '</button>'; };
+        if (slug) return screen('<h1>Not your company</h1><p>Your account (' + esc0(r.data.email) + ') is not part of ' + esc0(FACE ? FACE.name : slug) + '.' +
+          (list.length ? ' Open your own company instead:</p>' + list.map(go).join('') : ' Ask its owner to add you.</p>') + '<button class="lnk" onclick="cloudSignOut()">Sign in with another account</button>');
         if (!list.length) return screen('<h1>No company yet</h1><p>Your account (' + esc0(r.data.email) + ') is not part of a company. Ask your company’s owner to add you.</p><button onclick="cloudSignOut()">Sign out</button>');
-        return screen('<h1>Choose a company</h1>' + list.map(function (w) { return '<button onclick="location.search=\'?co=' + esc0(w.slug) + '\'">' + esc0(w.name) + '</button>'; }).join('') + '<button class="lnk" onclick="cloudSignOut()">Sign out</button>');
+        return screen('<h1>Choose a company</h1>' + list.map(go).join('') + '<button class="lnk" onclick="cloudSignOut()">Sign out</button>');
       }
       load(ws, r.data);
     });

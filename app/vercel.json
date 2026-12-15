@@ -6,6 +6,9 @@
     },
     "api/notify.js": {
       "maxDuration": 30
+    },
+    "api/manifest.js": {
+      "maxDuration": 10
     }
   },
   "headers": [
@@ -119,7 +122,21 @@
       "has": [
         {
           "type": "host",
-          "value": "ventura.orbiquefms.com"
+          "value": "[a-z0-9][a-z0-9-]{1,40}\\.orbiquefms\\.com"
+        }
+      ],
+      "missing": [
+        {
+          "type": "host",
+          "value": "app.orbiquefms.com"
+        },
+        {
+          "type": "host",
+          "value": "www.orbiquefms.com"
+        },
+        {
+          "type": "host",
+          "value": "staff-preview.orbiquefms.com"
         }
       ],
       "destination": "/w/",
