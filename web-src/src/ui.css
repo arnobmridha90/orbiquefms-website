@@ -374,7 +374,9 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .inp.bad .ui-dtf-show{border-color:var(--error,#d32f2f)}
 .ui-dtf-native:disabled + *,.ui-dtf-d:has(.ui-dtf-native:disabled) .ui-dtf-show{opacity:.6}
 .ui-dtf-tm{flex:0 0 128px;min-width:0}
-.ui-dtf-tm select{width:100%}
+.ui-dtf-tm select{width:100%;pointer-events:none}
+.ui-dtf-d,.ui-dtf-tm{cursor:pointer}
+.inp .ui-dtf-native{pointer-events:none}
 .ui-dtf-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
 .ui-dtf-chips .ui-fchip{height:30px}
 .ui-dtf.compact .ui-dtf-show{height:36px;font-size:14px;padding:0 10px}

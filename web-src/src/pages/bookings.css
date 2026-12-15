@@ -289,3 +289,29 @@
 .bkx-page{display:flex;flex-direction:column;gap:12px;min-width:0}
 .bkx-page[hidden]{display:none}
 @media (max-width:760px){.bkx-steps li{min-width:0}.bkx-steps .bkx-stl{display:none}.bkx-steps li.on .bkx-stl{display:inline}.bkx-steps li.on{flex:3 1 0}}
+
+/* ---- new booking: ID photos, summary, booking made (15 Dec 2026) ---- */
+.bkx-idslots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.bkx-idslot{position:relative;aspect-ratio:85.6/54;border:2px dashed var(--input-border);border-radius:12px;cursor:pointer;background:var(--hover) center/cover no-repeat;display:block;overflow:hidden}
+.bkx-idslot:hover{border-color:var(--primary)}
+.bkx-idslot.has{border-style:solid;border-color:var(--primary)}
+.bkx-idslot.has .bkx-idph{opacity:0}
+.bkx-idslot.has:hover .bkx-idph{opacity:1;background:rgb(0 0 0 / .45);color:#fff}
+.bkx-idslot.has:hover .bkx-idph small{color:#fff}
+.bkx-idph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;transition:opacity .15s}
+.bkx-idph i{font-size:28px;color:var(--primary);margin-bottom:4px}
+.bkx-idph small{color:var(--text2);font-size:12.5px}
+#bkx-idres:not(:empty){margin-top:10px}
+.bkx-sr{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--divider);font-size:14px}
+.bkx-sr:first-child{border-top:0}
+.bkx-sr span{color:var(--text2)}
+.bkx-sr b{font-weight:600;text-align:right}
+.bkx-sr b small{display:block;font-weight:400;color:var(--text2)}
+.bkx-sumc .bkx-sec-h{padding:6px 8px 4px 14px}
+#bkx-summary{display:flex;flex-direction:column;gap:12px}
+.bkx-sumtot .bkx-sr{padding:12px 14px}
+.bkx-sumtot .bkx-sr b,.bkx-sumtot .bkx-sr span{font-size:17px;font-weight:700;color:var(--text)}
+.bkx-made{text-align:center}
+.bkx-made-ic{width:64px;height:64px;border-radius:32px;background:#16A34A;color:#fff;display:grid;place-items:center;margin:0 auto 10px;font-size:34px}
+.bkx-made h3{margin:0 0 2px;font-size:20px}
+.bkx-made-card{text-align:left;border:1px solid var(--divider);border-radius:12px;padding:6px 14px;margin:14px 0 10px}
