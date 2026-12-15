@@ -1122,7 +1122,7 @@ pdfDoc.print = function (html) { var f = document.createElement('iframe'); f.sty
 /* ---------------- date and time fields ----------------
    Native date / time inputs show the phone's own format (10/19/2026, 15:00). Every <input class="inp"> of type date, time,
    datetime-local or month gets a visible label on top that always reads "19 Oct 2026", "3:00 PM", "19 Oct 2026, 3:00 PM" or "Oct 2026".
-   The native input stays underneath (its text made clear), so a tap still opens the phone's own picker, and code keeps using .value.
+   The native input stays underneath (its text made clear, taps go past it), a tap opens DTPick (js/dtpick.js), and code keeps using .value.
    Add data-nodtf to an input to leave it alone. */
 var DTF_TYPES = { date: 1, time: 1, 'datetime-local': 1, month: 1 };
 function dtfTime(v) { var p = String(v || '').split(':'), h = +p[0], m = +p[1]; if (isNaN(h) || isNaN(m)) return ''; return (h % 12 || 12) + ':' + pad(m) + (h < 12 ? ' AM' : ' PM'); }
@@ -1154,6 +1154,12 @@ function dtfEnhance(root) {
     var l = document.createElement('span'); l.className = 'dtf-l'; l.setAttribute('aria-hidden', 'true'); w.appendChild(l);
     inp.classList.add('dtf-i'); inp._dtfLbl = l;
     inp.addEventListener('input', function () { dtfSync(inp); }); inp.addEventListener('change', function () { dtfSync(inp); });
+    /* our own picker (js/dtpick.js: scroll a calendar, spin the time or just type) instead of the phone's */
+    if (typeof DTPick !== 'undefined') {
+      w.classList.add('dtp-opener');
+      w.addEventListener('click', function (e) { if (inp.disabled || inp.readOnly) return; e.preventDefault(); DTPick.openFor(inp); });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' && e.altKey) { e.preventDefault(); DTPick.openFor(inp); } });
+    }
     dtfSync(inp);
   });
 }
