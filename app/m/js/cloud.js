@@ -132,6 +132,7 @@ var FMS_CLOUD = (function () {
       start();
       if (!logoMark()) signQueued();
       subscribe(w.id);
+      savePush();
       setTimeout(prefetchFiles, 1500);
       if (MIRROR) setTimeout(function () { say(mirrorText()); }, 800);
       setInterval(function () { if (dirtyRemote && !SHEETS.length) { dirtyRemote = false; render(false, true); } }, 1500);
@@ -309,6 +310,21 @@ var FMS_CLOUD = (function () {
     (function walk(o) { if (!o) return; if (typeof o === 'string') { if (o.indexOf('file:') === 0) found[o.slice(5)] = 1; return; } if (typeof o === 'object') Object.keys(o).forEach(function (k) { walk(o[k]); }); })(S);
     var ps = Object.keys(found).filter(function (p) { return !urls[p]; });
     for (var i = 0; i < ps.length; i += 500) sign(ps.slice(i, i + 500));
+  }
+
+  /* ---------- phone notifications: tell the database where this phone gets pushes (supabase/migrations/0002_push.sql) ---------- */
+  function savePush() {
+    if (!ws || typeof PUSH === 'undefined') return;
+    var go = function (s) {
+      if (!s) return; var j = s.toJSON ? s.toJSON() : s;
+      sb.rpc('save_push_sub', { p_org: ws.id, p_endpoint: j.endpoint, p_keys: j.keys, p_ua: navigator.userAgent }).then(function (r) { if (r.error) console.warn('push', r.error.message); });
+    };
+    if (PUSH.sub) go(PUSH.sub);
+    else if (navigator.serviceWorker) navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager && reg.pushManager.getSubscription(); }).then(function (s) { if (s) { PUSH.sub = s; go(s); } }).catch(function () {});
+  }
+  if (typeof enablePush === 'function') {
+    var _enablePush = enablePush;
+    window.enablePush = function () { return Promise.resolve(_enablePush()).then(savePush); };
   }
 
   /* ---------- other phones' changes ---------- */
