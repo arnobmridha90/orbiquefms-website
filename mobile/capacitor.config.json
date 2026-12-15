@@ -1,0 +1,37 @@
+{
+  "appId": "com.orbique.fms",
+  "appName": "Orbique FMS",
+  "webDir": "www",
+  "server": {
+    "url": "https://app.orbiquefms.com/s/",
+    "errorPath": "offline.html"
+  },
+  "backgroundColor": "#F4F5F7",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 4000,
+      "launchFadeOutDuration": 200,
+      "backgroundColor": "#244060",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_INSIDE",
+      "splashFullScreen": false,
+      "splashImmersive": false
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "LIGHT",
+      "initialViewportFitValueHint": "cover"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  }
+}

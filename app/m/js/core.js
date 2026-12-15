@@ -757,9 +757,10 @@ function enablePush() {
 }
 /* ask the server to push to this phone after a delay, so it arrives even when the app is closed or the phone is locked */
 function serverPush(kind, title, body, link, delaySec) {
-  if (!PUSH.sub) return Promise.reject(new Error('no-sub'));
+  var fcm = window.FMSNative && FMSNative.push.registered ? FMSNative.push.token : null; /* the phone app (Firebase) */
+  if (!PUSH.sub && !fcm) return Promise.reject(new Error('no-sub'));
   return fetch('../api/push', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ subscription: PUSH.sub.toJSON(), delay: delaySec || 0, title: title, body: body, url: location.pathname + link, tag: kind + '-' + Date.now(), icon: 'icons/' + CO + '-192.png' }) })
+    body: JSON.stringify({ subscription: fcm ? null : PUSH.sub.toJSON(), fcm: fcm, delay: delaySec || 0, title: title, body: body, url: location.pathname + link, tag: kind + '-' + Date.now(), icon: 'icons/' + CO + '-192.png' }) })
     .then(function (r) { if (!r.ok) throw new Error('push ' + r.status); return r; });
 }
 

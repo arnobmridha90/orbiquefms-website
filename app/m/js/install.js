@@ -6,16 +6,25 @@ window.addEventListener('appinstalled', function () { say('Installed. Open it fr
 function isAndroidPhone() { return ANDROID || /android/i.test(navigator.userAgent); }
 VIEWS.install = function () {
   var b = B(), ios = isIOS(), android = !ios && isAndroidPhone(), app = b.appName || (b.short + ' Staff');
+  var apkUrl = (window.FMS_CONFIG && FMS_CONFIG.apk) || b.apk; /* the real app (app/s/config.js): the Orbique FMS phone app */
   var step = function (n, html) { return '<div class="row"><span class="chip brand">' + n + '</span><div class="grow" style="white-space:normal">' + html + '</div></div>'; };
   var shareIc = I('share').replace('<svg', '<svg class="in-ic"');
   var iphone = '<div class="sec"><h2>' + (ios ? 'On this iPhone (Safari)' : 'On iPhone (Safari)') + '</h2></div><div class="list">' +
     step(1, 'Open this page in <b>Safari</b>.') + step(2, 'Tap the <b>Share</b> button ' + shareIc + ' at the bottom.') + step(3, 'Scroll and tap <b>Add to Home Screen</b>, then <b>Add</b>.') +
     step(4, 'Open <b>' + esc(app) + '</b> from the Home Screen, then turn on notifications in More › Notifications.') + '</div>';
-  var apk = b.apk ? '<div class="sec"><h2>Android app file (APK)</h2></div><div class="list"><a class="row" href="' + esc(b.apk) + '" download>' + I('install') + '<div class="grow"><div class="t1">Download ' + esc(app) + ' (' + esc(String(b.apk).split('/').pop()) + ')</div><div class="t2" style="white-space:normal">Open the file and allow installing from this source when asked</div></div></a></div>' : '';
+  var apk = apkUrl && !(window.FMS_CONFIG && FMS_CONFIG.apk) ? '<div class="sec"><h2>Android app file (APK)</h2></div><div class="list"><a class="row" href="' + esc(apkUrl) + '" download>' + I('install') + '<div class="grow"><div class="t1">Download ' + esc(app) + ' (' + esc(String(apkUrl).split('/').pop()) + ')</div><div class="t2" style="white-space:normal">Open the file and allow installing from this source when asked</div></div></a></div>' : '';
   var droid = '<div class="sec"><h2>' + (android ? 'On this phone (Android, Chrome)' : 'On Android (Chrome)') + '</h2></div><div class="list">' +
     step(1, (deferredPrompt ? 'Tap <b>Install now</b> above, or the' : 'Tap the') + ' <b>⋮</b> menu › <b>Install app</b> or <b>Add to Home screen</b>.') +
     step(2, 'Open <b>' + esc(app) + '</b> from the Home Screen and allow notifications.') +
     step(3, 'No notifications? Go to <b>Settings › Apps › ' + esc(app) + ' › Notifications</b> and turn them on.') + '</div>' + apk;
+  /* the real app: Android phones install the Orbique FMS app itself (one app for every company; signing in picks the company) */
+  if (window.FMS_CONFIG && FMS_CONFIG.apk) droid = '<div class="sec"><h2>' + (android ? 'On this phone (Android)' : 'On Android') + '</h2></div><div class="list">' +
+    '<a class="row" href="' + esc(FMS_CONFIG.apk) + '">' + I('install') + '<div class="grow"><div class="t1">Download the Orbique FMS app</div><div class="t2" style="white-space:normal">For Android phones. About 5 MB.</div></div></a>' +
+    step(1, 'Tap <b>Download the Orbique FMS app</b> above. If Chrome warns about the file, tap <b>Download anyway</b>.') +
+    step(2, 'Open the file. The first time, Android asks to allow installs from Chrome: tap <b>Settings</b>, turn on <b>Allow from this source</b>, go back and tap <b>Install</b>.') +
+    step(3, 'If Play Protect says it does not know the app, tap <b>More details › Install anyway</b>.') +
+    step(4, 'Open <b>Orbique FMS</b> from the Home Screen, sign in and allow notifications.') + '</div>' +
+    '<p class="small muted" style="margin:8px 4px">Already have the older Orbique FMS app? This one installs over it. Sign in once more after updating.</p>';
   var html = topbar('Install the app', { back: '#more' }) + '<main>' +
     '<div class="card in-hero"><div class="in-logo">' + MARKS[CO] + '</div><div class="b" style="font-size:17px">' + esc(app) + '</div><div class="small muted">Opens full screen, stays signed in, sends notifications</div></div>' +
     (standalone() ? '<div class="banner green" style="margin-top:12px">' + I('check', 2.4) + '<div><b>Installed.</b> You are using ' + esc(app) + ' from the Home Screen.</div></div>' :

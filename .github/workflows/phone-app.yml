@@ -1,0 +1,416 @@
+name: Phone app
+
+# Builds the Orbique FMS phone app (Capacitor, mobile/) for Android and iPhone. See mobile/README.md.
+# - android: the APK staff install (artifact orbique-fms-android: the release build, not debuggable, signed with the
+#   app key) and, when the Google Play upload key secrets exist, a Google Play bundle.
+# - android-smoke: installs the APK on an Android emulator, opens it, takes screenshots and fails on a crash.
+# - android-release (main only, on a push or Run workflow): puts the APK on the rolling release "android-app" as
+#   Orbique-FMS.apk. app.orbiquefms.com/s/orbique-fms.apk sends people there, and the app offers it as an update.
+# - ios: builds for the iPhone simulator; on main, uploads to TestFlight when the App Store Connect secrets exist.
+# Secrets are optional: every step that needs one checks it first and skips cleanly without it.
+
+on:
+  push:
+    branches: [main, 'claude/project-thread-jyr5v3']
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/phone-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-app-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # The version people see. Build numbers are run number x 100 + attempt, so a re-run gets a new one too.
+  FMS_VERSION_NAME: '2.0.0'
+
+jobs:
+  android:
+    name: Android build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    outputs:
+      build: ${{ steps.meta.outputs.build }}
+      app: ${{ steps.meta.outputs.app }}
+      push: ${{ steps.meta.outputs.push }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build number and app ID
+        id: meta
+        run: |
+          build=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))
+          app=$(node -p "require('./capacitor.config.json').appId")
+          push=false; [ -s android/app/google-services.json ] && push=true
+          echo "BUILD_NUMBER=$build" >> "$GITHUB_ENV"
+          { echo "build=$build"; echo "app=$app"; echo "push=$push"; } >> "$GITHUB_OUTPUT"
+          echo "Build number $build, app ID $app, phone notifications (Firebase): $push"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/*.gradle
+            mobile/android/app/*.gradle
+            mobile/android/gradle/wrapper/gradle-wrapper.properties
+            mobile/package-lock.json
+
+      - name: Point Gradle at the runner's Android SDK
+        run: |
+          test -d "${ANDROID_HOME:-}" || { echo "::error::ANDROID_HOME is not set on this runner"; exit 1; }
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+
+      - name: Copy the app files into the Android project
+        run: npx cap sync android
+
+      # The key that signs the APK staff install. New builds only install over the old app when the key stays the same.
+      # FMS_ANDROID_KEYSTORE_BASE64 (+ _PASSWORD, FMS_ANDROID_KEY_ALIAS, FMS_ANDROID_KEY_PASSWORD): a private key, kept
+      # in repository secrets. Without them: the key the first Orbique FMS app was signed with (android/app/
+      # demo-signing.jks, public in this repository), so this app installs over that one.
+      - name: App signing key
+        id: key
+        env:
+          KEYSTORE: ${{ secrets.FMS_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FMS_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FMS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.FMS_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ks="$RUNNER_TEMP/fms-app.jks"
+          if [ -n "$KEYSTORE" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            printf '%s' "$KEYSTORE" | base64 --decode --ignore-garbage > "$ks"
+            {
+              echo "FMS_TEST_KEYSTORE=$ks"
+              echo "FMS_TEST_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "FMS_TEST_KEY_ALIAS=$KEY_ALIAS"
+              echo "FMS_TEST_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } >> "$GITHUB_ENV"
+            echo "Signing key: the FMS_ANDROID_KEYSTORE_* secrets."
+          else
+            cp ../android/app/demo-signing.jks "$ks"
+            { echo "FMS_TEST_KEYSTORE=$ks"; echo "FMS_TEST_KEYSTORE_PASSWORD=orbique-demo"; echo "FMS_TEST_KEY_ALIAS=demo"; echo "FMS_TEST_KEY_PASSWORD=orbique-demo"; } >> "$GITHUB_ENV"
+            echo "::notice::Signed with the first Orbique FMS app's key (public in this repository), so it installs over that app. Add the FMS_ANDROID_KEYSTORE_* secrets for a private key (mobile/README.md)."
+          fi
+
+      - name: Build the APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          export FMS_VERSION_CODE="$BUILD_NUMBER"
+          # page console to logcat in this non-debuggable build too, for the emulator check
+          node -e "const f = 'app/src/main/assets/capacitor.config.json', fs = require('fs'), c = JSON.parse(fs.readFileSync(f, 'utf8')); c.android = Object.assign({}, c.android, { loggingBehavior: 'production' }); fs.writeFileSync(f, JSON.stringify(c, null, 2));"
+          ./gradlew --no-daemon assembleBeta
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/beta/app-beta.apk "$RUNNER_TEMP/apk/Orbique-FMS.apk"
+
+      - name: Check the APK is signed with the app key
+        run: |
+          set -eu
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
+          want=$(keytool -list -v -keystore "$FMS_TEST_KEYSTORE" -storepass "$FMS_TEST_KEYSTORE_PASSWORD" -alias "$FMS_TEST_KEY_ALIAS" | awk '/SHA256:/ && !n { sub(/^.*SHA256: */, ""); gsub(":", ""); print tolower($0); n = 1 }')
+          got=$("$apksigner" verify --print-certs "$RUNNER_TEMP/apk/Orbique-FMS.apk" | grep -i 'sha-256' | grep -iv 'source stamp' | grep -oiE '[0-9a-f]{64}' | tr 'A-F' 'a-f' | sort -u || true)
+          echo "key SHA-256: $want"; echo "APK signer SHA-256: $got"
+          if [ -z "$want" ] || [ "$want" != "$got" ]; then echo "::error::The APK is not signed with the app key."; exit 1; fi
+          ls -l "$RUNNER_TEMP/apk/Orbique-FMS.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbique-fms-android
+          path: ${{ runner.temp }}/apk/Orbique-FMS.apk
+          if-no-files-found: error
+
+      - name: Summary
+        run: |
+          {
+            printf '### Android build %s (version %s)\n\n' "$BUILD_NUMBER" "$FMS_VERSION_NAME"
+            printf -- '- Opens: https://app.orbiquefms.com/s/ (its screens update with each website deploy)\n'
+            printf -- '- Phone notifications (Firebase): %s\n' "${{ steps.meta.outputs.push }}"
+            printf -- '- APK: artifact **orbique-fms-android**\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android-smoke:
+    name: Android emulator check
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: orbique-fms-android
+          path: ${{ runner.temp }}/apk
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Write the check script
+        run: |
+          cat > "$RUNNER_TEMP/smoke.sh" <<'SCRIPT'
+          #!/usr/bin/env bash
+          set -uo pipefail
+          pkg="${PKG:?}"
+          apk="$RUNNER_TEMP/apk/Orbique-FMS.apk"
+          out="$RUNNER_TEMP/smoke"
+          mkdir -p "$out"
+          adb wait-for-device
+          for i in $(seq 1 30); do adb shell pm path android > /dev/null 2>&1 && break; sleep 2; done
+          adb shell input keyevent 82 || true
+          adb shell svc power stayon true || true
+          adb logcat -G 16M > /dev/null 2>&1 || true
+          adb logcat -c || true
+          adb logcat -v threadtime > "$out/logcat.txt" 2>&1 &
+          logger=$!
+          status=0
+          installed=0
+          for i in 1 2 3; do
+            if adb install -r "$apk" > "$out/install.txt" 2>&1; then installed=1; break; fi
+            cat "$out/install.txt"; sleep 10
+          done
+          if [ "$installed" != 1 ]; then
+            echo "::error::The APK did not install on the emulator"
+            status=1
+          else
+            for i in $(seq 1 36); do
+              load=$(adb shell cat /proc/loadavg | cut -d' ' -f1)
+              awk -v l="${load:-99}" 'BEGIN { exit !(l < 6) }' && break
+              sleep 5
+            done
+            t0=$(date +%s)
+            timeout 90 adb shell am start -W -n "$pkg/.MainActivity" | tee "$out/launch.txt"
+            for t in 15 30 45; do
+              left=$(( t0 + t - $(date +%s) ))
+              if [ "$left" -gt 0 ]; then sleep "$left"; fi
+              adb exec-out screencap -p > "$out/screen-${t}s.png" || echo "::warning::No screenshot at ${t}s"
+            done
+            adb shell pidof "$pkg" | tr -d '\r' > "$out/pid.txt" || true
+            adb shell dumpsys activity activities > "$out/activities.txt" 2>&1 || true
+          fi
+          adb logcat -d -b crash > "$out/crash.txt" 2>&1 || true
+          sleep 2
+          kill "$logger" 2>/dev/null || true
+          wait "$logger" 2>/dev/null || true
+          exit "$status"
+          SCRIPT
+
+      - name: Install and open on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PKG: ${{ needs.android.outputs.app }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          script: bash "$RUNNER_TEMP/smoke.sh"
+
+      - name: Check the app started cleanly
+        env:
+          PKG: ${{ needs.android.outputs.app }}
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/smoke"
+          pkg_re=$(printf '%s' "$PKG" | sed 's/\./\\./g')
+          log="$out/logcat.txt"
+          fail=0
+          [ -s "$log" ] || { echo "::error::No logcat was recorded."; exit 1; }
+          pid=$(cat "$out/pid.txt" 2>/dev/null | tr -d '[:space:]')
+          if [ -z "$pid" ]; then echo "::error::The app was not running 45 seconds after it was opened (it crashed or closed)."; fail=1; else echo "App process is running (pid $pid)."; fi
+          if cat "$log" "$out/crash.txt" 2>/dev/null | grep -E "AndroidRuntime *: Process: $pkg_re,"; then echo "::error::The app crashed (FATAL EXCEPTION in logcat.txt)."; fail=1; fi
+          if grep -E "ANR in $pkg_re( |\$)" "$log"; then echo "::error::The app stopped responding (ANR)."; fail=1; fi
+          grep -qE 'OrbiqueUpdater *: AppUpdater plugin loaded' "$log" && echo "The AppUpdater plugin is registered." || { echo "::error::The AppUpdater plugin did not load: check MainActivity.registerPlugin."; fail=1; }
+          grep -q 'Loading app at' "$log" && grep 'Loading app at' "$log" | head -2 || echo "::warning::Capacitor's 'Loading app at' line is missing; look at the screenshots."
+          echo "--- page console (first 80 lines) ---"
+          grep -E ' Capacitor/Console *: ' "$log" | head -80 || true
+          exit "$fail"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orbique-fms-android-smoke
+          path: ${{ runner.temp }}/smoke/
+          if-no-files-found: warn
+
+  android-release:
+    name: Publish the Android app
+    needs: [android, android-smoke]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: orbique-fms-android
+          path: ${{ runner.temp }}/apk
+
+      - name: Move the android-app release to this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_NUMBER: ${{ needs.android.outputs.build }}
+          PUSH: ${{ needs.android.outputs.push }}
+        run: |
+          set -euo pipefail
+          tag=android-app
+          # never move the download back to an older build (a re-run of an old run)
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
+            cur=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')
+            rel=$(gh api "repos/$GITHUB_REPOSITORY/compare/$cur...$GITHUB_SHA" --jq '.status' 2>/dev/null) || rel=unknown
+            if [ "$rel" = behind ]; then echo "::notice::Not published: the release already has ${cur:0:7}, newer than ${GITHUB_SHA:0:7}."; exit 0; fi
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true --silent
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          fi
+          link="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Orbique-FMS.apk"
+          {
+            printf 'The Orbique FMS app for Android phones. Staff download it from https://app.orbiquefms.com/s/orbique-fms.apk (that address comes here).\n\n'
+            printf -- '- Build number: %s (version %s)\n' "$BUILD_NUMBER" "$FMS_VERSION_NAME"
+            printf -- '- Commit: %s\n' "${GITHUB_SHA:0:7}"
+            printf -- '- Built: %s\n' "$(date -u '+%Y-%m-%d %H:%M UTC')"
+            printf -- '- Phone notifications (Firebase): %s\n\n' "$PUSH"
+            printf 'Install: open %s on the phone, allow installs from your browser when asked, then open the file. ' "$link"
+            printf 'After that the app offers each new build itself. Only install Orbique FMS from this page or app.orbiquefms.com.\n'
+          } > "$RUNNER_TEMP/notes.md"
+          # The app reads this title to offer an update (app/s/native/bridge.js: "Android app build <N>")
+          title="Android app build $BUILD_NUMBER"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release edit "$tag" --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$tag" --title "$title" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest
+          fi
+          gh release upload "$tag" "$RUNNER_TEMP/apk/Orbique-FMS.apk" --clobber
+          echo "Published: $link"
+
+  ios:
+    name: iPhone build
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build number
+        run: echo "BUILD_NUMBER=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))" >> "$GITHUB_ENV"
+
+      # Capacitor 8 needs Xcode 26 or newer
+      - name: Use the newest Xcode
+        run: |
+          set -euo pipefail
+          newest=$(find /Applications -maxdepth 1 -name 'Xcode_*.app' \( -type d -o -type l \) \
+            | sed -nE 's#^/Applications/Xcode_([0-9]+(\.[0-9]+)*)\.app$#\1#p' \
+            | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "/Applications/Xcode_$newest.app/Contents/Developer"; fi
+          xcodebuild -version
+
+      - name: Copy the app files into the iOS project
+        run: npx cap sync ios
+
+      - name: Build for the iPhone simulator (no signing)
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            MARKETING_VERSION="$FMS_VERSION_NAME" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+          mkdir -p "$RUNNER_TEMP/ios"
+          ditto -c -k --keepParent "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/ios/Orbique-FMS-simulator.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbique-fms-ios-simulator
+          path: ${{ runner.temp }}/ios/Orbique-FMS-simulator.zip
+          if-no-files-found: error
+
+      - name: Check the App Store Connect secrets
+        id: asc
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8_BASE64 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$KEY_ID" ] && [ -n "$ISSUER_ID" ] && [ -n "$KEY_P8" ] && [ -n "$TEAM_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "TestFlight upload skipped: the four App Store Connect secrets are not all set (mobile/README.md)."
+          fi
+
+      # Untested until the Apple Developer account exists (mobile/README.md). Xcode signs automatically with the API key.
+      - name: Upload to TestFlight
+        if: steps.asc.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8_BASE64 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$TEAM_ID" | grep -qE '^[A-Z0-9]{10}$'; then echo "::error::APPLE_TEAM_ID should be the 10-character team ID."; exit 1; fi
+          key="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          trap 'rm -f "$key"' EXIT
+          case "$KEY_P8" in
+            -----BEGIN*) printf '%s\n' "$KEY_P8" > "$key" ;;
+            *) printf '%s' "$KEY_P8" | base64 --decode > "$key" ;;
+          esac
+          grep -q 'BEGIN PRIVATE KEY' "$key" || { echo "::error::APP_STORE_CONNECT_KEY_P8_BASE64 is not a base64-encoded .p8 key"; exit 1; }
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/FMS.xcarchive" \
+            "${auth[@]}" DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$FMS_VERSION_NAME" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            -quiet archive
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/FMS.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" "${auth[@]}"
+          printf '### iPhone build %s (version %s) sent to TestFlight\n' "$BUILD_NUMBER" "$FMS_VERSION_NAME" >> "$GITHUB_STEP_SUMMARY"

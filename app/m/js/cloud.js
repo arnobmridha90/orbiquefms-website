@@ -158,6 +158,7 @@ var FMS_CLOUD = (function () {
       if (!logoMark()) signQueued();
       subscribe(w.id);
       savePush();
+      if (window.FMSNative && FMSNative.onSignedIn) FMSNative.onSignedIn(); /* the phone app (app/s/native/bridge.js) */
       setTimeout(prefetchFiles, 1500);
       if (MIRROR && !(MIRROR.writable || []).length) setTimeout(function () { say(mirrorText()); }, 800);
       syncProblems((res[1].filter(function (b) { return b.key === 'syncProblems'; })[0] || { data: {} }).data.v);
@@ -392,7 +393,9 @@ var FMS_CLOUD = (function () {
   }
 
   function cloudSignOut() {
-    sb.auth.signOut().then(function () { try { localStorage.removeItem('fms.ws'); } catch (x) {} location.replace(location.pathname); });
+    /* the phone app: this phone stops getting the person's notifications first */
+    var before = window.FMSNative && FMSNative.forget ? FMSNative.forget() : Promise.resolve();
+    before.then(function () { return sb.auth.signOut(); }, function () { return sb.auth.signOut(); }).then(function () { try { localStorage.removeItem('fms.ws'); } catch (x) {} location.replace(location.pathname); });
   }
 
   return { boot: boot, client: sb, ws: function () { return ws; }, flush: flush, on: true };

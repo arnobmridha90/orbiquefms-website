@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Orbique FMS</title>
+<!-- Shown by the app when https://app.orbiquefms.com/s/ cannot be reached (capacitor.config.json server.errorPath).
+     It comes from the app's own files, so everything is inline. -->
+<style>
+html,body{margin:0;height:100%;}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F4F5F7;color:#16181D;display:flex;align-items:center;justify-content:center;
+  padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box;text-align:center;}
+.box{max-width:340px;}
+.mark{width:64px;height:64px;border-radius:18px;background:#244060;margin:0 auto 20px;display:flex;align-items:center;justify-content:center;}
+.mark i{display:block;width:30px;height:30px;border-radius:50%;border:5px solid #C8A444;box-sizing:border-box;position:relative;}
+.mark i::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#C8A444;}
+h1{font-size:20px;margin:0 0 10px;}
+p{font-size:15px;line-height:1.5;color:#4A5160;margin:0 0 24px;}
+button{font:inherit;font-size:15px;font-weight:700;background:#244060;color:#FFFFFF;border:0;border-radius:12px;padding:13px 30px;}
+button[disabled]{opacity:0.6;}
+</style>
+</head>
+<body>
+<div class="box">
+<div class="mark" aria-hidden="true"><i></i></div>
+<h1>No internet connection</h1>
+<p>Orbique FMS needs the internet to open. Check that Wi-Fi or mobile data is on, then try again.</p>
+<button type="button" id="again">Try again</button>
+</div>
+<script>
+(function () {
+  var home = 'https://app.orbiquefms.com/s/';
+  var b = document.getElementById('again');
+  function again() { b.disabled = true; b.textContent = 'Opening...'; location.replace(home); }
+  b.addEventListener('click', again);
+  window.addEventListener('online', again);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+apply plugin: 'com.android.application'
+
+// Orbique FMS phone app (see mobile/README.md). Version numbers and keys come from environment variables, so CI sets
+// them without editing this file:
+//   FMS_VERSION_CODE   whole number that goes up with every build (CI: its build number). Default 2: above the old
+//                      Chrome-window app (version code 1), so the new app installs over it.
+//   FMS_VERSION_NAME   the version people see. Default 2.0.0.
+//   FMS_TEST_KEYSTORE, FMS_TEST_KEYSTORE_PASSWORD, FMS_TEST_KEY_ALIAS, FMS_TEST_KEY_PASSWORD
+//                      the key that signs the beta build (the APK staff install). Unset: Android's own debug key.
+//   FMS_KEYSTORE_FILE, FMS_KEYSTORE_PASSWORD, FMS_KEY_ALIAS, FMS_KEY_PASSWORD
+//                      the Google Play upload key. Used only when all four are set; otherwise release stays unsigned.
+// Build types: debug (developers), beta (the published APK: release build, not debuggable, signed with the test key),
+// release (Google Play).
+def fmsEnv = { String name ->
+    def value = System.getenv(name)
+    return (value != null && !value.trim().isEmpty()) ? value : null
+}
+def fmsVersionCode = (fmsEnv('FMS_VERSION_CODE') ?: '2').trim()
+if (!(fmsVersionCode ==~ /[1-9][0-9]{0,9}/) || fmsVersionCode.toLong() > 2100000000L) {
+    throw new GradleException("FMS_VERSION_CODE must be a whole number from 1 to 2100000000 (got '${fmsVersionCode}').")
+}
+def fmsVersionName = (fmsEnv('FMS_VERSION_NAME') ?: '2.0.0').trim()
+def fmsSigningNames = ['FMS_KEYSTORE_FILE', 'FMS_KEYSTORE_PASSWORD', 'FMS_KEY_ALIAS', 'FMS_KEY_PASSWORD']
+def fmsReleaseSigning = fmsSigningNames.every { fmsEnv(it) != null }
+def fmsTestKeystore = fmsEnv('FMS_TEST_KEYSTORE')
+if (fmsTestKeystore != null && !file(fmsTestKeystore).isFile()) {
+    throw new GradleException("FMS_TEST_KEYSTORE is set to '${fmsTestKeystore}', but there is no file there.")
+}
+// Phone notifications need Firebase (google-services.json, from the Firebase console). Without it the app still builds
+// and works; the page is told (FmsApp.info().push) so it never asks Firebase for a token it cannot get.
+def fmsHasFirebase = file('google-services.json').isFile()
+
+android {
+    namespace = "com.orbique.fms"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.orbique.fms"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode = fmsVersionCode.toInteger()
+        versionName = fmsVersionName
+        resValue 'bool', 'fms_push', fmsHasFirebase ? 'true' : 'false'
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (fmsTestKeystore != null) {
+            fmsTest {
+                storeFile = file(fmsTestKeystore)
+                storePassword = fmsEnv('FMS_TEST_KEYSTORE_PASSWORD') ?: 'android'
+                keyAlias = fmsEnv('FMS_TEST_KEY_ALIAS') ?: 'androiddebugkey'
+                keyPassword = fmsEnv('FMS_TEST_KEY_PASSWORD') ?: 'android'
+            }
+        }
+        if (fmsReleaseSigning) {
+            release {
+                storeFile = file(fmsEnv('FMS_KEYSTORE_FILE'))
+                storePassword = fmsEnv('FMS_KEYSTORE_PASSWORD')
+                keyAlias = fmsEnv('FMS_KEY_ALIAS')
+                keyPassword = fmsEnv('FMS_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (fmsReleaseSigning) {
+                signingConfig = signingConfigs.release
+            }
+        }
+        beta {
+            initWith release
+            debuggable false
+            signingConfig = fmsTestKeystore != null ? signingConfigs.fmsTest : signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
