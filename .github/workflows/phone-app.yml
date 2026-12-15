@@ -4,8 +4,9 @@ name: Phone app
 # - android: the APK staff install (artifact orbique-fms-android: the release build, not debuggable, signed with the
 #   app key) and, when the Google Play upload key secrets exist, a Google Play bundle.
 # - android-smoke: installs the APK on an Android emulator, opens it, takes screenshots and fails on a crash.
-# - android-release (main only, on a push or Run workflow): puts the APK on the rolling release "android-app" as
-#   Orbique-FMS.apk. app.orbiquefms.com/s/orbique-fms.apk sends people there, and the app offers it as an update.
+# - android-release: on main, puts the APK on the rolling release "android-app" as Orbique-FMS.apk
+#   (app.orbiquefms.com/s/orbique-fms.apk sends people there, and the app offers it as an update). Other branches put
+#   it on the pre-release "android-app-preview", for trying a build before it goes live.
 # - ios: builds for the iPhone simulator; on main, uploads to TestFlight when the App Store Connect secrets exist.
 # Secrets are optional: every step that needs one checks it first and skips cleanly without it.
 
@@ -202,6 +203,8 @@ jobs:
               if [ "$left" -gt 0 ]; then sleep "$left"; fi
               adb exec-out screencap -p > "$out/screen-${t}s.png" || echo "::warning::No screenshot at ${t}s"
             done
+            # the words on screen, so the log shows which screen the app opened (screenshots are in the artifact)
+            adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$out/ui.xml" > /dev/null 2>&1 || true
             adb shell pidof "$pkg" | tr -d '\r' > "$out/pid.txt" || true
             adb shell dumpsys activity activities > "$out/activities.txt" 2>&1 || true
           fi
@@ -243,6 +246,8 @@ jobs:
           if grep -E "ANR in $pkg_re( |\$)" "$log"; then echo "::error::The app stopped responding (ANR)."; fail=1; fi
           grep -qE 'OrbiqueUpdater *: AppUpdater plugin loaded' "$log" && echo "The AppUpdater plugin is registered." || { echo "::error::The AppUpdater plugin did not load: check MainActivity.registerPlugin."; fail=1; }
           grep -q 'Loading app at' "$log" && grep 'Loading app at' "$log" | head -2 || echo "::warning::Capacitor's 'Loading app at' line is missing; look at the screenshots."
+          echo "--- words on screen at 45 seconds ---"
+          grep -oE '(text|content-desc)="[^"]+"' "$out/ui.xml" 2>/dev/null | sed -E 's/^[a-z-]+="//; s/"$//' | head -40 || echo "(no screen dump)"
           echo "--- page console (first 80 lines) ---"
           grep -E ' Capacitor/Console *: ' "$log" | head -80 || true
           exit "$fail"
@@ -257,7 +262,7 @@ jobs:
   android-release:
     name: Publish the Android app
     needs: [android, android-smoke]
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -277,6 +282,7 @@ jobs:
         run: |
           set -euo pipefail
           tag=android-app
+          if [ "$GITHUB_REF" != refs/heads/main ]; then tag=android-app-preview; fi
           # never move the download back to an older build (a re-run of an old run)
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
             cur=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')
@@ -298,7 +304,12 @@ jobs:
           } > "$RUNNER_TEMP/notes.md"
           # The app reads this title to offer an update (app/s/native/bridge.js: "Android app build <N>")
           title="Android app build $BUILD_NUMBER"
-          if gh release view "$tag" > /dev/null 2>&1; then
+          if [ "$tag" = android-app-preview ]; then
+            title="Android app preview build $BUILD_NUMBER ($GITHUB_REF_NAME)"
+            printf '\n**Preview of a branch that is not live yet.**\n' >> "$RUNNER_TEMP/notes.md"
+            if gh release view "$tag" > /dev/null 2>&1; then gh release edit "$tag" --title "$title" --notes-file "$RUNNER_TEMP/notes.md" --prerelease
+            else gh release create "$tag" --title "$title" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --prerelease; fi
+          elif gh release view "$tag" > /dev/null 2>&1; then
             gh release edit "$tag" --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
           else
             gh release create "$tag" --title "$title" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest
