@@ -78,7 +78,7 @@ function bkLinkCopy(x, kind) {
   var label = { '': 'Booking form link copied', pdf: 'Agreement link copied', agent: 'Agent inspection link copied', customer: 'Customer inspection link copied' }[kind || ''];
   UI.copy(siteLink(x, kind || ''), { label: label });
 }
-var BK_STEPS = [['user', 'Customer'], ['car', 'Car and dates'], ['map-pin', 'Pick-up and return'], ['credit-card', 'Payment']];
+var BK_STEPS = [['car', 'Car and dates'], ['user', 'Customer'], ['calculator', 'Rental and cost'], ['map-pin', 'Delivery and pick-up'], ['list-check', 'Summary']];
 function bkStepsHtml(n) {
   return '<ol class="bkx-steps" aria-label="New booking pages">' + BK_STEPS.map(function (s, k) { var m = k + 1; return '<li class="' + (m === n ? 'on' : m < n ? 'done' : '') + '"><button type="button" data-bkx-step="' + m + '"' + (m === n ? ' aria-current="step"' : '') + '><span class="bkx-stn">' + (m < n ? i('check') : m) + '</span><span class="bkx-stl">' + s[1] + '</span></button></li>'; }).join('') + '</ol>';
 }
@@ -620,9 +620,12 @@ function bkOpenBooking(code, prefill) {
     /* 7. documents */
     var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', '<div id="bkx-docs"></div>', { coll: true, shut: isNew, id: 'bkx-s-docs' });
     /* a new booking starts with the customer; an existing one with the car, the dates and the money (the usual edits) */
-    /* a new booking comes in four short pages (Customer, Car and dates, Pick-up and return, Payment); an existing one stays one page */
+    /* a new booking comes in five short pages (Car and dates, Customer, Rental and cost, Delivery and pick-up, Summary); an existing one stays one page */
     var pg = function (n, inner) { return '<div class="bkx-page" data-bkx-page="' + n + '"' + (n === 1 ? '' : ' hidden') + '>' + inner + '</div>'; };
-    h += isNew ? bkStepsHtml(1) + pg(1, hCust + hChk + hFiles) + pg(2, hCar + hPrice) + pg(3, hHand) + pg(4, hPay) : hCar + hPrice + hHand + hCust + hPay + hFiles;
+    var hId = isNew && !ro ? sect('ID photos', 'id', '<p class="b2">Upload a photo of the IC, passport or licence, then move, turn and zoom it so the card fills the frame. The writing is read and fills in the customer.</p><div class="bkx-idslots">' +
+      [['icFront', 'ic', 'IC or passport'], ['dl', 'licence', 'Driving licence']].map(function (z) { return '<label class="bkx-idslot" data-bkx-idslot="' + z[0] + '"><input type="file" accept="image/*" hidden data-bkx-idf="' + z[0] + '" data-kind="' + z[1] + '"><span class="bkx-idph">' + i('camera') + '<b>' + z[2] + '</b><small>Upload or take a photo</small></span></label>'; }).join('') + '</div><div id="bkx-idres"></div>', { id: 'bkx-s-id' }) : '';
+    var hAgent = isNew && !ro ? sect('Agent', 'user-check', '<p class="b2">Who hands over and collects the car. They get a pick-up and a return task, and a notification.</p><div id="bkx-agents"></div>', { id: 'bkx-s-agent' }) : '';
+    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hId + hCust + hChk + hFiles) + pg(3, hPrice + hAgent + hPay) + pg(4, hHand) + pg(5, '<div id="bkx-summary"></div>') : hCar + hPrice + hHand + hCust + hPay + hFiles;
     return h + '</div>';
   }
   /* handover fees recorded on this booking (from expenses): who recorded which fee */
@@ -663,7 +666,7 @@ function bkOpenBooking(code, prefill) {
   var dr = UI.drawer({
     /* on a phone the code alone, so it never breaks across two lines beside the header buttons (the subtitle names the customer and car) */
     title: isNew ? (pre ? 'New Booking for ' + pre.name : 'New Booking') : (window.matchMedia('(max-width:760px)').matches ? '' : ro ? 'Booking ' : 'Edit Booking ') + x.code,
-    subtitle: isNew ? 'Find the customer, then pick the car and the dates.' : x.cust.name + ' · ' + x.car.plate + ' · ' + carName(x.car), width: isNew ? 900 : 1180, data: { key: key },
+    subtitle: isNew ? 'Check the car is free, then the customer, the cost, delivery and a last look.' : x.cust.name + ' · ' + x.car.plate + ' · ' + carName(x.car), width: isNew ? 900 : 1180, data: { key: key },
     actions: x ? UI.iconBtn('copy', 'Copy the booking form link', { attrs: { 'data-bs': 'copy' } }) + (can('bookings.view_documents') ? UI.iconBtn('file-type-pdf', 'Agreement PDF', { attrs: { 'data-bs': 'pdf' } }) : '') + (can('bookings.delete') ? UI.iconBtn('trash', 'Delete this booking', { attrs: { 'data-bs': 'del' } }) : '') : '',
     body: function (el, ctl) {
       dr = ctl;
@@ -683,6 +686,8 @@ function bkOpenBooking(code, prefill) {
         items: function () { return d.people.map(function (q) { return { value: q.id, label: q.name, sub: q.phone + (q.ic ? ' · ' + (cuSeeIc() ? q.ic : UI.fmt.ic(q.ic)) : ''), q: q, badge: q.blacklist ? { text: 'Blacklisted', tone: 'bad' } : cuFlags(q).vip ? { text: 'VIP', tone: 'info' } : null }; }); },
         search: function (it, q) { var t = tidySearch(q), q2 = it.q; if (/^[+\d\s\-().]+$/.test(t)) t = t.replace(/\D/g, ''); if (/^\d{3,}$/.test(t) && phoneHas(q2.phone, t)) return 20; var icq = String(q).replace(/[\s-]/g, '').toUpperCase(); if (icq.length >= 4 && String(q2.ic || '').replace(/[\s-]/g, '').toUpperCase().indexOf(icq) >= 0) return 15; return UI.wordsMatch(q2.name + ' ' + q2.email, q) ? 5 : 0; },
         onChange: function (id) { pickCustomer(id ? byId(d.people, id) : null); } });
+      var agEl = el.querySelector('#bkx-agents');
+      if (agEl) UI.staffPicker(agEl, { key: 'agentsPick', multi: true, source: 'employees', label: 'Agents', values: [], me: false, onChange: function (vals) { agents = (vals || []).slice(); dirty = true; } });
       if (ro) el.querySelectorAll('.bkx-form input, .bkx-form select, .bkx-form textarea').forEach(function (f) { if (!f.closest('#bkx-notes') && !f.closest('#bkx-ic') && !f.closest('#bkx-docs')) f.disabled = true; });
       recalc(); liveRules();
     },
@@ -699,25 +704,59 @@ function bkOpenBooking(code, prefill) {
   });
 
   function form() { return UI.form(dr.body.querySelector('.bkx-form')); }
-  /* ---- the four pages of a new booking: Next checks only the page being left; Create opens the page with the first mistake ---- */
-  var page = 1;
+  /* ---- the five pages of a new booking: Next checks only the page being left; Submit opens the page with the first mistake ---- */
+  var page = 1, agents = [];
   function stepFoot(n) {
     return [{ label: 'Cancel', kind: 'o' }, { spacer: true }].concat(n > 1 ? [{ label: 'Back', kind: 'o', icon: 'chevron-left', onClick: function () { goPage(page - 1); return false; } }] : [])
-      .concat(n < 4 ? [{ label: 'Next', kind: 'c', onClick: function () { nextPage(); return false; } }] : [{ label: 'Create', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
+      .concat(n < 5 ? [{ label: 'Next: ' + BK_STEPS[n][1], kind: 'c', icon: 'chevron-right', onClick: function () { nextPage(); return false; } }] : [{ label: 'Submit booking', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
+  }
+  /* page 5: everything on one card per page, each with Change */
+  function drawSummary() {
+    var box = dr.body.querySelector('#bkx-summary'); if (!box) return;
+    var f = form(), r = calcNow(), car = carById(f.car), c = r.c || {}, row = function (l, val) { return val ? '<div class="bkx-sr"><span>' + l + '</span><b>' + val + '</b></div>' : ''; };
+    var card = function (n, title, body) { return '<section class="bkx-sec bkx-sumc"><div class="bkx-sec-h"><span class="grow">' + title + '</span>' + UI.btn('Change', { kind: 't', size: 'sm', icon: 'pencil', attrs: { 'data-bkx-step': n } }) + '</div><div class="bkx-sec-b">' + body + '</div></section>'; };
+    var opt = function (k) { var o = handoverOptions(k === 'startOpt' ? 'start' : 'end').filter(function (z) { return z.value === f[k]; })[0]; return o ? o.label.replace(/ \(RM.*$/, '') : 'Not chosen'; };
+    var nd = Object.keys(docs).filter(function (k) { return docs[k]; }).length, money = function (n) { return '<span class="num">' + UI.fmt.money(n || 0) + '</span>'; };
+    var ag = agents.map(function (a) { var e = byId(D().employees, a) || byId(D().users, a); return e ? e.name : a; });
+    box.innerHTML = card(1, 'Car and dates', row('Car', car ? esc(car.plate + ' · ' + carModel(car)) : '<span class="ui-err">No car yet</span>') + row('Pick-up', r.s ? UI.fmt.dateTime(r.s) : '') + row('Return', r.e ? UI.fmt.dateTime(r.e) : '')) +
+      card(2, 'Customer', row('Name', esc(f.name || '')) + row('Phone', esc(f.phone || '')) + row('IC / Passport', esc(f.ic || '')) + row('Nationality', esc(f.nat || '')) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + UI.fmt.date(UI.parseDate(f.licenceExp)) : ''].filter(Boolean).join(', '))) + row('Papers', nd ? plural(nd, 'file') : 'None yet')) +
+      card(3, 'Rental and cost', (seeAmt ? row('Rent', money(c.rent)) + row('Damage cover', money(c.cover)) + (+f.disc ? row('Discount', '-' + money(+f.disc)) : '') + row('Deposit', money(+f.dep)) : '') + row('Agent', ag.length ? esc(ag.join(', ')) : 'Auto-assign') + row('Payment', esc([f.method, f.status, f.pay].filter(Boolean).join(' · ')))) +
+      card(4, 'Delivery and pick-up', row('Pick-up', esc(opt('startOpt')) + (f.delNote ? '<small>' + esc(f.delNote) + '</small>' : '')) + row('Return', esc(opt('endOpt')) + (f.retNote ? '<small>' + esc(f.retNote) + '</small>' : '')) + (seeAmt && (+f.deliv || +f.ret) ? row('Charges', money((+f.deliv || 0) + (+f.ret || 0))) : '')) +
+      (seeAmt && c.payable != null ? '<section class="bkx-sec bkx-sumtot"><div class="bkx-sec-b bkx-sr"><span>Total payable</span><b>' + money(c.payable) + '</b></div></section>' : '');
+  }
+  /* page 2: a photo placed in the frame, read in the browser, fills the customer */
+  function idPhoto(slot, kind, file) {
+    UI.readImage(file, { max: 2600 }).then(function (rd) {
+      IdCrop.open({ src: rd.dataUrl, kind: kind, title: slot === 'dl' ? 'Driving licence' : 'IC or passport', onDone: function (res) {
+        if (dr.closed) return;
+        docs[slot] = { name: (slot === 'dl' ? 'Driving licence' : res.kind === 'passport' ? 'Passport' : 'IC front') + '.jpg', size: Math.round(res.dataUrl.length * .75), dataUrl: res.dataUrl, added: NOW() };
+        dirty = true; mountDocs();
+        var lab = dr.body.querySelector('[data-bkx-idslot="' + slot + '"]'); if (lab) { lab.classList.add('has'); lab.style.backgroundImage = 'url("' + res.dataUrl + '")'; }
+        var fd = res.fields || {}, pt = {}, cur = form();
+        if (fd.name && (!String(cur.name || '').trim() || !p)) pt.name = fd.name;
+        if (res.kind === 'passport' && fd.passport) pt.ic = fd.passport; else if (fd.ic && (slot === 'icFront' || !String(cur.ic || '').trim())) pt.ic = fd.ic;
+        if (fd.nationality && slot !== 'dl') pt.nat = fd.nationality;
+        if (slot === 'dl') { if (fd.licenceNo) pt.licenceNo = fd.licenceNo; if (fd.licenceExp) pt.licenceExp = UI.parseDate(fd.licenceExp); }
+        var out = dr.body.querySelector('#bkx-idres');
+        if (Object.keys(pt).length) { setFold(false); applyPatch(pt); if (out) out.innerHTML = UI.alert('Filled from the photo: ' + (check.filled || 'details') + '. Check them before you go on.', 'ok'); }
+        else if (out) out.innerHTML = UI.alert(res.found && res.found.length ? 'The photo was read, nothing new to fill in.' : 'The photo is saved, but nothing could be read. Type the details.', 'warn');
+      } });
+    }, function () { UI.toast('That picture could not be opened.', { tone: 'warn' }); });
   }
   function pageOf(el) { var pgEl = el && el.closest('[data-bkx-page]'); return pgEl ? +pgEl.getAttribute('data-bkx-page') : 0; }
   function goPage(n) {
-    if (!isNew || n < 1 || n > 4) return;
+    if (!isNew || n < 1 || n > 5) return;
     page = n;
     dr.body.querySelectorAll('[data-bkx-page]').forEach(function (el) { el.hidden = +el.getAttribute('data-bkx-page') !== n; });
     var st = dr.body.querySelector('.bkx-steps'); if (st) st.outerHTML = bkStepsHtml(n);
     dr.setFoot(stepFoot(n));
     var sc = dr.body.closest('.ui-drawer-b, .drawer-b') || dr.body; try { sc.scrollTop = 0; } catch (err) { /* ignore */ }
-    if (n === 2 || n === 4) recalc();
+    if (n === 1 || n === 3) recalc();
+    if (n === 5) { recalc(); drawSummary(); }
   }
   function nextPage() {
     var r = calcNow(), miss = validate(r).filter(function (m) { return pageOf(wrapOf(m[0])) === page; });
-    if (page === 2 && !miss.length && r.s && r.e && !recalc()) miss = [[r.e <= r.s ? 'end' : 'car', r.e <= r.s ? 'Rental end cannot be before rental start' : 'Not free for these dates']];
+    if (page === 1 && !miss.length && r.s && r.e && !recalc()) miss = [[r.e <= r.s ? 'end' : 'car', r.e <= r.s ? 'Rental end cannot be before rental start' : 'Not free for these dates']];
     if (miss.length) { UI.toast(miss.length === 1 ? miss[0][1] + '.' : 'Fill in the fields marked in red.', { tone: 'warn' }); showErrors(miss); return; }
     goPage(page + 1);
   }
@@ -949,14 +988,17 @@ function bkOpenBooking(code, prefill) {
     var tail2 = notes.length ? ' ' + notes.join(' ') : '';
     if (x) { DB.update('bookings', x, rec, { text: DB.actor() + ' changed booking ' + x.code }); UI.toast('Booking ' + x.code + ' updated.' + tail2, { ms: notes.length ? 6000 : 3500 }); recAfter(x.code); return true; }
     var n = Math.max.apply(0, d.bookings.map(function (z) { return z.n; }).concat([B().startNo || 0])) + 1, code2 = B().code + '-' + String(n).padStart(5, '0'), hx = function () { return Math.random().toString(16).slice(2, 10); };
-    var nb = Object.assign({ n: n, code: code2, id: code2, received: 0, agent: '', created: NOW(), inspected: false, formId: B().id.slice(0, 3) + '-' + hx(), agentToken: 'agt-' + hx(), submittedAt: rec.submitted ? NOW() : null, ip: '', agentIds: [] }, rec);
+    var nb = Object.assign({ n: n, code: code2, id: code2, received: 0, agent: '', created: NOW(), inspected: false, formId: B().id.slice(0, 3) + '-' + hx(), agentToken: 'agt-' + hx(), submittedAt: rec.submitted ? NOW() : null, ip: '', agentIds: agents.slice() }, rec);
     if (nb.submitted) nb.custSig = { typed: person.name };
     if (leadId) nb.lead = leadId;
     DB.add('bookings', nb, { text: DB.actor() + ' created booking ' + code2 + ' (' + car.plate + ')' });
     /* a booking made from a lead marks that lead as booked */
     var ld = leadId && D().leads ? byId(D().leads, leadId) : null;
     if (ld) DB.update('leads', ld, { status: 'closed', booking: code2, heldUntil: null, reason: 'Booked', closedAt: NOW() }, { where: 'Lead', text: DB.actor() + ' booked the lead of ' + (ld.name || ld.phone) + ' as ' + code2 });
-    UI.toast('Booking ' + code2 + ' created.' + tail2 + ' Send the booking form to ' + person.name + '.', { ms: 6000, action: { label: 'Send form', run: function () { bkSendForm(nb); } } });
+    /* the agents picked here get a pick-up and a return task (the task reaches their phone as a notification) */
+    if (agents.length && typeof tskMake === 'function') { try { tskMake(nb, [['start', 'pick-up', nb.start], ['end', 'return', nb.end]].map(function (w) { return { which: w[0], what: w[1], at: w[2], type: taskTypeFor(nb, w[0]), staff: agents.slice(), why: 'chosen in New booking' }; }), false); } catch (err) { console.warn(err); } }
+    if (tail2) UI.toast('Booking ' + code2 + ' created.' + tail2, { ms: 6000 });
+    setTimeout(function () { bkMadeDialog(nb); }, 120);
     recAfter(code2);
     return true;
   }
@@ -992,6 +1034,7 @@ function bkOpenBooking(code, prefill) {
       if (o && amt && (o.kind === 'place' || o.kind === 'office')) { setVal(fk, o.fee || 0); if (o.kind === 'place') UI.toast((k === 'startOpt' ? 'Delivery' : 'Return') + ' charge set to ' + UI.fmt.money(o.fee) + ' for ' + o.label.replace(/ \(RM.*$/, '') + '.', { ms: 2500 }); }
     }
     if (t.matches('[data-bkx-chk]') && t.files[0]) { bkCheckFile(t.getAttribute('data-bkx-chk'), t.files[0]); t.value = ''; }
+    if (t.matches('[data-bkx-idf]') && t.files[0]) { idPhoto(t.getAttribute('data-bkx-idf'), t.getAttribute('data-kind'), t.files[0]); t.value = ''; return; }
     if (t.matches('[data-bs-slip]')) slipUp(t);
     recalc();
     if (k === 'status' || k === 'submitted' || k === 'pay' || k === 'dep') liveRules(k);
@@ -1117,6 +1160,23 @@ function bkAsk(o) {
 }
 
 /* ---------------- send the booking form (WhatsApp message, made-up send) ---------------- */
+/* after New booking: like a bank app's receipt, with Share (the computer's or phone's share list), WhatsApp and Copy link */
+function bkMadeDialog(x) {
+  var first = x.cust.name.split(' ')[0], link = siteLink(x, '');
+  var msg = 'Hi ' + first + ', thank you for booking with ' + B().name + '.\n\nBooking ' + x.code + ': ' + carModel(x.car) + ' (' + x.car.plate + ')\n' + bkWhen(x.start) + ' to ' + bkWhen(x.end) + '\n\nPlease fill in and sign your booking form here:\n' + link;
+  var row = function (l, v2) { return '<div class="bkx-sr"><span>' + l + '</span><b>' + v2 + '</b></div>'; };
+  UI.dialog({ title: '', width: 'sm',
+    body: '<div class="bkx-made"><div class="bkx-made-ic">' + i('check') + '</div><h3>Booking made</h3><p class="b2">' + esc(x.code) + ' · ' + esc(x.cust.name) + '</p>' +
+      '<div class="bkx-made-card">' + row('Car', esc(carModel(x.car) + ' · ' + x.car.plate)) + row('Pick-up', esc(bkWhen(x.start))) + row('Return', esc(bkWhen(x.end))) + (can('bookings.see_amounts') || can('bookings.edit_amounts') ? row('Total', '<span class="num">' + UI.fmt.money(x.payable || 0) + '</span>') : '') + '</div>' +
+      '<p class="b2">Send ' + esc(first) + ' the booking form to fill in and sign.</p></div>',
+    buttons: [{ label: 'Copy link', kind: 'o', icon: 'copy', onClick: function () { UI.copy(link, { label: 'Form link copied' }); return false; } },
+      { label: 'Share', kind: 'o', icon: 'share-2', onClick: function () { if (navigator.share) { navigator.share({ title: 'Booking ' + x.code, text: msg }).catch(function () {}); } else UI.copy(msg, { label: 'Message copied' }); return false; } },
+      { label: 'Send on WhatsApp', icon: 'brand-whatsapp', onClick: function () {
+        DB.log('Sent', 'Booking', x.code, DB.actor() + ' sent the booking form of ' + x.code + ' to ' + x.cust.name + ' on WhatsApp');
+        var n2 = String(x.cust.phone || '').replace(/\D/g, ''); if (n2.charAt(0) === '0') n2 = '6' + n2;
+        window.open('https://wa.me/' + n2 + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+      } }] });
+}
 function bkSendForm(x) {
   var first = x.cust.name.split(' ')[0], link = siteLink(x, '');
   var msg = 'Hi ' + first + ', thank you for booking with ' + B().name + '. Please fill in and sign your booking form for ' + x.code + ' (' + x.car.plate + ', ' + bkWhen(x.start) + ' to ' + bkWhen(x.end) + '): ' + link;

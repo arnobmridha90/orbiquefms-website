@@ -1436,7 +1436,9 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .inp.bad .ui-dtf-show{border-color:var(--error,#d32f2f)}
 .ui-dtf-native:disabled + *,.ui-dtf-d:has(.ui-dtf-native:disabled) .ui-dtf-show{opacity:.6}
 .ui-dtf-tm{flex:0 0 128px;min-width:0}
-.ui-dtf-tm select{width:100%}
+.ui-dtf-tm select{width:100%;pointer-events:none}
+.ui-dtf-d,.ui-dtf-tm{cursor:pointer}
+.inp .ui-dtf-native{pointer-events:none}
 .ui-dtf-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
 .ui-dtf-chips .ui-fchip{height:30px}
 .ui-dtf.compact .ui-dtf-show{height:36px;font-size:14px;padding:0 10px}
@@ -1460,6 +1462,158 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .ui-srow-a.l{left:0}.ui-srow-a.r{right:0}
 .ui-srow.l .ui-srow-a.l,.ui-srow.r .ui-srow-a.r{display:grid}
 @media (hover:none){.ui-srow-a{display:none!important}}
+
+/* ---- ../../app/m/css/dtpick.css ---- */
+/* ---- date and time picker (js/dtpick.js), shared by the phone app and the computer app ---- */
+.dtp-scrim { position: fixed; inset: 0; z-index: 2000; background: rgba(10, 12, 18, .45); opacity: 0; transition: opacity .18s ease; }
+.dtp-scrim.in { opacity: 1; }
+.dtp {
+  --dtp-acc: var(--primary, var(--brand, #1E6BFF)); --dtp-on: var(--on-primary, var(--on-brand, #fff));
+  --dtp-bg: var(--paper, var(--card, #fff)); --dtp-text: var(--text, #16181D); --dtp-muted: var(--text2, var(--muted, #697080));
+  --dtp-faint: var(--text3, var(--faint, #9AA0AC)); --dtp-line: var(--divider, var(--line, #E6E8EC)); --dtp-tint: var(--primary-tint, var(--tint, #EAF1FF));
+  --dtp-soft: var(--hover, var(--bg, #F4F5F7));
+  position: fixed; z-index: 2001; background: var(--dtp-bg); color: var(--dtp-text); display: flex; flex-direction: column;
+  font-family: inherit; font-size: 15px; box-shadow: 0 10px 40px rgba(10, 12, 18, .28); overscroll-behavior: contain; -webkit-tap-highlight-color: transparent;
+}
+.dtp button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-user-select: none; user-select: none; }
+/* phone: a sheet from the bottom */
+.dtp.sheet { left: 0; right: 0; bottom: 0; max-height: 94vh; max-height: 94dvh; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); transform: translateY(100%); transition: transform .24s cubic-bezier(.2, .8, .2, 1); }
+.dtp.sheet.in { transform: translateY(0); }
+/* computer: a box in the middle */
+.dtp.wide { left: 50%; top: 50%; width: 400px; max-height: min(680px, 94vh); border-radius: 16px; transform: translate(-50%, -48%) scale(.98); opacity: 0; transition: transform .16s ease, opacity .16s ease; }
+.dtp.wide.dtp-datetime { width: 660px; }
+.dtp.wide.dtp-time { width: 360px; }
+.dtp.wide.in { transform: translate(-50%, -50%); opacity: 1; }
+.dtp-grab { width: 40px; height: 5px; border-radius: 3px; background: var(--dtp-line); margin: 8px auto 0; flex: none; }
+.dtp.wide .dtp-grab { display: none; }
+.dtp-h { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px 18px; flex: none; }
+.dtp-tt { flex: 1; font-size: 17px; font-weight: 700; }
+.dtp-x { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--dtp-muted); }
+.dtp-x:hover { background: var(--dtp-soft); }
+.dtp-sum { display: flex; gap: 8px; padding: 4px 16px 8px; flex: none; }
+.dtp-pill { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--dtp-line) !important; font-size: 16px; font-weight: 650; white-space: nowrap; overflow: hidden; }
+.dtp-pill span { overflow: hidden; text-overflow: ellipsis; }
+.dtp-pill svg { flex: none; color: var(--dtp-muted); }
+.dtp-pill.on { border-color: var(--dtp-acc) !important; background: var(--dtp-tint); }
+.dtp-pill.on svg { color: var(--dtp-acc); }
+.dtp.dtp-time .dtp-pill, .dtp.dtp-date .dtp-pill, .dtp.dtp-month .dtp-pill { cursor: default; }
+.dtp-type { display: flex; align-items: center; gap: 8px; margin: 0 16px; padding: 0 12px; height: 44px; border-radius: 12px; background: var(--dtp-soft); border: 1px solid transparent; flex: none; }
+.dtp-type:focus-within { border-color: var(--dtp-acc); background: var(--dtp-bg); }
+.dtp-type svg { flex: none; color: var(--dtp-muted); }
+.dtp-type input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--dtp-text); font: inherit; font-size: 16px; height: 100%; padding: 0; }
+.dtp-type input::placeholder { color: var(--dtp-faint); }
+.dtp-msg { min-height: 0; padding: 0 18px; font-size: 13px; color: var(--dtp-muted); flex: none; }
+.dtp-msg:not(:empty) { padding-top: 6px; }
+.dtp-msg.ok { color: var(--ok, var(--success, #138A4B)); }
+.dtp-msg.bad { color: var(--bad, var(--error-text, #C8242F)); font-weight: 600; }
+.dtp-body { display: flex; flex: 1 1 auto; min-height: 0; padding-top: 8px; }
+.dtp-day, .dtp-time, .dtp-mon { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.dtp.wide.dtp-datetime .dtp-time { flex: 0 0 250px; border-left: 1px solid var(--dtp-line); }
+.dtp.tabs .dtp-time { display: none; }
+.dtp.tabs.show-time .dtp-time { display: flex; }
+.dtp.tabs.show-time .dtp-day { display: none; }
+.dtp-chips { display: flex; gap: 6px; padding: 2px 16px 8px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.dtp-chips::-webkit-scrollbar { display: none; }
+.dtp.wide .dtp-time .dtp-chips { flex-wrap: wrap; }
+.dtp-chip { flex: none; height: 34px; padding: 0 13px; border-radius: 17px; border: 1px solid var(--dtp-line) !important; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.dtp-chip:hover { border-color: var(--dtp-acc) !important; color: var(--dtp-acc); }
+.dtp-chip:active { background: var(--dtp-tint); }
+.dtp-wd { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 12px 4px; font-size: 12px; font-weight: 700; color: var(--dtp-faint); text-align: center; flex: none; border-bottom: 1px solid var(--dtp-line); }
+.dtp-wd span { padding: 4px 0; }
+.dtp-months { overflow-y: auto; flex: 1 1 auto; height: 340px; max-height: 46vh; padding: 0 12px 10px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scroll-behavior: auto; }
+.dtp.wide .dtp-months { height: 330px; max-height: none; }
+.dtp-month { padding-top: 6px; }
+.dtp-mt { position: sticky; top: 0; z-index: 1; background: var(--dtp-bg); padding: 8px 6px 6px; font-weight: 750; font-size: 15px; }
+.dtp-mt span { color: var(--dtp-muted); font-weight: 600; }
+.dtp-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
+.dtp-d { height: 44px; border-radius: 22px; font-size: 16px; font-weight: 550; font-variant-numeric: tabular-nums; position: relative; }
+.dtp-d.we { color: var(--dtp-muted); }
+.dtp-d:hover:not(:disabled) { background: var(--dtp-soft); }
+.dtp-d.today { box-shadow: inset 0 0 0 1.5px var(--dtp-acc); color: var(--dtp-acc); font-weight: 750; }
+.dtp-d.on, .dtp-d.on:hover { background: var(--dtp-acc) !important; color: var(--dtp-on) !important; font-weight: 750; box-shadow: none; }
+.dtp-d:disabled { color: var(--dtp-faint); opacity: .45; cursor: not-allowed; text-decoration: line-through; }
+/* time wheels */
+.dtp-wheels { position: relative; display: flex; align-items: stretch; justify-content: center; gap: 4px; height: 220px; margin: 4px 16px 12px; -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); }
+.dtp-band { position: absolute; left: 0; right: 0; top: 88px; height: 44px; border-radius: 12px; background: var(--dtp-tint); pointer-events: none; }
+.dtp-wheel { position: relative; width: 76px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.dtp-wheel::-webkit-scrollbar { display: none; }
+.dtp-wheel.ap { width: 70px; }
+.dtp-pad { height: 88px; }
+.dtp-wi { display: block; width: 100%; height: 44px; scroll-snap-align: center; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--dtp-muted); transition: color .1s, transform .1s; }
+.dtp-wheel.ap .dtp-wi { font-size: 18px; }
+.dtp-wi.on { color: var(--dtp-text); font-weight: 800; transform: scale(1.08); }
+.dtp-colon { align-self: center; font-size: 24px; position: relative; z-index: 1; }
+/* months */
+.dtp-yr { display: flex; align-items: center; justify-content: space-between; padding: 0 16px 6px; }
+.dtp-yr b { font-size: 18px; }
+.dtp-ib { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; }
+.dtp-ib:hover { background: var(--dtp-soft); }
+.dtp-mgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 16px 12px; }
+.dtp-mo { height: 52px; border-radius: 12px; border: 1px solid var(--dtp-line) !important; font-weight: 650; font-size: 15px; }
+.dtp-mo.on { background: var(--dtp-acc); color: var(--dtp-on); border-color: var(--dtp-acc) !important; }
+.dtp-mo:disabled { opacity: .4; cursor: not-allowed; }
+/* footer */
+.dtp-f { display: flex; align-items: center; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--dtp-line); flex: none; }
+.dtp-sp { flex: 1; }
+.dtp-btn { height: 46px; padding: 0 20px; border-radius: 12px; font-weight: 700; font-size: 15px; }
+.dtp-btn.c { background: var(--dtp-acc); color: var(--dtp-on); min-width: 110px; }
+.dtp-btn.o { border: 1px solid var(--dtp-line) !important; }
+.dtp-btn.t { color: var(--bad, var(--error-text, #C8242F)); padding: 0 8px; }
+.dtp.wide .dtp-btn { height: 40px; }
+@media (max-height: 640px) { .dtp-months { max-height: 38vh; } .dtp-wheels { height: 176px; } .dtp-band { top: 66px; } .dtp-pad { height: 66px; } }
+@media (prefers-reduced-motion: reduce) { .dtp, .dtp-scrim { transition: none; } }
+/* any field that opens this picker shows a hand */
+.dtp-opener { cursor: pointer; }
+
+/* ---- ../../app/m/css/idcrop.css ---- */
+/* ---- ID photo editor (js/idcrop.js), shared by the phone app and the computer app ---- */
+.idc2 { position: fixed; inset: 0; z-index: 2100; background: #0B0D12; color: #fff; display: flex; flex-direction: column; font-size: 15px; opacity: 0; transition: opacity .18s ease; outline: 0;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); --idc-acc: var(--primary, var(--brand, #1E6BFF)); -webkit-tap-highlight-color: transparent; }
+.idc2.in { opacity: 1; }
+.idc2 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.idc2-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px 4px; flex: none; }
+.idc2-ib { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; flex: none; }
+.idc2-ib:hover { background: rgba(255, 255, 255, .1); }
+.idc2-tt { min-width: 0; display: flex; flex-direction: column; }
+.idc2-tt b { font-size: 17px; }
+.idc2-tt small { color: rgba(255, 255, 255, .65); font-size: 13px; }
+.idc2-kinds { display: flex; gap: 6px; padding: 6px 12px 8px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.idc2-kind { flex: none; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid rgba(255, 255, 255, .25) !important; font-size: 14px; font-weight: 600; }
+.idc2-kind.on { background: #fff; color: #0B0D12; border-color: #fff !important; }
+.idc2-stage { position: relative; flex: 1 1 auto; min-height: 220px; overflow: hidden; touch-action: none; cursor: grab; background: #05060A; }
+.idc2-stage:active { cursor: grabbing; }
+.idc2-img { position: absolute; max-width: none; transform-origin: center center; user-select: none; -webkit-user-select: none; pointer-events: none; will-change: transform; }
+.idc2-frame { position: absolute; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(5, 6, 10, .62); border: 2px solid rgba(255, 255, 255, .9); pointer-events: none; }
+.idc2-frame i { position: absolute; width: 26px; height: 26px; border: 4px solid var(--idc-acc); }
+.idc2-frame i:nth-child(1) { left: -4px; top: -4px; border-right: 0; border-bottom: 0; border-radius: 12px 0 0 0; }
+.idc2-frame i:nth-child(2) { right: -4px; top: -4px; border-left: 0; border-bottom: 0; border-radius: 0 12px 0 0; }
+.idc2-frame i:nth-child(3) { left: -4px; bottom: -4px; border-right: 0; border-top: 0; border-radius: 0 0 0 12px; }
+.idc2-frame i:nth-child(4) { right: -4px; bottom: -4px; border-left: 0; border-top: 0; border-radius: 0 0 12px 0; }
+.idc2-g1, .idc2-g2 { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255, 255, 255, .22); }
+.idc2-g1 { top: 33.3%; } .idc2-g2 { top: 66.6%; }
+.idc2-tip { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); background: rgba(0, 0, 0, .6); padding: 5px 12px; border-radius: 14px; font-size: 13px; white-space: nowrap; pointer-events: none; }
+.idc2-tools { display: flex; justify-content: center; gap: 6px; padding: 10px 12px 2px; flex: none; }
+.idc2-tool { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 74px; padding: 6px 8px; border-radius: 12px; font-size: 12px; color: rgba(255, 255, 255, .85); }
+.idc2-tool:hover, .idc2-tool:active { background: rgba(255, 255, 255, .1); }
+.idc2-sl { display: flex; flex-direction: column; gap: 4px; padding: 4px 20px 6px; flex: none; }
+.idc2-sl label { display: flex; align-items: center; gap: 10px; height: 36px; color: rgba(255, 255, 255, .75); }
+.idc2-sl input { flex: 1; accent-color: var(--idc-acc); height: 28px; }
+.idc2-deg { width: 46px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.idc2-read { margin: 4px 16px 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .08); display: flex; flex-direction: column; gap: 6px; font-size: 14px; flex: none; }
+.idc2-read span { color: rgba(255, 255, 255, .75); }
+.idc2-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+.idc2-bar i { display: block; height: 100%; background: var(--idc-acc); transition: width .2s ease; }
+.idc2-ra { display: flex; gap: 8px; }
+.idc2-foot { display: flex; gap: 10px; padding: 10px 16px 12px; flex: none; }
+.idc2-btn { height: 50px; border-radius: 14px; font-weight: 700; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; }
+.idc2-btn.sm { height: 38px; font-size: 14px; }
+.idc2-btn.o { border: 1px solid rgba(255, 255, 255, .3) !important; }
+.idc2-btn.c { flex: 1; background: var(--idc-acc); color: #fff; }
+.idc2-btn:disabled { opacity: .6; cursor: wait; }
+.idc2.busy .idc2-stage { opacity: .6; }
+@media (min-width: 900px) { .idc2 { inset: 4vh 50% auto auto; width: 760px; height: 92vh; transform: translateX(50%); border-radius: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+  .idc2::before { content: ''; position: fixed; inset: -100vh -100vw; background: rgba(5, 6, 10, .55); z-index: -1; } }
+@media (max-height: 640px) { .idc2-sl label { height: 30px; } .idc2-tools { padding-top: 4px; } .idc2-tool span { display: none; } }
 
 /* ---- pages/activity.css ---- */
 /* Activity log (builder 5) */
@@ -1852,6 +2006,32 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .bkx-page{display:flex;flex-direction:column;gap:12px;min-width:0}
 .bkx-page[hidden]{display:none}
 @media (max-width:760px){.bkx-steps li{min-width:0}.bkx-steps .bkx-stl{display:none}.bkx-steps li.on .bkx-stl{display:inline}.bkx-steps li.on{flex:3 1 0}}
+
+/* ---- new booking: ID photos, summary, booking made (15 Dec 2026) ---- */
+.bkx-idslots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.bkx-idslot{position:relative;aspect-ratio:85.6/54;border:2px dashed var(--input-border);border-radius:12px;cursor:pointer;background:var(--hover) center/cover no-repeat;display:block;overflow:hidden}
+.bkx-idslot:hover{border-color:var(--primary)}
+.bkx-idslot.has{border-style:solid;border-color:var(--primary)}
+.bkx-idslot.has .bkx-idph{opacity:0}
+.bkx-idslot.has:hover .bkx-idph{opacity:1;background:rgb(0 0 0 / .45);color:#fff}
+.bkx-idslot.has:hover .bkx-idph small{color:#fff}
+.bkx-idph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;transition:opacity .15s}
+.bkx-idph i{font-size:28px;color:var(--primary);margin-bottom:4px}
+.bkx-idph small{color:var(--text2);font-size:12.5px}
+#bkx-idres:not(:empty){margin-top:10px}
+.bkx-sr{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--divider);font-size:14px}
+.bkx-sr:first-child{border-top:0}
+.bkx-sr span{color:var(--text2)}
+.bkx-sr b{font-weight:600;text-align:right}
+.bkx-sr b small{display:block;font-weight:400;color:var(--text2)}
+.bkx-sumc .bkx-sec-h{padding:6px 8px 4px 14px}
+#bkx-summary{display:flex;flex-direction:column;gap:12px}
+.bkx-sumtot .bkx-sr{padding:12px 14px}
+.bkx-sumtot .bkx-sr b,.bkx-sumtot .bkx-sr span{font-size:17px;font-weight:700;color:var(--text)}
+.bkx-made{text-align:center}
+.bkx-made-ic{width:64px;height:64px;border-radius:32px;background:#16A34A;color:#fff;display:grid;place-items:center;margin:0 auto 10px;font-size:34px}
+.bkx-made h3{margin:0 0 2px;font-size:20px}
+.bkx-made-card{text-align:left;border:1px solid var(--divider);border-radius:12px;padding:6px 14px;margin:14px 0 10px}
 
 /* ---- pages/calendar.css ---- */
 /* Calendar (cl-) */
@@ -4950,10 +5130,730 @@ button.dsh-legi:hover{background:var(--hover)}
 .tabler-user-question{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0M6 21v-2a4 4 0 0 1 4-4h3.5m5.5 7v.01M19 19a2.003 2.003 0 0 0 .914-3.782a1.98 1.98 0 0 0-2.414.483'/%3E%3C/svg%3E");}
 .tabler-file-dollar{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cg fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M14 3v4a1 1 0 0 0 1 1h4'/%3E%3Cpath d='M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2'/%3E%3Cpath d='M14 11h-2.5a1.5 1.5 0 0 0 0 3h1a1.5 1.5 0 0 1 0 3H10m2 0v1m0-8v1'/%3E%3C/g%3E%3C/svg%3E");}
 .tabler-minus{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M5 12h14'/%3E%3C/svg%3E");}
+.tabler-share-2{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M8 9H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1m-4 5V3M9 6l3-3l3 3'/%3E%3C/svg%3E");}
 </style>
 <div id="app"></div>
 <script>
 var RULE_SVGS = ["<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"You as the only driver; a second person is crossed out\"><circle cx=\"88\" cy=\"78\" r=\"22\" fill=\"#F2F2F2\"></circle><path d=\"M50 160c4-34 20-50 38-50s34 16 38 50z\" fill=\"#F2F2F2\"></path><circle cx=\"116\" cy=\"60\" r=\"13\" fill=\"#2E9E5B\"></circle><path d=\"M110 60l4 4 8-8\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path><g class=\"vk-ghost\"><circle cx=\"172\" cy=\"88\" r=\"17\" fill=\"#6B7074\"></circle><path d=\"M144 156c3-26 15-38 28-38s25 12 28 38z\" fill=\"#6B7074\"></path></g><g class=\"vk-ban vk-fb\"><circle cx=\"172\" cy=\"118\" r=\"44\" fill=\"none\" stroke=\"#E0182F\" stroke-width=\"10\"></circle><path d=\"M141 87l62 62\" stroke=\"#E0182F\" stroke-width=\"10\" stroke-linecap=\"round\"></path></g><g class=\"vk-fine\"><rect x=\"64\" y=\"190\" width=\"112\" height=\"34\" rx=\"17\" fill=\"#2E9E5B\"></rect><text x=\"120\" y=\"213\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"15\" font-weight=\"900\" fill=\"#FFFFFF\">ONLY YOU</text></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"A damaged car with a You pay label\"><g class=\"vk-shake\"><path d=\"M72 110l18-30h60l18 30z\" fill=\"#9DA1A4\"></path><path d=\"M82 108l12-22h22v22zM124 108v-22h22l12 22z\" fill=\"#3A3D40\"></path><rect x=\"36\" y=\"106\" width=\"168\" height=\"52\" rx=\"14\" fill=\"#C9CCCE\"></rect><circle cx=\"78\" cy=\"160\" r=\"17\" fill=\"#111111\" stroke=\"#6B7074\" stroke-width=\"5\"></circle><circle cx=\"162\" cy=\"160\" r=\"17\" fill=\"#111111\" stroke=\"#6B7074\" stroke-width=\"5\"></circle><path d=\"M188 116l10 10-8 4 10 12\" fill=\"none\" stroke=\"#3A3D40\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path></g><g class=\"vk-a1 vk-fb\"><path d=\"M214 104l6 14 14 2-10 10 3 14-13-7-13 7 3-14-10-10 14-2z\" fill=\"#FFB020\"></path></g><g class=\"vk-fine\"><rect x=\"70\" y=\"194\" width=\"100\" height=\"34\" rx=\"17\" fill=\"#E0182F\"></rect><text x=\"120\" y=\"217\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"15\" font-weight=\"900\" fill=\"#FFFFFF\">YOU PAY</text></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"A lit cigarette crossed out\"><path class=\"vk-smoke\" d=\"M176 128c-8-10 8-16 0-28\" fill=\"none\" stroke=\"#9DA1A4\" stroke-width=\"5\" stroke-linecap=\"round\"></path><path class=\"vk-smoke2\" d=\"M186 124c-8-10 8-16 0-28\" fill=\"none\" stroke=\"#9DA1A4\" stroke-width=\"5\" stroke-linecap=\"round\"></path><path class=\"vk-smoke3\" d=\"M166 124c-8-10 8-16 0-28\" fill=\"none\" stroke=\"#9DA1A4\" stroke-width=\"5\" stroke-linecap=\"round\"></path><rect x=\"52\" y=\"134\" width=\"108\" height=\"20\" rx=\"4\" fill=\"#F4F1EA\"></rect><rect x=\"52\" y=\"134\" width=\"30\" height=\"20\" rx=\"4\" fill=\"#E0A05A\"></rect><rect class=\"vk-tip\" x=\"160\" y=\"134\" width=\"14\" height=\"20\" rx=\"3\" fill=\"#FF6A2B\"></rect><g class=\"vk-ban vk-fb\"><circle cx=\"120\" cy=\"120\" r=\"92\" fill=\"none\" stroke=\"#E0182F\" stroke-width=\"16\"></circle><path d=\"M55 55l130 130\" stroke=\"#E0182F\" stroke-width=\"16\" stroke-linecap=\"round\"></path></g><g class=\"vk-fine\"><rect x=\"70\" y=\"196\" width=\"100\" height=\"34\" rx=\"17\" fill=\"#E0182F\"></rect><text x=\"120\" y=\"219\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"17\" font-weight=\"900\" fill=\"#FFFFFF\">RM 200</text></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"A hand reaching for the dashcam, crossed out\"><rect x=\"102\" y=\"40\" width=\"36\" height=\"22\" rx=\"4\" fill=\"#4B5154\"></rect><rect x=\"70\" y=\"62\" width=\"100\" height=\"62\" rx=\"14\" fill=\"#3A3D40\" stroke=\"#6B7074\" stroke-width=\"3\"></rect><circle cx=\"120\" cy=\"93\" r=\"20\" fill=\"#111111\" stroke=\"#8A8F93\" stroke-width=\"4\"></circle><circle cx=\"120\" cy=\"93\" r=\"8\" fill=\"#2B4C7E\"></circle><circle class=\"vk-rec\" cx=\"154\" cy=\"74\" r=\"5\" fill=\"#E0182F\"></circle><g class=\"vk-hand\"><path d=\"M126 132v-30a8 8 0 0 1 16 0v22l18 4a10 10 0 0 1 8 11l-4 28a12 12 0 0 1-12 10h-26a12 12 0 0 1-10-6l-14-24a8 8 0 0 1 12-10z\" fill=\"#F2C9A5\" stroke=\"#C9996F\" stroke-width=\"2\"></path></g><g class=\"vk-ban vk-fb\"><circle cx=\"120\" cy=\"120\" r=\"92\" fill=\"none\" stroke=\"#E0182F\" stroke-width=\"16\"></circle><path d=\"M55 55l130 130\" stroke=\"#E0182F\" stroke-width=\"16\" stroke-linecap=\"round\"></path></g><g class=\"vk-fine\"><rect x=\"70\" y=\"196\" width=\"100\" height=\"34\" rx=\"17\" fill=\"#E0182F\"></rect><text x=\"120\" y=\"219\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"17\" font-weight=\"900\" fill=\"#FFFFFF\">RM 200</text></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"A car key falling, with an RM 600 label\"><path d=\"M40 176h160\" stroke=\"#4B5154\" stroke-width=\"4\" stroke-linecap=\"round\"></path><g class=\"vk-key vk-fb\"><rect x=\"74\" y=\"70\" width=\"56\" height=\"74\" rx=\"22\" fill=\"#3A3D40\" stroke=\"#8A8F93\" stroke-width=\"3\"></rect><circle cx=\"102\" cy=\"94\" r=\"8\" fill=\"#E0182F\"></circle><rect x=\"92\" y=\"110\" width=\"20\" height=\"10\" rx=\"3\" fill=\"#6B7074\"></rect><rect x=\"92\" y=\"124\" width=\"20\" height=\"10\" rx=\"3\" fill=\"#6B7074\"></rect><path d=\"M130 100h54v14h-10v10h-10v-10h-34z\" fill=\"#C9CCCE\"></path><circle cx=\"80\" cy=\"64\" r=\"9\" fill=\"none\" stroke=\"#C9CCCE\" stroke-width=\"4\"></circle></g><g class=\"vk-fine\"><rect x=\"70\" y=\"196\" width=\"100\" height=\"34\" rx=\"17\" fill=\"#E0182F\"></rect><text x=\"120\" y=\"219\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"17\" font-weight=\"900\" fill=\"#FFFFFF\">RM 600</text></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"Racing flag, delivery box and ride-hailing pin, crossed out\"><g class=\"vk-a1 vk-fb\"><path d=\"M48 88v56\" stroke=\"#F2F2F2\" stroke-width=\"4\" stroke-linecap=\"round\"></path><rect x=\"50\" y=\"88\" width=\"36\" height=\"24\" fill=\"#F2F2F2\"></rect><path d=\"M50 88h9v6h-9zM68 88h9v6h-9zM59 94h9v6h-9zM77 94h9v6h-9zM50 100h9v6h-9zM68 100h9v6h-9zM59 106h9v6h-9zM77 106h9v6h-9z\" fill=\"#111111\"></path></g><g class=\"vk-a2 vk-fb\"><path d=\"M100 104l20-10 20 10v26l-20 10-20-10z\" fill=\"#C98A4B\"></path><path d=\"M100 104l20 10 20-10M120 114v26\" fill=\"none\" stroke=\"#8C5A2B\" stroke-width=\"3\" stroke-linejoin=\"round\"></path></g><g class=\"vk-a3 vk-fb\"><path d=\"M176 140c-14-18-22-28-22-40a22 22 0 0 1 44 0c0 12-8 22-22 40z\" fill=\"#2E9E5B\"></path><circle cx=\"176\" cy=\"100\" r=\"8\" fill=\"#201F1E\"></circle></g><g class=\"vk-ban vk-fb\"><circle cx=\"120\" cy=\"116\" r=\"96\" fill=\"none\" stroke=\"#E0182F\" stroke-width=\"14\"></circle><path d=\"M52 48l136 136\" stroke=\"#E0182F\" stroke-width=\"14\" stroke-linecap=\"round\"></path></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"A clock with an RM 20 per hour label\"><circle cx=\"120\" cy=\"112\" r=\"78\" fill=\"#2C2E30\" stroke=\"#F2F2F2\" stroke-width=\"6\"></circle><g stroke=\"#C9CCCE\" stroke-width=\"4\" stroke-linecap=\"round\"><path d=\"M120 44v10M120 170v10M52 112h10M178 112h10\"></path></g><g class=\"vk-hour\"><path d=\"M120 112V74\" stroke=\"#F2F2F2\" stroke-width=\"7\" stroke-linecap=\"round\"></path></g><g class=\"vk-min\"><path d=\"M120 112V54\" stroke=\"#E0182F\" stroke-width=\"5\" stroke-linecap=\"round\"></path></g><circle cx=\"120\" cy=\"112\" r=\"8\" fill=\"#F2F2F2\"></circle><g class=\"vk-fine\"><rect x=\"56\" y=\"196\" width=\"128\" height=\"34\" rx=\"17\" fill=\"#E0182F\"></rect><text x=\"120\" y=\"219\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"15\" font-weight=\"900\" fill=\"#FFFFFF\">RM 20 / HOUR</text></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"A car stopping at a border barrier\"><path d=\"M10 176h220\" stroke=\"#4B5154\" stroke-width=\"4\"></path><path d=\"M20 190h30M70 190h30M120 190h30M170 190h30\" stroke=\"#6B7074\" stroke-width=\"3\" stroke-linecap=\"round\"></path><rect x=\"190\" y=\"96\" width=\"10\" height=\"80\" rx=\"3\" fill=\"#C9CCCE\"></rect><rect x=\"132\" y=\"104\" width=\"62\" height=\"12\" rx=\"4\" fill=\"#F2F2F2\"></rect><path d=\"M140 104h10v12h-10zM160 104h10v12h-10zM180 104h10v12h-10z\" fill=\"#E0182F\"></path><g class=\"vk-drive\"><path d=\"M58 140l12-18h40l12 18z\" fill=\"#9DA1A4\"></path><rect x=\"40\" y=\"138\" width=\"92\" height=\"30\" rx=\"9\" fill=\"#E0182F\"></rect><circle cx=\"64\" cy=\"170\" r=\"10\" fill=\"#111111\" stroke=\"#6B7074\" stroke-width=\"4\"></circle><circle cx=\"110\" cy=\"170\" r=\"10\" fill=\"#111111\" stroke=\"#6B7074\" stroke-width=\"4\"></circle></g><g class=\"vk-fine\"><rect x=\"40\" y=\"30\" width=\"160\" height=\"34\" rx=\"17\" fill=\"#2E9E5B\"></rect><text x=\"120\" y=\"53\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"14\" font-weight=\"900\" fill=\"#FFFFFF\">MALAYSIA ONLY</text></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"A blinking warning sign and a ringing phone\"><g class=\"vk-blink\"><path d=\"M74 48l50 88H24z\" fill=\"#FFB020\" stroke=\"#FFB020\" stroke-width=\"8\" stroke-linejoin=\"round\"></path><path d=\"M74 78v28\" stroke=\"#201F1E\" stroke-width=\"8\" stroke-linecap=\"round\"></path><circle cx=\"74\" cy=\"120\" r=\"5\" fill=\"#201F1E\"></circle></g><rect x=\"142\" y=\"70\" width=\"58\" height=\"104\" rx=\"12\" fill=\"#2C2E30\" stroke=\"#C9CCCE\" stroke-width=\"4\"></rect><rect x=\"150\" y=\"84\" width=\"42\" height=\"70\" rx=\"4\" fill=\"#2E9E5B\"></rect><path d=\"M162 112c4 8 10 14 18 18l5-5 8 4-2 8c-16 0-34-18-34-34l8-2 4 8z\" fill=\"#FFFFFF\"></path><path class=\"vk-wave vk-fb\" d=\"M210 92a24 24 0 0 1 0 60\" fill=\"none\" stroke=\"#2E9E5B\" stroke-width=\"5\" stroke-linecap=\"round\"></path><path class=\"vk-wave2 vk-fb\" d=\"M222 80a40 40 0 0 1 0 84\" fill=\"none\" stroke=\"#2E9E5B\" stroke-width=\"5\" stroke-linecap=\"round\"></path><g class=\"vk-fine\"><rect x=\"50\" y=\"194\" width=\"140\" height=\"34\" rx=\"17\" fill=\"#2E9E5B\"></rect><text x=\"120\" y=\"217\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"15\" font-weight=\"900\" fill=\"#FFFFFF\">CALL US</text></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"A fuel gauge returning to the same level\"><path d=\"M40 150a80 80 0 0 1 160 0\" fill=\"none\" stroke=\"#3A3D40\" stroke-width=\"18\" stroke-linecap=\"round\"></path><path d=\"M40 150a80 80 0 0 1 108-75\" fill=\"none\" stroke=\"#2E9E5B\" stroke-width=\"18\" stroke-linecap=\"round\"></path><text x=\"40\" y=\"186\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"18\" font-weight=\"800\" fill=\"#C9CCCE\">E</text><text x=\"200\" y=\"186\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"18\" font-weight=\"800\" fill=\"#C9CCCE\">F</text><path d=\"M150 60l8-14\" stroke=\"#FFFFFF\" stroke-width=\"4\" stroke-linecap=\"round\"></path><text x=\"166\" y=\"44\" font-family=\"Raleway, sans-serif\" font-size=\"12\" font-weight=\"800\" fill=\"#FFFFFF\">pick-up</text><g class=\"vk-needle\"><path d=\"M120 150L120 82\" stroke=\"#E0182F\" stroke-width=\"6\" stroke-linecap=\"round\"></path></g><circle cx=\"120\" cy=\"150\" r=\"12\" fill=\"#F2F2F2\"></circle><g class=\"vk-fine\"><rect x=\"58\" y=\"196\" width=\"124\" height=\"34\" rx=\"17\" fill=\"#2E9E5B\"></rect><text x=\"120\" y=\"219\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"15\" font-weight=\"900\" fill=\"#FFFFFF\">SAME LEVEL</text></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"Coins from a toll card, crossed out, and a lost card charge of RM 10\"><rect x=\"56\" y=\"40\" width=\"128\" height=\"80\" rx=\"12\" fill=\"#1F5FBF\"></rect><rect x=\"72\" y=\"60\" width=\"26\" height=\"20\" rx=\"4\" fill=\"#E9C46A\"></rect><text x=\"72\" y=\"106\" font-family=\"Raleway, sans-serif\" font-size=\"13\" font-weight=\"800\" fill=\"#FFFFFF\">TOLL CARD</text><g class=\"vk-coin\"><circle cx=\"104\" cy=\"142\" r=\"13\" fill=\"#E9C46A\" stroke=\"#B88A2E\" stroke-width=\"3\"></circle><text x=\"104\" y=\"147\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"12\" font-weight=\"900\" fill=\"#7A5A16\">RM</text></g><g class=\"vk-coin2\"><circle cx=\"138\" cy=\"142\" r=\"13\" fill=\"#E9C46A\" stroke=\"#B88A2E\" stroke-width=\"3\"></circle><text x=\"138\" y=\"147\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"12\" font-weight=\"900\" fill=\"#7A5A16\">RM</text></g><g class=\"vk-ban vk-fb\"><circle cx=\"120\" cy=\"104\" r=\"80\" fill=\"none\" stroke=\"#E0182F\" stroke-width=\"14\"></circle><path d=\"M63 47l114 114\" stroke=\"#E0182F\" stroke-width=\"14\" stroke-linecap=\"round\"></path></g><g class=\"vk-fine\"><rect x=\"46\" y=\"196\" width=\"148\" height=\"34\" rx=\"17\" fill=\"#E0182F\"></rect><text x=\"120\" y=\"219\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"14\" font-weight=\"900\" fill=\"#FFFFFF\">LOST CARD RM 10</text></g></svg>", "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 240 240\" role=\"img\" aria-label=\"A traffic summons stamped You pay\"><g class=\"vk-ticket vk-fb\"><rect x=\"58\" y=\"36\" width=\"124\" height=\"160\" rx=\"8\" fill=\"#F4F1EA\"></rect><rect x=\"58\" y=\"36\" width=\"124\" height=\"30\" rx=\"8\" fill=\"#D8A31A\"></rect><text x=\"120\" y=\"57\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"14\" font-weight=\"900\" fill=\"#201F1E\">SAMAN</text><path d=\"M74 86h92M74 104h70M74 122h84M74 140h56\" stroke=\"#9DA1A4\" stroke-width=\"5\" stroke-linecap=\"round\"></path><text x=\"74\" y=\"178\" font-family=\"Raleway, sans-serif\" font-size=\"18\" font-weight=\"900\" fill=\"#201F1E\">RM ___</text></g><g class=\"vk-ban vk-fb\"><rect x=\"96\" y=\"120\" width=\"120\" height=\"44\" rx=\"8\" fill=\"none\" stroke=\"#E0182F\" stroke-width=\"5\" transform=\"rotate(-12 156 142)\"></rect><text x=\"156\" y=\"150\" text-anchor=\"middle\" font-family=\"Raleway, sans-serif\" font-size=\"20\" font-weight=\"900\" fill=\"#E0182F\" transform=\"rotate(-12 156 142)\">YOU PAY</text></g></svg>"];
+/* ---- ../../app/m/js/dtpick.js ---- */
+/* ---------------- DATE AND TIME PICKER (shared by the phone app and the computer app) ----------------
+   One picker for every date, time and month field: a calendar of months you scroll up and down, time wheels you
+   spin (hours, minutes, AM / PM), quick chips, and a box where you can just type ("16/12 3pm", "tomorrow 10am", "fri").
+   On a phone it is a sheet from the bottom (day and time on two tabs); on a computer a box in the middle with both side by side.
+
+   DTPick.open({mode: 'date' | 'time' | 'datetime' | 'month', value: Date | null, min: Date, max: Date, step: minutes (5),
+     title, clearable, tab: 'day' | 'time', onPick(Date | null), onCancel()})
+   DTPick.parse(text, mode, {min, max}) -> Date | null   (what the type box understands)
+   DTPick.fmtDate(d) 'Wed 16 Dec 2026', DTPick.fmtTime(d) '3:00 PM'
+   No other file is needed: no globals of either app are used. */
+var DTPick = (function () {
+  var MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var MOL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var DAYMS = 864e5, ITEM = 44;
+  var cur = null; /* the open picker */
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function sod(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function sameDay(a, b) { return !!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+  function fmtDate(d) { return d ? WD[d.getDay()] + ' ' + d.getDate() + ' ' + MO[d.getMonth()] + ' ' + d.getFullYear() : ''; }
+  function fmtTime(d) { if (!d) return ''; var h = d.getHours(); return (h % 12 || 12) + ':' + pad(d.getMinutes()) + ' ' + (h < 12 ? 'AM' : 'PM'); }
+  function fmtMonth(d) { return d ? MOL[d.getMonth()] + ' ' + d.getFullYear() : ''; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var ICON = {
+    x: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
+    kb: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>',
+    l: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
+    r: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'
+  };
+
+  /* ---------- typing ---------- */
+  var MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 };
+  var DAYS = { sun: 0, mon: 1, tue: 2, tues: 2, wed: 3, thu: 4, thur: 4, thurs: 4, fri: 5, sat: 6 };
+  function monthOf(w) { w = String(w || '').toLowerCase(); if (w.length < 3) return -1; var k = w.slice(0, 4) === 'sept' ? 'sept' : w.slice(0, 3); return MONTHS[k] != null && (MOL[MONTHS[k]].toLowerCase().indexOf(w) === 0 || w === 'sept') ? MONTHS[k] : -1; }
+  function dayOf(w) { w = String(w || '').toLowerCase(); for (var k in DAYS) if (w.indexOf(k) === 0 && WD[DAYS[k]].toLowerCase().slice(0, 3) === w.slice(0, 3)) return DAYS[k]; return -1; }
+  function real(y, m, d) { var x = new Date(y, m, d); return x.getFullYear() === y && x.getMonth() === m && x.getDate() === d ? x : null; }
+  /* a day with no year: this year, or next year when that is long past (or the year before when it would be after max) */
+  function guessYear(m, d, o) {
+    var now = new Date(), y = now.getFullYear(), x = real(y, m, d) || real(y + 1, m, d); if (!x) return null;
+    if (x < new Date(sod(now).getTime() - 90 * DAYMS)) x = real(y + 1, m, d) || x;
+    if (o && o.max && x > o.max) x = real(x.getFullYear() - 1, m, d) || x;
+    if (o && o.min && x < sod(o.min)) x = real(x.getFullYear() + 1, m, d) || x;
+    return x;
+  }
+  function takeTime(s, mode) {
+    var m, h, mi = 0, ap = '';
+    /* 3pm, 3 pm, 3:30pm, 3.30 pm, 15:30, 10a, noon, midnight */
+    if ((m = s.match(/\b(noon|midday)\b/))) return { h: 12, m: 0, rest: s.replace(m[0], ' ') };
+    if ((m = s.match(/\bmidnight\b/))) return { h: 0, m: 0, rest: s.replace(m[0], ' ') };
+    m = s.match(/(^|[^\d\/.-])(\d{1,2})[:h](\d{2})\s*(a\.?m?\.?|p\.?m?\.?)?(?=$|[^a-z])/) || s.match(/(^|[^\d\/-])(\d{1,2})(?:\.(\d{2}))?\s*(a\.?m?\.?|p\.?m?\.?)(?=$|[^a-z])/);
+    if (!m && (mode === 'time')) m = s.match(/^()(\d{1,2})(\d{2})?\s*(a\.?m?\.?|p\.?m?\.?)?$/);
+    if (!m && (mode === 'time')) m = s.match(/^()(\d{1,2})[.](\d{2})$/);
+    if (!m) return null;
+    h = +m[2]; mi = m[3] ? +m[3] : 0; ap = (m[4] || '').charAt(0);
+    if (mode === 'time' && !m[3] && /^\d{3,4}$/.test(s.trim())) { var t = s.trim(); h = +t.slice(0, t.length - 2); mi = +t.slice(-2); }
+    if (mi > 59 || h > 24 || (ap && (h < 1 || h > 12))) return null;
+    if (ap === 'p' && h < 12) h += 12; if (ap === 'a' && h === 12) h = 0; if (h === 24) h = 0;
+    return { h: h, m: mi, rest: s.replace(m[0], m[1] || ' ') };
+  }
+  function takeDate(s, o) {
+    s = s.replace(/[,]+/g, ' ').replace(/\s+/g, ' ').trim(); if (!s) return null;
+    var now = sod(new Date()), m, x;
+    if (/^(today|tdy|now|td)$/.test(s)) return now;
+    if (/^(tomorrow|tmr|tmrw|tomoro|tomorow|tml|esok)$/.test(s)) return new Date(now.getTime() + DAYMS);
+    if (/^(yesterday|ytd|semalam)$/.test(s)) return new Date(now.getTime() - DAYMS);
+    if ((m = s.match(/^(?:in\s+|\+)\s*(\d{1,3})\s*(d|day|days|w|wk|week|weeks|m|mo|month|months)?$/))) {
+      var n = +m[1], u = (m[2] || 'd').charAt(0); x = new Date(now);
+      if (u === 'w') x.setDate(x.getDate() + 7 * n); else if (u === 'm') x.setMonth(x.getMonth() + n); else x.setDate(x.getDate() + n);
+      return x;
+    }
+    if ((m = s.match(/^(next |this )?([a-z]{3,9})$/)) && dayOf(m[2]) >= 0) {
+      var wd = dayOf(m[2]), add = (wd - now.getDay() + 7) % 7; if (m[1] === 'next ' && add === 0) add = 7; if (m[1] === 'next ' && add > 0 && add < 7 && false) add += 7;
+      return new Date(now.getTime() + add * DAYMS);
+    }
+    s = s.replace(/^(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*\s+/, ''); /* "Wed 16 Dec" */
+    if ((m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/))) return real(+m[1], +m[2] - 1, +m[3]);
+    if ((m = s.match(/^(\d{1,2})[-\/.\s](\d{1,2})(?:[-\/.\s](\d{2}|\d{4}))?$/))) {
+      if (!m[3]) return guessYear(+m[2] - 1, +m[1], o);
+      var y = +m[3]; if (y < 100) y += 2000; return real(y, +m[2] - 1, +m[1]);
+    }
+    if ((m = s.match(/^(\d{1,2})(?:st|nd|rd|th)?\s*(?:of\s+)?([a-z]{3,9})\.?(?:\s+(\d{2}|\d{4}))?$/)) && monthOf(m[2]) >= 0) {
+      if (!m[3]) return guessYear(monthOf(m[2]), +m[1], o); var y2 = +m[3]; if (y2 < 100) y2 += 2000; return real(y2, monthOf(m[2]), +m[1]);
+    }
+    if ((m = s.match(/^([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(\d{2}|\d{4}))?$/)) && monthOf(m[1]) >= 0) {
+      if (!m[3]) return guessYear(monthOf(m[1]), +m[2], o); var y3 = +m[3]; if (y3 < 100) y3 += 2000; return real(y3, monthOf(m[1]), +m[2]);
+    }
+    if ((m = s.match(/^(\d{8})$/))) { var t = m[1]; return real(+t.slice(4), +t.slice(2, 4) - 1, +t.slice(0, 2)); } /* 16122026 */
+    if ((m = s.match(/^(\d{1,2})(?:st|nd|rd|th)?$/))) { /* just a day of the month: this month, or next when it has passed */
+      var dd = +m[1], c1 = real(now.getFullYear(), now.getMonth(), dd);
+      if (c1 && c1 >= now) return c1; var nm = new Date(now.getFullYear(), now.getMonth() + 1, 1); return real(nm.getFullYear(), nm.getMonth(), dd);
+    }
+    return null;
+  }
+  function takeMonth(s) {
+    var m, now = new Date();
+    if ((m = s.match(/^([a-z]{3,9})\.?\s*(\d{2}|\d{4})?$/)) && monthOf(m[1]) >= 0) { var y = m[2] ? +m[2] : now.getFullYear(); if (y < 100) y += 2000; return new Date(y, monthOf(m[1]), 1); }
+    if ((m = s.match(/^(\d{1,2})[-\/.\s](\d{2}|\d{4})$/))) { var y2 = +m[2]; if (y2 < 100) y2 += 2000; return +m[1] >= 1 && +m[1] <= 12 ? new Date(y2, +m[1] - 1, 1) : null; }
+    if ((m = s.match(/^(\d{4})[-\/.](\d{1,2})$/))) return +m[2] >= 1 && +m[2] <= 12 ? new Date(+m[1], +m[2] - 1, 1) : null;
+    return null;
+  }
+  /* -> Date or null. ref: the value now (a typed time keeps its day, a typed day keeps its time) */
+  function parse(text, mode, o) {
+    o = o || {}; var s = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim(); if (!s) return null;
+    var ref = o.ref || null;
+    if (mode === 'month') return takeMonth(s);
+    if (mode === 'time') { var t0 = takeTime(s, 'time'); if (!t0 || t0.rest.trim()) return null; var b = ref ? new Date(ref) : new Date(2026, 0, 1); b.setHours(t0.h, t0.m, 0, 0); return b; }
+    var tm = mode === 'datetime' ? takeTime(s, 'datetime') : null, rest = tm ? tm.rest : s, d;
+    rest = rest.replace(/\b(at|on)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!rest) { if (!tm) return null; d = ref ? sod(ref) : sod(new Date()); }
+    else { d = takeDate(rest, o); if (!d) return null; }
+    if (mode === 'datetime') {
+      if (tm) d.setHours(tm.h, tm.m, 0, 0); else if (ref) d.setHours(ref.getHours(), ref.getMinutes(), 0, 0); else d.setHours(10, 0, 0, 0);
+    }
+    return d;
+  }
+
+  /* ---------- the picker ---------- */
+  function isWide() { return window.matchMedia && window.matchMedia('(min-width: 760px) and (min-height: 560px)').matches; }
+  function touchy() { return window.matchMedia && window.matchMedia('(pointer: coarse)').matches; }
+
+  function open(o) {
+    o = o || {};
+    if (cur) close(false);
+    var mode = o.mode || 'date', step = Math.max(1, Math.min(30, o.step || 5));
+    var min = o.min ? new Date(o.min) : null, max = o.max ? new Date(o.max) : null;
+    if (min && isNaN(min)) min = null; if (max && isNaN(max)) max = null;
+    var val = o.value ? new Date(o.value) : null; if (val && isNaN(val)) val = null;
+    var had = !!val;
+    if (!val) { val = new Date(); if (mode === 'datetime' || mode === 'time') { val.setMinutes(Math.ceil(val.getMinutes() / step) * step, 0, 0); } else val = sod(val); }
+    if (mode === 'date') val = sod(val);
+    if (mode === 'month') val = new Date(val.getFullYear(), val.getMonth(), 1);
+    var st = { mode: mode, val: val, had: had, min: min, max: max, step: step, tab: o.tab === 'time' && mode === 'datetime' ? 'time' : (mode === 'time' ? 'time' : 'day'), o: o, wide: isWide() };
+    var title = o.title || (mode === 'time' ? 'Pick a time' : mode === 'month' ? 'Pick a month' : mode === 'datetime' ? 'Pick a day and time' : 'Pick a day');
+    var ph = mode === 'time' ? 'Type a time: 3pm, 15:30, 930am' : mode === 'month' ? 'Type a month: Dec 2026, 12/26' : mode === 'datetime' ? 'Type it: 16/12 3pm, tomorrow 10am, fri 9am' : 'Type a day: 16/12, 16 Dec 2026, tomorrow';
+    var scrim = document.createElement('div'); scrim.className = 'dtp-scrim';
+    var el = document.createElement('div');
+    el.className = 'dtp dtp-' + mode + (st.wide ? ' wide' : ' sheet') + (mode === 'datetime' && !st.wide ? ' tabs' : '');
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
+    var dayChips = mode === 'date' || mode === 'datetime' ? [['Today', 0], ['Tomorrow', 1], ['In 2 days', 2], ['Next week', 7]].concat(o.chips || []) : [];
+    var timeChips = mode === 'time' || mode === 'datetime' ? [['Now', 'now'], ['9 AM', 540], ['10 AM', 600], ['12 PM', 720], ['3 PM', 900], ['6 PM', 1080], ['9 PM', 1260]] : [];
+    el.innerHTML =
+      '<div class="dtp-grab" aria-hidden="true"></div>' +
+      '<div class="dtp-h"><b class="dtp-tt">' + esc(title) + '</b><button type="button" class="dtp-x" data-dtp="cancel" aria-label="Close">' + ICON.x + '</button></div>' +
+      '<div class="dtp-sum">' +
+        (mode === 'date' || mode === 'datetime' ? '<button type="button" class="dtp-pill" data-dtp-tab="day">' + ICON.cal + '<span data-dtp-show="day"></span></button>' : '') +
+        (mode === 'time' || mode === 'datetime' ? '<button type="button" class="dtp-pill" data-dtp-tab="time">' + ICON.clock + '<span data-dtp-show="time"></span></button>' : '') +
+        (mode === 'month' ? '<span class="dtp-pill on">' + ICON.cal + '<span data-dtp-show="month"></span></span>' : '') +
+      '</div>' +
+      '<label class="dtp-type">' + ICON.kb + '<input type="text" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="' + esc(ph) + '" aria-label="Type it"></label>' +
+      '<div class="dtp-msg" aria-live="polite"></div>' +
+      '<div class="dtp-body">' +
+        (mode === 'date' || mode === 'datetime' ? '<div class="dtp-day">' + (dayChips.length ? '<div class="dtp-chips">' + dayChips.map(function (c, k) { return '<button type="button" class="dtp-chip" data-dtp-dc="' + k + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' : '') +
+          '<div class="dtp-wd">' + WD.map(function (w) { return '<span>' + w.charAt(0) + '</span>'; }).join('') + '</div><div class="dtp-months" tabindex="-1"></div></div>' : '') +
+        (mode === 'time' || mode === 'datetime' ? '<div class="dtp-time"><div class="dtp-chips">' + timeChips.map(function (c, k) { return '<button type="button" class="dtp-chip" data-dtp-tc="' + k + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' +
+          '<div class="dtp-wheels"><div class="dtp-band" aria-hidden="true"></div><div class="dtp-wheel" data-w="h" aria-label="Hour"></div><b class="dtp-colon">:</b><div class="dtp-wheel" data-w="m" aria-label="Minutes"></div><div class="dtp-wheel ap" data-w="a" aria-label="AM or PM"></div></div></div>' : '') +
+        (mode === 'month' ? '<div class="dtp-mon"><div class="dtp-yr"><button type="button" class="dtp-ib" data-dtp-y="-1" aria-label="Year before">' + ICON.l + '</button><b data-dtp-year></b><button type="button" class="dtp-ib" data-dtp-y="1" aria-label="Next year">' + ICON.r + '</button></div><div class="dtp-mgrid"></div></div>' : '') +
+      '</div>' +
+      '<div class="dtp-f">' + (o.clearable ? '<button type="button" class="dtp-btn t" data-dtp="clear">Clear</button>' : '') + '<span class="dtp-sp"></span><button type="button" class="dtp-btn o" data-dtp="cancel">Cancel</button><button type="button" class="dtp-btn c" data-dtp="done">Done</button></div>';
+    document.body.appendChild(scrim); document.body.appendChild(el);
+    cur = { el: el, scrim: scrim, st: st, prevFocus: document.activeElement };
+    requestAnimationFrame(function () { scrim.classList.add('in'); el.classList.add('in'); });
+
+    var typeInp = el.querySelector('.dtp-type input'), msg = el.querySelector('.dtp-msg');
+    var monthsEl = el.querySelector('.dtp-months'), range = null;
+
+    /* ----- the summary pills ----- */
+    function paintSum() {
+      var d = st.val, s;
+      if ((s = el.querySelector('[data-dtp-show="day"]'))) s.textContent = fmtDate(d);
+      if ((s = el.querySelector('[data-dtp-show="time"]'))) s.textContent = fmtTime(d);
+      if ((s = el.querySelector('[data-dtp-show="month"]'))) s.textContent = fmtMonth(d);
+      [].forEach.call(el.querySelectorAll('[data-dtp-tab]'), function (b) { b.classList.toggle('on', mode !== 'datetime' || st.wide || b.getAttribute('data-dtp-tab') === st.tab); });
+      el.classList.toggle('show-time', st.tab === 'time');
+    }
+    function outOfRange(d) {
+      if (!d) return '';
+      if (mode === 'month') { if (min && (d.getFullYear() * 12 + d.getMonth()) < (min.getFullYear() * 12 + min.getMonth())) return 'Too early: the first allowed month is ' + fmtMonth(min) + '.'; if (max && (d.getFullYear() * 12 + d.getMonth()) > (max.getFullYear() * 12 + max.getMonth())) return 'Too late: the last allowed month is ' + fmtMonth(max) + '.'; return ''; }
+      if (mode === 'time') return '';
+      if (mode === 'date') { if (min && d < sod(min)) return 'Too early: the first allowed day is ' + fmtDate(min) + '.'; if (max && d > sod(max)) return 'Too late: the last allowed day is ' + fmtDate(max) + '.'; return ''; }
+      if (min && d < min) return 'Too early: the earliest is ' + fmtDate(min) + ', ' + fmtTime(min) + '.';
+      if (max && d > max) return 'Too late: the latest is ' + fmtDate(max) + ', ' + fmtTime(max) + '.';
+      return '';
+    }
+    function dayOff(d) { return (min && d < sod(min)) || (max && d > sod(max)); }
+
+    /* ----- calendar: months in one long list, more added as you scroll ----- */
+    function idx(d) { return d.getFullYear() * 12 + d.getMonth(); }
+    function monthHtml(i) {
+      var y = Math.floor(i / 12), m = i % 12, first = new Date(y, m, 1), lead = first.getDay(), n = new Date(y, m + 1, 0).getDate(), today = sod(new Date());
+      var h = '<div class="dtp-month" data-i="' + i + '"><div class="dtp-mt">' + MOL[m] + ' <span>' + y + '</span></div><div class="dtp-grid">';
+      for (var k = 0; k < lead; k++) h += '<span></span>';
+      for (var dd = 1; dd <= n; dd++) {
+        var x = new Date(y, m, dd), off = dayOff(x);
+        h += '<button type="button" class="dtp-d' + (sameDay(x, today) ? ' today' : '') + (sameDay(x, st.val) ? ' on' : '') + (x.getDay() === 0 || x.getDay() === 6 ? ' we' : '') + '" data-d="' + y + '-' + (m + 1) + '-' + dd + '"' + (off ? ' disabled' : '') + ' aria-label="' + fmtDate(x) + '">' + dd + '</button>';
+      }
+      return h + '</div></div>';
+    }
+    var lo = 1900 * 12, hi = 2100 * 12;
+    if (min) lo = Math.max(lo, idx(min)); if (max) hi = Math.min(hi, idx(max));
+    function buildMonths() {
+      if (!monthsEl) return;
+      var c = idx(st.val); c = Math.max(lo, Math.min(hi, c));
+      range = { a: Math.max(lo, c - 3), b: Math.min(hi, c + 9) };
+      var h = ''; for (var i = range.a; i <= range.b; i++) h += monthHtml(i);
+      monthsEl.innerHTML = h;
+      jumpTo(c, false);
+    }
+    function jumpTo(i, smooth) {
+      if (!monthsEl) return;
+      if (i < range.a || i > range.b) { range.a = Math.max(lo, Math.min(range.a, i - 2)); range.b = Math.min(hi, Math.max(range.b, i + 3)); var h = ''; for (var k = range.a; k <= range.b; k++) h += monthHtml(k); monthsEl.innerHTML = h; }
+      var m = monthsEl.querySelector('[data-i="' + i + '"]'); if (!m) return;
+      var top = m.offsetTop - monthsEl.offsetTop;
+      if (smooth && monthsEl.scrollTo) monthsEl.scrollTo({ top: top, behavior: 'smooth' }); else monthsEl.scrollTop = top;
+    }
+    function grow() {
+      if (!monthsEl || !range) return;
+      var t = monthsEl.scrollTop;
+      if (t < 260 && range.a > lo) {
+        var add = Math.min(6, range.a - lo), h = ''; for (var i = range.a - add; i < range.a; i++) h += monthHtml(i);
+        var before = monthsEl.scrollHeight; monthsEl.insertAdjacentHTML('afterbegin', h); range.a -= add; monthsEl.scrollTop = t + (monthsEl.scrollHeight - before);
+      }
+      if (monthsEl.scrollHeight - t - monthsEl.clientHeight < 300 && range.b < hi) {
+        var add2 = Math.min(6, hi - range.b), h2 = ''; for (var j = range.b + 1; j <= range.b + add2; j++) h2 += monthHtml(j);
+        monthsEl.insertAdjacentHTML('beforeend', h2); range.b += add2;
+      }
+    }
+    function markDay() {
+      if (!monthsEl) return;
+      [].forEach.call(monthsEl.querySelectorAll('.dtp-d.on'), function (b) { b.classList.remove('on'); });
+      var b = monthsEl.querySelector('[data-d="' + st.val.getFullYear() + '-' + (st.val.getMonth() + 1) + '-' + st.val.getDate() + '"]'); if (b) b.classList.add('on');
+    }
+    if (monthsEl) {
+      var gt = null; monthsEl.addEventListener('scroll', function () { if (!gt) gt = setTimeout(function () { gt = null; grow(); }, 40); }, { passive: true });
+      monthsEl.addEventListener('click', function (ev) {
+        var b = ev.target.closest('.dtp-d'); if (!b || b.disabled) return;
+        var p = b.getAttribute('data-d').split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+        if (mode === 'datetime') d.setHours(st.val.getHours(), st.val.getMinutes(), 0, 0);
+        setVal(d, 'day');
+        if (mode === 'date' && !o.stay) { setTimeout(function () { done(); }, 160); return; }
+        if (mode === 'datetime' && !st.wide) setTimeout(function () { st.tab = 'time'; paintSum(); syncWheels(true); }, 180);
+      });
+    }
+
+    /* ----- time wheels ----- */
+    var wheels = {};
+    function wheelItems(w) {
+      if (w === 'h') return [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (h) { return [h, String(h)]; });
+      if (w === 'a') return [['AM', 'AM'], ['PM', 'PM']];
+      var list = []; for (var mm = 0; mm < 60; mm += step) list.push(mm);
+      var vm = st.val.getMinutes(); if (list.indexOf(vm) < 0) { list.push(vm); list.sort(function (a, b) { return a - b; }); }
+      return list.map(function (mm) { return [mm, pad(mm)]; });
+    }
+    function fillWheel(w) {
+      var box = wheels[w]; if (!box) return;
+      var items = wheelItems(w);
+      box._items = items;
+      box.innerHTML = '<div class="dtp-pad"></div>' + items.map(function (it, k) { return '<button type="button" class="dtp-wi" data-k="' + k + '" tabindex="-1">' + it[1] + '</button>'; }).join('') + '<div class="dtp-pad"></div>';
+    }
+    function wheelPos(w) {
+      var v = st.val, h = v.getHours();
+      if (w === 'h') return [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].indexOf(h % 12 || 12);
+      if (w === 'a') return h < 12 ? 0 : 1;
+      var items = wheels.m._items, k = -1; items.forEach(function (it, j) { if (it[0] === v.getMinutes()) k = j; }); return k;
+    }
+    var syncing = 0;
+    function syncWheels(force) {
+      ['h', 'm', 'a'].forEach(function (w) {
+        var box = wheels[w]; if (!box) return;
+        if (w === 'm' && wheelPos('m') < 0) fillWheel('m');
+        var k = wheelPos(w); if (k < 0) return;
+        [].forEach.call(box.querySelectorAll('.dtp-wi'), function (b) { b.classList.toggle('on', +b.getAttribute('data-k') === k); });
+        if (force || Math.round(box.scrollTop / ITEM) !== k) { syncing++; box.scrollTop = k * ITEM; setTimeout(function () { syncing--; }, 120); }
+      });
+    }
+    function fromWheel(w, k) {
+      var items = wheels[w]._items; if (!items[k]) return;
+      var d = new Date(st.val), h = d.getHours(), pm = h >= 12;
+      if (w === 'h') { var h12 = items[k][0] % 12; d.setHours(h12 + (pm ? 12 : 0)); }
+      else if (w === 'm') d.setMinutes(items[k][0]);
+      else { var wantPm = items[k][0] === 'PM'; if (wantPm !== pm) d.setHours(h + (wantPm ? 12 : -12)); }
+      setVal(d, 'wheel');
+    }
+    [].forEach.call(el.querySelectorAll('.dtp-wheel'), function (box) {
+      var w = box.getAttribute('data-w'); wheels[w] = box; fillWheel(w);
+      var t = null;
+      box.addEventListener('scroll', function () {
+        if (syncing) return; clearTimeout(t);
+        t = setTimeout(function () { var k = Math.max(0, Math.min(box._items.length - 1, Math.round(box.scrollTop / ITEM))); fromWheel(w, k); }, 110);
+      }, { passive: true });
+      box.addEventListener('click', function (ev) { var b = ev.target.closest('.dtp-wi'); if (!b) return; var k = +b.getAttribute('data-k'); fromWheel(w, k); syncWheels(true); if (box.scrollTo) { syncing++; box.scrollTo({ top: k * ITEM, behavior: 'smooth' }); setTimeout(function () { syncing--; }, 400); } });
+      /* a mouse wheel moves one step at a time */
+      box.addEventListener('wheel', function (ev) { if (Math.abs(ev.deltaY) < 1) return; ev.preventDefault(); var k = Math.max(0, Math.min(box._items.length - 1, wheelPos(w) + (ev.deltaY > 0 ? 1 : -1))); fromWheel(w, k); syncWheels(true); }, { passive: false });
+    });
+
+    /* ----- month grid ----- */
+    var mgrid = el.querySelector('.dtp-mgrid'), yearShown = st.val.getFullYear();
+    function paintMonths() {
+      if (!mgrid) return;
+      el.querySelector('[data-dtp-year]').textContent = yearShown;
+      mgrid.innerHTML = MO.map(function (m, k) {
+        var x = new Date(yearShown, k, 1), off = (min && idx(x) < idx(min)) || (max && idx(x) > idx(max));
+        return '<button type="button" class="dtp-mo' + (yearShown === st.val.getFullYear() && k === st.val.getMonth() ? ' on' : '') + '" data-mo="' + k + '"' + (off ? ' disabled' : '') + '>' + m + '</button>';
+      }).join('');
+    }
+    if (mgrid) {
+      el.querySelector('.dtp-yr').addEventListener('click', function (ev) { var b = ev.target.closest('[data-dtp-y]'); if (b) { yearShown += +b.getAttribute('data-dtp-y'); paintMonths(); } });
+      mgrid.addEventListener('click', function (ev) { var b = ev.target.closest('[data-mo]'); if (!b || b.disabled) return; setVal(new Date(yearShown, +b.getAttribute('data-mo'), 1), 'month'); setTimeout(done, 140); });
+    }
+
+    /* ----- one way in for every change ----- */
+    function setVal(d, from) {
+      if (!d || isNaN(d)) return;
+      var prevMonth = idx(st.val);
+      st.val = d; st.had = true;
+      paintSum();
+      if (from !== 'day') { if (monthsEl && (idx(d) !== prevMonth || from === 'type' || from === 'chip')) jumpTo(Math.max(lo, Math.min(hi, idx(d))), true); }
+      markDay();
+      if (from !== 'wheel') syncWheels(false); else syncWheels(false);
+      if (mgrid) { yearShown = d.getFullYear(); paintMonths(); }
+      var bad = outOfRange(d); msg.textContent = bad; msg.className = 'dtp-msg' + (bad ? ' bad' : '');
+    }
+
+    /* ----- typing ----- */
+    typeInp.addEventListener('input', function () {
+      var t = typeInp.value.trim();
+      if (!t) { msg.textContent = ''; msg.className = 'dtp-msg'; return; }
+      var d = parse(t, mode, { ref: st.val, min: min, max: max });
+      if (!d) { msg.textContent = 'Not sure what that is yet. Try ' + (mode === 'time' ? '3pm or 15:30' : mode === 'month' ? 'Dec 2026' : mode === 'datetime' ? '16/12 3pm' : '16/12 or 16 Dec') + '.'; msg.className = 'dtp-msg hint'; return; }
+      setVal(d, 'type');
+      if (!outOfRange(d)) { msg.textContent = 'Got it: ' + (mode === 'time' ? fmtTime(d) : mode === 'month' ? fmtMonth(d) : mode === 'datetime' ? fmtDate(d) + ', ' + fmtTime(d) : fmtDate(d)) + '. Press Enter or Done.'; msg.className = 'dtp-msg ok'; }
+    });
+    typeInp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); done(); } });
+
+    /* ----- buttons ----- */
+    el.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-dtp],[data-dtp-tab],[data-dtp-dc],[data-dtp-tc]'); if (!b) return;
+      var a = b.getAttribute('data-dtp');
+      if (a === 'cancel') { close(true); return; }
+      if (a === 'done') { done(); return; }
+      if (a === 'clear') { var cb = o.onPick; close(false); if (cb) cb(null); return; }
+      if (b.hasAttribute('data-dtp-tab')) { var tb = b.getAttribute('data-dtp-tab'); if (mode === 'datetime' && !st.wide) { st.tab = tb; paintSum(); if (tb === 'time') syncWheels(true); else jumpTo(idx(st.val), false); } return; }
+      if (b.hasAttribute('data-dtp-dc')) {
+        var c = dayChips[+b.getAttribute('data-dtp-dc')], d = c[1] instanceof Date ? new Date(c[1]) : new Date(sod(new Date()).getTime() + c[1] * DAYMS);
+        if (mode === 'datetime') d.setHours(st.val.getHours(), st.val.getMinutes(), 0, 0);
+        setVal(d, 'chip');
+        if (mode === 'date') setTimeout(done, 160); else if (!st.wide) setTimeout(function () { st.tab = 'time'; paintSum(); syncWheels(true); }, 180);
+        return;
+      }
+      if (b.hasAttribute('data-dtp-tc')) {
+        var tc = timeChips[+b.getAttribute('data-dtp-tc')], d2 = new Date(st.val);
+        if (tc[1] === 'now') { var n = new Date(); if (mode === 'datetime') d2 = new Date(n); d2.setHours(n.getHours(), mode === 'datetime' ? Math.ceil(n.getMinutes() / step) * step : n.getMinutes(), 0, 0); }
+        else d2.setHours(Math.floor(tc[1] / 60), tc[1] % 60, 0, 0);
+        setVal(d2, 'chip'); syncWheels(true);
+      }
+    });
+    scrim.addEventListener('click', function () { close(true); });
+    el.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); close(true); } });
+    /* swipe the sheet down by its handle to close it */
+    var grab = el.querySelector('.dtp-grab'), y0 = null;
+    [grab, el.querySelector('.dtp-h')].forEach(function (g) {
+      g.addEventListener('touchstart', function (ev) { y0 = ev.touches[0].clientY; }, { passive: true });
+      g.addEventListener('touchmove', function (ev) { if (y0 == null) return; var dy = ev.touches[0].clientY - y0; if (dy > 0 && !st.wide) el.style.transform = 'translateY(' + dy + 'px)'; }, { passive: true });
+      g.addEventListener('touchend', function (ev) { if (y0 == null) return; var dy = (ev.changedTouches[0].clientY - y0); y0 = null; el.style.transform = ''; if (dy > 90 && !st.wide) close(true); });
+    });
+
+    function done() {
+      var bad = outOfRange(st.val);
+      if (bad) { msg.textContent = bad; msg.className = 'dtp-msg bad'; return; }
+      var d = new Date(st.val), cb = o.onPick;
+      if (mode === 'date') d = sod(d);
+      close(false);
+      if (cb) cb(d);
+    }
+
+    paintSum(); buildMonths(); syncWheels(true); paintMonths();
+    if (!st.wide && mode === 'datetime') { /* the day tab first; the wheels get their place when the time tab opens */ }
+    /* a computer: the cursor goes straight into the type box. A phone: no keyboard until they tap it */
+    if (!touchy()) setTimeout(function () { try { typeInp.focus({ preventScroll: true }); } catch (e) { typeInp.focus(); } }, 60);
+    else setTimeout(function () { try { el.querySelector('.dtp-x').focus({ preventScroll: true }); } catch (e) {} }, 60);
+    /* the wheels need to be on screen to scroll: once more after the sheet slid in */
+    setTimeout(function () { syncWheels(true); if (monthsEl) jumpTo(Math.max(lo, Math.min(hi, idx(st.val))), false); }, 30);
+    return { close: function () { close(false); } };
+  }
+
+  function close(cancelled) {
+    if (!cur) return;
+    var c = cur; cur = null;
+    c.el.classList.remove('in'); c.scrim.classList.remove('in');
+    setTimeout(function () { c.el.remove(); c.scrim.remove(); }, 200);
+    try { if (c.prevFocus && c.prevFocus.focus && document.contains(c.prevFocus)) c.prevFocus.focus({ preventScroll: true }); } catch (e) {}
+    if (cancelled && c.st.o.onCancel) c.st.o.onCancel();
+  }
+
+  /* ---------- plain inputs: <input type="date|time|datetime-local|month"> open this picker instead of the phone's own ----------
+     DTPick.bindInput(input, {title}) - the value stays in the input ('YYYY-MM-DD', 'HH:MM', 'YYYY-MM-DDTHH:MM', 'YYYY-MM'),
+     and it fires 'input' and 'change' after a pick, so the code around it works as before. */
+  function inputToDate(type, v) {
+    if (!v) return null; var p;
+    if (type === 'date') { p = v.split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; }
+    if (type === 'month') { p = v.split('-'); return p.length === 2 ? new Date(+p[0], +p[1] - 1, 1) : null; }
+    if (type === 'time') { p = v.split(':'); var d = new Date(2026, 0, 1); d.setHours(+p[0] || 0, +p[1] || 0, 0, 0); return d; }
+    if (type === 'datetime-local') { var q = v.split('T'), a = inputToDate('date', q[0]); if (a && q[1]) { var t = q[1].split(':'); a.setHours(+t[0] || 0, +t[1] || 0, 0, 0); } return a; }
+    return null;
+  }
+  function dateToInput(type, d) {
+    if (!d) return '';
+    var ds = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), ts = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return type === 'date' ? ds : type === 'month' ? ds.slice(0, 7) : type === 'time' ? ts : ds + 'T' + ts;
+  }
+  var MODE_OF = { date: 'date', time: 'time', 'datetime-local': 'datetime', month: 'month' };
+  function openFor(inp, extra) {
+    if (!inp || inp.disabled || inp.readOnly) return;
+    var type = inp.type, mode = MODE_OF[type]; if (!mode) return;
+    var lab = inp.getAttribute('aria-label') || '', f = inp.closest && inp.closest('.field,label'), sp = f && f.querySelector('span');
+    if (!lab && sp && sp !== inp) lab = sp.textContent.trim();
+    var step = +inp.getAttribute('step'); step = type === 'time' || type === 'datetime-local' ? (step && step >= 60 ? step / 60 : 5) : 5;
+    open(Object.assign({
+      mode: mode, value: inputToDate(type, inp.value), min: inputToDate(type, inp.getAttribute('min')), max: inputToDate(type, inp.getAttribute('max')), step: step,
+      title: lab && lab.length < 40 ? lab : null, clearable: !inp.required && !!inp.value && !inp.hasAttribute('data-noclear'),
+      onPick: function (d) {
+        var v = dateToInput(type, d); if (v === inp.value) return;
+        inp.value = v;
+        inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }, extra || {}));
+  }
+
+  return { open: open, close: function () { close(false); }, parse: parse, fmtDate: fmtDate, fmtTime: fmtTime, openFor: openFor, inputToDate: inputToDate, dateToInput: dateToInput, isOpen: function () { return !!cur; } };
+})();
+
+/* ---- ../../app/m/js/idcrop.js ---- */
+/* ---------------- ID PHOTO: place it in the frame, then read it (shared by the phone app and the computer app) ----------------
+   IdCrop.open({src (data URL or URL), kind: 'ic' | 'passport' | 'licence', title, read: true, onDone(result), onCancel()})
+     A full-screen editor: drag the photo with one finger (or the mouse), pinch to zoom and turn it with two fingers
+     (mouse wheel zooms, Shift + wheel turns), buttons turn it 90 degrees, sliders zoom and straighten it. The card must
+     fill the frame so its writing can be read. Done crops it and (read: true) reads the writing in this browser.
+     result = {dataUrl (the cropped JPEG), kind, fields: {name, ic, passport, nationality, licenceNo, licenceExp (YYYY-MM-DD),
+       dob, expiry, sex}, found: ['name', ...], text (everything read), note}
+   IdRead.read(canvasOrDataUrl, kind, onProgress(0..1)) -> Promise<{fields, found, text}>  (Tesseract, loaded on first use from
+     /m/js/vendor/tesseract/, nothing is sent anywhere)
+   IdRead.parse(text, kind) -> {fields, found}  (only the reading of the words, for tests)
+   No other file is needed: no globals of either app are used. */
+var IdRead = (function () {
+  var BASE = (window.FMS_VENDOR || '/m/js/vendor/') + 'tesseract/';
+  var worker = null, loading = null, progressFn = null;
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      if (window.Tesseract) { res(); return; }
+      var s = document.createElement('script'); s.src = src; s.onload = function () { res(); }; s.onerror = function () { rej(new Error('Could not load the reader. Check the internet connection.')); };
+      document.head.appendChild(s);
+    });
+  }
+  function getWorker() {
+    if (worker) return Promise.resolve(worker);
+    if (loading) return loading;
+    loading = loadScript(BASE + 'tesseract.min.js').then(function () {
+      return window.Tesseract.createWorker('eng', 1, {
+        workerPath: BASE + 'worker.min.js', corePath: BASE, langPath: BASE, gzip: true, cacheMethod: 'write',
+        logger: function (m) { if (progressFn && m && typeof m.progress === 'number') progressFn(m.status === 'recognizing text' ? .35 + m.progress * .65 : m.progress * .35, m.status); }
+      });
+    }).then(function (w) { worker = w; loading = null; return w; }, function (e) { loading = null; throw e; });
+    return loading;
+  }
+
+  var NAT = { MYS: 'Malaysian', SGP: 'Singaporean', IDN: 'Indonesian', BRN: 'Bruneian', THA: 'Thai', PHL: 'Filipino', VNM: 'Vietnamese', CHN: 'Chinese', IND: 'Indian', BGD: 'Bangladeshi', PAK: 'Pakistani',
+    JPN: 'Japanese', KOR: 'South Korean', AUS: 'Australian', GBR: 'British', USA: 'American', NZL: 'New Zealander', CAN: 'Canadian', FRA: 'French', DEU: 'German', D: 'German', NLD: 'Dutch', ITA: 'Italian', ESP: 'Spanish',
+    RUS: 'Russian', SAU: 'Saudi', ARE: 'Emirati', EGY: 'Egyptian', NPL: 'Nepalese', LKA: 'Sri Lankan', MMR: 'Burmese', KHM: 'Cambodian', LAO: 'Laotian', TWN: 'Taiwanese', HKG: 'Chinese', IRN: 'Iranian', IRQ: 'Iraqi',
+    TUR: 'Turkish', YEM: 'Yemenite', JOR: 'Jordanian', NGA: 'Nigerian', KEN: 'Kenyan', ZAF: 'South African', BRA: 'Brazilian', MEX: 'Mexican', IRL: 'Irish', SWE: 'Swedish', NOR: 'Norwegian', DNK: 'Danish', FIN: 'Finnish',
+    CHE: 'Swiss', AUT: 'Austrian', BEL: 'Belgian', POL: 'Polish', PRT: 'Portuguese', UKR: 'Ukrainian', KAZ: 'Kazakhstani', UZB: 'Uzbekistani', AFG: 'Afghan', MDV: 'Maldivian', OMN: 'Omani', QAT: 'Qatari', KWT: 'Kuwaiti', BHR: 'Bahraini' };
+  var NOT_NAME = /\b(MALAYSIA|KAD|PENGENALAN|IDENTITY|IDENTITI|CARD|MYKAD|WARGANEGARA|WARGA|LELAKI|PEREMPUAN|ISLAM|BUDDHA|KRISTIAN|HINDU|JALAN|JLN|TAMAN|TMN|LORONG|LRG|KAMPUNG|KG|PERSIARAN|LEBUH|BANDAR|NO|BLOK|LOT|APARTMENT|KUALA|LUMPUR|SELANGOR|JOHOR|PERAK|PAHANG|KEDAH|SABAH|SARAWAK|MELAKA|PENANG|PULAU|PINANG|NEGERI|SEMBILAN|TERENGGANU|KELANTAN|PERLIS|PUTRAJAYA|LABUAN|LESEN|MEMANDU|DRIVING|LICEN[CS]E|KELAS|CLASS|TEMPOH|VALIDITY|NAMA|NAME|ALAMAT|ADDRESS|NEGARA|KEWARGANEGARAAN|NATIONALITY|JPJ|PASSPORT|PASPORT|REPUBLIC|ROAD|TRANSPORT|DEPARTMENT|JABATAN|PENGANGKUTAN|JALAN|GDL|PSV|CDL|TARIKH|DATE|SAH|HINGGA|KENDERAAN)\b/;
+  function cleanLine(l) { return String(l || '').replace(/[|_~`"“”‘’]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function nameLike(l) {
+    var t = cleanLine(l).replace(/[^A-Za-z@\/' .-]/g, '').trim(); if (t.length < 4) return '';
+    if (/\d/.test(l)) return ''; if (l.replace(/[^A-Z]/g, '').length < l.replace(/[^A-Za-z]/g, '').length * .8) return '';
+    if (NOT_NAME.test(t.toUpperCase())) return ''; if (t.split(/\s+/).length < 2 && !/^(BIN|BINTI|A\/L|A\/P)\b/.test(t)) return t.length >= 5 ? t : '';
+    return t;
+  }
+  function title(n) { return String(n || '').toLowerCase().split(/\s+/).filter(Boolean).map(function (w) { if (w === 'a/l' || w === 'a/p') return w.toUpperCase(); if (w === 'bin' || w === 'binti' || w === 'binte') return w; if (w === '@') return w; return w.charAt(0).toUpperCase() + w.slice(1); }).join(' '); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }
+  function dates(text) {
+    var out = [], re = /\b(\d{1,2})\s?[\/.-]\s?(\d{1,2})\s?[\/.-]\s?(\d{4}|\d{2})\b/g, m;
+    while ((m = re.exec(text))) { var y = +m[3]; if (y < 100) y += 2000; var mo = +m[2], d = +m[1]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y > 1930 && y < 2100) out.push(ymd(y, mo, d)); }
+    var MON = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, MEI: 5, JUN: 6, JUL: 7, AUG: 8, OGO: 8, SEP: 9, OCT: 10, OKT: 10, NOV: 11, DEC: 12, DIS: 12 };
+    var re2 = /\b(\d{1,2})\s?(JAN|FEB|MAR|APR|MAY|MEI|JUN|JUL|AUG|OGO|SEP|OCT|OKT|NOV|DEC|DIS)[A-Z]*\s?(\d{4})\b/gi;
+    while ((m = re2.exec(text))) out.push(ymd(+m[3], MON[m[2].toUpperCase()], +m[1]));
+    return out;
+  }
+  /* passport machine-readable lines (the two lines of <<<< at the bottom) */
+  function mrz(text) {
+    var lines = text.split(/\n/).map(function (l) { return l.toUpperCase().replace(/[«‹]/g, '<').replace(/\s+/g, '').replace(/[^A-Z0-9<]/g, ''); }).filter(function (l) { return l.length >= 30 && (l.match(/</g) || []).length >= 3; });
+    var l1 = null, l2 = null;
+    for (var i = 0; i < lines.length; i++) { if (/^P[A-Z<]/.test(lines[i]) && lines[i].indexOf('<<') > 0) { l1 = lines[i]; l2 = lines[i + 1] || null; break; } }
+    if (!l1) { l2 = lines.filter(function (l) { return /^[A-Z0-9<]{9}\d[A-Z<]{3}\d{6}/.test(l); })[0] || null; }
+    if (!l1 && !l2) return null;
+    var f = {};
+    if (l1) {
+      var nat1 = l1.slice(2, 5).replace(/</g, ''), names = l1.slice(5).split('<<'), sur = (names[0] || '').replace(/</g, ' ').trim(), giv = (names[1] || '').replace(/</g, ' ').replace(/\s+/g, ' ').trim();
+      giv = giv.replace(/\s*[KC]{3,}.*$/, '').trim(); /* a misread run of '<' */
+      if (sur || giv) f.name = title((giv ? giv + ' ' : '') + sur);
+      if (NAT[nat1]) f.nationality = NAT[nat1];
+    }
+    if (l2) {
+      var no = l2.slice(0, 9).replace(/</g, ''), nat2 = l2.slice(10, 13).replace(/</g, ''), dob = l2.slice(13, 19), sex = l2.charAt(20), exp = l2.slice(21, 27);
+      if (/^[A-Z0-9]{6,9}$/.test(no)) f.passport = no.replace(/O(?=\d)/g, '0');
+      if (NAT[nat2]) f.nationality = NAT[nat2];
+      var yy = function (s, future) { if (!/^\d{6}$/.test(s)) return ''; var y = +s.slice(0, 2), m = +s.slice(2, 4), d = +s.slice(4, 6); if (m < 1 || m > 12 || d < 1 || d > 31) return ''; var now = new Date().getFullYear() % 100; y += future ? 2000 : (y > now ? 1900 : 2000); return ymd(y, m, d); };
+      f.dob = yy(dob, false); f.expiry = yy(exp, true); if (sex === 'M' || sex === 'F') f.sex = sex;
+    }
+    return f;
+  }
+  function parse(text, kind) {
+    text = String(text || ''); var up = text.toUpperCase(), lines = up.split(/\n/).map(cleanLine).filter(Boolean), f = {};
+    var mz = mrz(text); if (mz && (mz.passport || mz.name)) { kind = 'passport'; Object.assign(f, mz); }
+    /* a Malaysian IC number: 900101-14-5521 (the dashes are often misread) */
+    var icm = up.replace(/[OQ](?=\d)/g, '0').match(/\b(\d{6})\s?[-–—~.]?\s?(\d{2})\s?[-–—~.]?\s?(\d{4})\b/);
+    if (icm && kind !== 'passport') { var mm = +icm[1].slice(2, 4), dd = +icm[1].slice(4, 6); if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) f.ic = icm[1] + '-' + icm[2] + '-' + icm[3]; }
+    if (kind === 'ic' && f.ic) f.nationality = 'Malaysian';
+    if (!f.name) {
+      /* the name: after a NAMA / NAME label, or the first name-like line after the IC number */
+      var at = -1;
+      lines.forEach(function (l, k) { if (at < 0 && /\b(NAMA|NAME)\b/.test(l)) at = k; });
+      var start = at >= 0 ? at : (function () { var k0 = -1; lines.forEach(function (l, k) { if (k0 < 0 && /\d{6}\s?[-–—~.]?\s?\d{2}\s?[-–—~.]?\s?\d{4}/.test(l)) k0 = k; }); return k0; })();
+      var labelRest = at >= 0 ? nameLike(lines[at].replace(/^.*\b(NAMA|NAME)\b\s*[\/:]?\s*(NAME\b)?\s*[:.]?/, '')) : '';
+      var nm = labelRest ? [labelRest] : [];
+      for (var k = Math.max(0, start + 1); k < lines.length && nm.length < 2; k++) {
+        var n1 = nameLike(lines[k]);
+        if (n1) { nm.push(n1); continue; }
+        if (nm.length) break;
+        if (k - start > 3) break;
+      }
+      if (!nm.length) { for (var j = 0; j < lines.length; j++) { var n2 = nameLike(lines[j]); if (n2 && n2.split(' ').length >= 2) { nm.push(n2); break; } } }
+      if (nm.length) f.name = title(nm.join(' '));
+    }
+    if (kind === 'licence') {
+      var ds = dates(up).sort(); if (ds.length) f.licenceExp = ds[ds.length - 1];
+      var lm = up.match(/\b(?:NO\.?\s*LESEN|LICEN[CS]E\s*NO\.?|NO\.?\s*LICEN[CS]E)\s*[:.]?\s*([A-Z0-9-]{6,14})/);
+      if (lm) f.licenceNo = lm[1].replace(/-/g, '');
+      else if (f.ic) f.licenceNo = f.ic.replace(/-/g, ''); /* a Malaysian licence carries the IC number */
+      else { var any = up.match(/\b([A-Z]?\d{7,12})\b/); if (any) f.licenceNo = any[1]; }
+    }
+    if (kind === 'passport' && !f.expiry) { var pd = dates(up).sort(); if (pd.length) f.expiry = pd[pd.length - 1]; }
+    var found = []; ['name', 'ic', 'passport', 'nationality', 'licenceNo', 'licenceExp'].forEach(function (k) { if (f[k]) found.push(k); });
+    return { fields: f, found: found, kind: kind };
+  }
+  function read(src, kind, onProgress) {
+    progressFn = onProgress || null;
+    return getWorker().then(function (w) {
+      if (onProgress) onProgress(.35, 'reading');
+      return w.recognize(src);
+    }).then(function (r) {
+      progressFn = null;
+      var text = r && r.data ? r.data.text : '';
+      var out = parse(text, kind); out.text = text; out.confidence = r && r.data ? r.data.confidence : 0;
+      return out;
+    }, function (e) { progressFn = null; throw e; });
+  }
+  return { read: read, parse: parse, warm: function () { getWorker().catch(function () {}); } };
+})();
+
+var IdCrop = (function () {
+  var RATIO = { ic: 85.6 / 54, licence: 85.6 / 54, passport: 125 / 88 };
+  var KINDS = [['ic', 'IC / MyKad'], ['passport', 'Passport'], ['licence', 'Driving licence']];
+  var LABEL = { name: 'name', ic: 'IC number', passport: 'passport number', nationality: 'nationality', licenceNo: 'licence number', licenceExp: 'licence expiry' };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var SV = function (p, w) { return '<svg viewBox="0 0 24 24" width="' + (w || 22) + '" height="' + (w || 22) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; };
+  var IC = {
+    x: SV('<path d="M6 6l12 12M18 6L6 18"/>'), rl: SV('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'), rr: SV('<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'),
+    fit: SV('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>'), zi: SV('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/>', 18),
+    zo: SV('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/>', 18), tilt: SV('<path d="M4 18L20 6"/><path d="M4 18h16"/>', 18), ok: SV('<path d="M5 12l5 5L20 7"/>'), cam: SV('<path d="M5 7h1a2 2 0 0 0 2-2 1 1 0 0 1 1-1h6a1 1 0 0 1 1 1 2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2"/><circle cx="12" cy="13" r="3"/>', 18)
+  };
+
+  function open(o) {
+    o = o || {};
+    var kind = RATIO[o.kind] ? o.kind : 'ic';
+    var root = document.createElement('div'); root.className = 'idc2'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
+    root.innerHTML =
+      '<div class="idc2-top"><button type="button" class="idc2-ib" data-a="cancel" aria-label="Close">' + IC.x + '</button><div class="idc2-tt"><b>' + esc(o.title || 'Place the card in the frame') + '</b><small>Drag to move, pinch or scroll to zoom, two fingers to turn</small></div></div>' +
+      '<div class="idc2-kinds">' + KINDS.map(function (k) { return '<button type="button" class="idc2-kind' + (k[0] === kind ? ' on' : '') + '" data-kind="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="idc2-stage"><img class="idc2-img" alt="" draggable="false"><div class="idc2-frame"><i></i><i></i><i></i><i></i><span class="idc2-g1"></span><span class="idc2-g2"></span></div><div class="idc2-tip">Fill the frame with the card, writing the right way up</div></div>' +
+      '<div class="idc2-tools">' +
+        '<button type="button" class="idc2-tool" data-a="rl" aria-label="Turn left">' + IC.rl + '<span>Turn left</span></button>' +
+        '<button type="button" class="idc2-tool" data-a="rr" aria-label="Turn right">' + IC.rr + '<span>Turn right</span></button>' +
+        '<button type="button" class="idc2-tool" data-a="fit" aria-label="Fill the frame">' + IC.fit + '<span>Fill frame</span></button>' +
+        (o.retake ? '<button type="button" class="idc2-tool" data-a="retake" aria-label="Another photo">' + IC.cam + '<span>Other photo</span></button>' : '') +
+      '</div>' +
+      '<div class="idc2-sl"><label>' + IC.zo + '<input type="range" min="0" max="1000" value="500" data-sl="zoom" aria-label="Zoom">' + IC.zi + '</label>' +
+        '<label>' + IC.tilt + '<input type="range" min="-450" max="450" value="0" data-sl="tilt" aria-label="Straighten"><span class="idc2-deg">0°</span></label></div>' +
+      '<div class="idc2-read" hidden></div>' +
+      '<div class="idc2-foot"><button type="button" class="idc2-btn o" data-a="cancel">Cancel</button><button type="button" class="idc2-btn c" data-a="done">' + IC.ok + (o.read === false ? 'Use this' : 'Use and read it') + '</button></div>';
+    document.body.appendChild(root);
+    requestAnimationFrame(function () { root.classList.add('in'); });
+    var stage = root.querySelector('.idc2-stage'), img = root.querySelector('.idc2-img'), frame = root.querySelector('.idc2-frame'), zoomSl = root.querySelector('[data-sl="zoom"]'), tiltSl = root.querySelector('[data-sl="tilt"]'), deg = root.querySelector('.idc2-deg');
+    var st = { s: 1, rot: 0, tx: 0, ty: 0, iw: 1, ih: 1, W: 1, H: 1, fw: 1, fh: 1, minS: .05, maxS: 8, base: 0, fine: 0, busy: false };
+    function layout() {
+      st.W = stage.clientWidth; st.H = stage.clientHeight;
+      var r = RATIO[kind], fw = Math.min(st.W - 28, (st.H - 28) * r); st.fw = fw; st.fh = fw / r;
+      frame.style.width = fw + 'px'; frame.style.height = st.fh + 'px'; frame.style.left = (st.W - fw) / 2 + 'px'; frame.style.top = (st.H - st.fh) / 2 + 'px';
+      img.style.left = (st.W / 2 - st.iw / 2) + 'px'; img.style.top = (st.H / 2 - st.ih / 2) + 'px';
+    }
+    function cover() {
+      var turned = Math.abs(Math.round(st.rot / 90)) % 2 === 1, w = turned ? st.ih : st.iw, h = turned ? st.iw : st.ih;
+      return Math.max(st.fw / w, st.fh / h);
+    }
+    function paint() {
+      img.style.transform = 'translate(' + st.tx + 'px,' + st.ty + 'px) rotate(' + st.rot + 'deg) scale(' + st.s + ')';
+      var c = cover(); st.minS = c * .25; st.maxS = c * 6;
+      zoomSl.value = Math.round(1000 * Math.log(st.s / st.minS) / Math.log(st.maxS / st.minS));
+      var f = st.rot - st.base; deg.textContent = (Math.round(f * 10) / 10) + '°'; tiltSl.value = Math.round(Math.max(-45, Math.min(45, f)) * 10);
+    }
+    function fill() { st.s = cover(); st.tx = 0; st.ty = 0; paint(); }
+    function loadSrc(src) {
+      img.onload = function () {
+        st.iw = img.naturalWidth; st.ih = img.naturalHeight; img.style.width = st.iw + 'px'; img.style.height = st.ih + 'px';
+        layout();
+        /* a tall photo of a wide card: start turned, so the card lies the way the frame does */
+        st.base = 0; st.rot = 0; if (st.ih > st.iw * 1.15 && RATIO[kind] > 1) { st.base = -90; st.rot = -90; }
+        fill();
+      };
+      img.src = src;
+    }
+    loadSrc(o.src);
+    var onResize = function () { layout(); paint(); };
+    window.addEventListener('resize', onResize);
+
+    /* ----- gestures ----- */
+    var pts = {}, g = null;
+    function snap() { var ids = Object.keys(pts); if (ids.length === 1) { var p = pts[ids[0]]; g = { n: 1, x: p.x, y: p.y, tx: st.tx, ty: st.ty }; } else if (ids.length >= 2) { var a = pts[ids[0]], b = pts[ids[1]]; g = { n: 2, d: Math.hypot(b.x - a.x, b.y - a.y) || 1, ang: Math.atan2(b.y - a.y, b.x - a.x), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, s: st.s, rot: st.rot, tx: st.tx, ty: st.ty }; } else g = null; }
+    stage.addEventListener('pointerdown', function (e) { if (st.busy) return; pts[e.pointerId] = { x: e.clientX, y: e.clientY }; try { stage.setPointerCapture(e.pointerId); } catch (x) {} snap(); e.preventDefault(); });
+    stage.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId] || !g) return; pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts);
+      if (g.n === 1 && ids.length === 1) { st.tx = g.tx + (e.clientX - g.x); st.ty = g.ty + (e.clientY - g.y); }
+      else if (ids.length >= 2) {
+        var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, ang = Math.atan2(b.y - a.y, b.x - a.x), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        st.s = Math.max(st.minS, Math.min(st.maxS, g.s * d / g.d)); st.rot = g.rot + (ang - g.ang) * 180 / Math.PI; st.tx = g.tx + (mx - g.mx); st.ty = g.ty + (my - g.my);
+      }
+      paint(); e.preventDefault();
+    });
+    var up = function (e) { delete pts[e.pointerId]; snap(); };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    stage.addEventListener('wheel', function (e) {
+      e.preventDefault(); if (st.busy) return;
+      if (e.shiftKey) { st.rot += (e.deltaY > 0 ? 1 : -1) * .5; paint(); return; }
+      var k = Math.exp(-e.deltaY * .0015), r = stage.getBoundingClientRect(), px = e.clientX - r.left - st.W / 2, py = e.clientY - r.top - st.H / 2;
+      var ns = Math.max(st.minS, Math.min(st.maxS, st.s * k)); k = ns / st.s;
+      /* zoom around the mouse */
+      st.tx = px - (px - st.tx) * k; st.ty = py - (py - st.ty) * k; st.s = ns; paint();
+    }, { passive: false });
+    zoomSl.addEventListener('input', function () { var t = +zoomSl.value / 1000; st.s = st.minS * Math.pow(st.maxS / st.minS, t); paint(); });
+    tiltSl.addEventListener('input', function () { st.rot = st.base + (+tiltSl.value / 10); paint(); });
+    /* arrow keys move, + and - zoom */
+    root.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); cancel(); return; }
+      if (e.target.tagName === 'INPUT') return;
+      var step = e.shiftKey ? 20 : 6;
+      if (e.key === 'ArrowLeft') st.tx -= step; else if (e.key === 'ArrowRight') st.tx += step; else if (e.key === 'ArrowUp') st.ty -= step; else if (e.key === 'ArrowDown') st.ty += step;
+      else if (e.key === '+' || e.key === '=') st.s = Math.min(st.maxS, st.s * 1.08); else if (e.key === '-') st.s = Math.max(st.minS, st.s / 1.08); else return;
+      e.preventDefault(); paint();
+    });
+
+    function crop(outW) {
+      var r = RATIO[kind], cw = outW || 1400, ch = Math.round(cw / r), k = cw / st.fw;
+      var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cw, ch);
+      cx.imageSmoothingQuality = 'high';
+      cx.translate(cw / 2 + st.tx * k, ch / 2 + st.ty * k); cx.rotate(st.rot * Math.PI / 180); cx.scale(st.s * k, st.s * k);
+      cx.drawImage(img, -st.iw / 2, -st.ih / 2);
+      return cv;
+    }
+    var readBox = root.querySelector('.idc2-read'), doneBtn = root.querySelector('[data-a="done"]');
+    function finish(res) { close(); if (o.onDone) o.onDone(res); }
+    function done() {
+      if (st.busy) return;
+      var cv = crop(1400), dataUrl = cv.toDataURL('image/jpeg', .86);
+      if (o.read === false) { finish({ dataUrl: dataUrl, kind: kind, fields: {}, found: [], text: '' }); return; }
+      st.busy = true; root.classList.add('busy'); doneBtn.disabled = true;
+      readBox.hidden = false; readBox.innerHTML = '<div class="idc2-bar"><i style="width:4%"></i></div><span>Reading the card… the first time takes a few seconds</span>';
+      var bar = readBox.querySelector('i');
+      IdRead.read(cv, kind, function (p) { bar.style.width = Math.max(4, Math.round(p * 100)) + '%'; }).then(function (r) {
+        var res = { dataUrl: dataUrl, kind: r.kind || kind, fields: r.fields, found: r.found, text: r.text, confidence: r.confidence };
+        if (!r.found.length) {
+          st.busy = false; root.classList.remove('busy'); doneBtn.disabled = false;
+          readBox.innerHTML = '<b>Nothing could be read.</b><span>Zoom in so the card fills the frame and the writing is sharp, then try again. Or keep the photo and type the details.</span><div class="idc2-ra"><button type="button" class="idc2-btn o sm" data-a="keep">Keep the photo only</button></div>';
+          readBox.querySelector('[data-a="keep"]').onclick = function () { res.note = 'Nothing could be read'; finish(res); };
+          return;
+        }
+        res.note = 'Read: ' + r.found.map(function (k) { return LABEL[k]; }).join(', ');
+        finish(res);
+      }, function (e) {
+        st.busy = false; root.classList.remove('busy'); doneBtn.disabled = false;
+        readBox.innerHTML = '<b>' + esc(e && e.message || 'Could not read the card.') + '</b><div class="idc2-ra"><button type="button" class="idc2-btn o sm" data-a="keep">Keep the photo only</button></div>';
+        readBox.querySelector('[data-a="keep"]').onclick = function () { finish({ dataUrl: dataUrl, kind: kind, fields: {}, found: [], text: '', note: 'Not read' }); };
+      });
+    }
+    function close() { window.removeEventListener('resize', onResize); root.classList.remove('in'); setTimeout(function () { root.remove(); }, 200); }
+    function cancel() { if (st.busy) return; close(); if (o.onCancel) o.onCancel(); }
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-a],[data-kind]'); if (!b || st.busy) return;
+      if (b.hasAttribute('data-kind')) { kind = b.getAttribute('data-kind'); [].forEach.call(root.querySelectorAll('[data-kind]'), function (x) { x.classList.toggle('on', x === b); }); layout(); fill(); return; }
+      var a = b.getAttribute('data-a');
+      if (a === 'cancel') cancel();
+      else if (a === 'done') done();
+      else if (a === 'rl' || a === 'rr') { st.rot += a === 'rl' ? -90 : 90; st.base += a === 'rl' ? -90 : 90; st.s = Math.max(st.s, cover() * .5); paint(); }
+      else if (a === 'fit') { st.rot = st.base; fill(); }
+      else if (a === 'retake' && o.retake) { o.retake().then(function (src) { if (src) loadSrc(src); }, function () {}); }
+    });
+    root.tabIndex = -1; setTimeout(function () { try { root.focus({ preventScroll: true }); } catch (e) {} }, 50);
+    /* start loading the reader while they line up the card */
+    if (o.read !== false) setTimeout(function () { IdRead.warm(); }, 400);
+    return { close: close };
+  }
+  return { open: open, RATIO: RATIO };
+})();
+
 /* ---- perms.js ---- */
 /* Generated from the reference inventory, section 22: 23 sections, 128 permission codes.
    Each section: id, name, menu (page address in the reference), desc, codes [code, name, description, money(1/0)]. */
@@ -8511,6 +9411,20 @@ var UI = (function () {
     if (withTime) dtfTimeLimits(r, d);
     if (!silent) { h.dispatchEvent(new Event('input', { bubbles: true })); h.dispatchEvent(new Event('change', { bubbles: true })); }
   };
+  /* open DTPick (app/m/js/dtpick.js) for the field around el; tab 'day' or 'time' */
+  function dtfOpen(el, tab) {
+    var r = dtfRoot(el); if (!r || typeof DTPick === 'undefined') return;
+    var nat = r.querySelector('[data-ui-dtf-native]'); if (!nat || nat.disabled) return;
+    var withTime = r.getAttribute('data-ui-dtf') === 'dt', lab = r.querySelector('label');
+    var mn = withTime ? r.getAttribute('data-min') : nat.getAttribute('min'), mx = withTime ? r.getAttribute('data-max') : nat.getAttribute('max');
+    DTPick.open({ mode: withTime ? 'datetime' : 'date', tab: tab, value: U.dateFieldValue(r), min: mn ? U.parseDate(mn) : null, max: mx ? U.parseDate(mx) : null, step: 5,
+      title: lab ? lab.textContent.replace(/\*\s*$/, '').trim() : null, clearable: !nat.required && !!U.dateFieldValue(r),
+      onPick: function (d) { U.setDateField(r, d); } });
+  }
+  document.addEventListener('keydown', function (ev) {
+    var t = ev.target; if (!t.matches || !(t.matches('[data-ui-dtf-native]') || t.matches('[data-ui-dtf-time]'))) return;
+    if (ev.key === 'Enter' || ev.key === ' ' || (ev.key === 'ArrowDown' && ev.altKey)) { ev.preventDefault(); dtfOpen(t, t.matches('[data-ui-dtf-time]') ? 'time' : 'day'); }
+  });
   var dtfChipRun = {}, dtfChipN = 0;
   function regChipRun(fn) { var k = 'r' + (++dtfChipN); dtfChipRun[k] = fn; if (dtfChipN % 200 === 0) { /* keep the list small: drop runs whose buttons are gone */ Object.keys(dtfChipRun).forEach(function (x) { if (x !== k && !document.querySelector('[data-run="' + x + '"]')) delete dtfChipRun[x]; }); } return k; }
   document.addEventListener('change', function (ev) {
@@ -8525,7 +9439,8 @@ var UI = (function () {
   });
   document.addEventListener('click', function (ev) {
     var t = ev.target, x;
-    if ((x = t.closest && t.closest('[data-ui-dtf-native]'))) { try { if (x.showPicker) x.showPicker(); } catch (err) { /* the browser opens its own picker */ } return; }
+    /* the day or the time of a date field: our own picker (scroll a calendar, spin the time, or type it) */
+    if ((x = t.closest && t.closest('.ui-dtf-d, .ui-dtf-tm'))) { ev.preventDefault(); dtfOpen(x, x.classList.contains('ui-dtf-tm') ? 'time' : 'day'); return; }
     if ((x = t.closest && t.closest('[data-ui-dtf-chip]'))) {
       var r = dtfRoot(x), cur = U.dateFieldValue(r), n = NOW(), base = new Date(n.getFullYear(), n.getMonth(), n.getDate()), days = x.getAttribute('data-days');
       var runK = x.getAttribute('data-run'), d = null;
@@ -10088,7 +11003,7 @@ function bkLinkCopy(x, kind) {
   var label = { '': 'Booking form link copied', pdf: 'Agreement link copied', agent: 'Agent inspection link copied', customer: 'Customer inspection link copied' }[kind || ''];
   UI.copy(siteLink(x, kind || ''), { label: label });
 }
-var BK_STEPS = [['user', 'Customer'], ['car', 'Car and dates'], ['map-pin', 'Pick-up and return'], ['credit-card', 'Payment']];
+var BK_STEPS = [['car', 'Car and dates'], ['user', 'Customer'], ['calculator', 'Rental and cost'], ['map-pin', 'Delivery and pick-up'], ['list-check', 'Summary']];
 function bkStepsHtml(n) {
   return '<ol class="bkx-steps" aria-label="New booking pages">' + BK_STEPS.map(function (s, k) { var m = k + 1; return '<li class="' + (m === n ? 'on' : m < n ? 'done' : '') + '"><button type="button" data-bkx-step="' + m + '"' + (m === n ? ' aria-current="step"' : '') + '><span class="bkx-stn">' + (m < n ? i('check') : m) + '</span><span class="bkx-stl">' + s[1] + '</span></button></li>'; }).join('') + '</ol>';
 }
@@ -10630,9 +11545,12 @@ function bkOpenBooking(code, prefill) {
     /* 7. documents */
     var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', '<div id="bkx-docs"></div>', { coll: true, shut: isNew, id: 'bkx-s-docs' });
     /* a new booking starts with the customer; an existing one with the car, the dates and the money (the usual edits) */
-    /* a new booking comes in four short pages (Customer, Car and dates, Pick-up and return, Payment); an existing one stays one page */
+    /* a new booking comes in five short pages (Car and dates, Customer, Rental and cost, Delivery and pick-up, Summary); an existing one stays one page */
     var pg = function (n, inner) { return '<div class="bkx-page" data-bkx-page="' + n + '"' + (n === 1 ? '' : ' hidden') + '>' + inner + '</div>'; };
-    h += isNew ? bkStepsHtml(1) + pg(1, hCust + hChk + hFiles) + pg(2, hCar + hPrice) + pg(3, hHand) + pg(4, hPay) : hCar + hPrice + hHand + hCust + hPay + hFiles;
+    var hId = isNew && !ro ? sect('ID photos', 'id', '<p class="b2">Upload a photo of the IC, passport or licence, then move, turn and zoom it so the card fills the frame. The writing is read and fills in the customer.</p><div class="bkx-idslots">' +
+      [['icFront', 'ic', 'IC or passport'], ['dl', 'licence', 'Driving licence']].map(function (z) { return '<label class="bkx-idslot" data-bkx-idslot="' + z[0] + '"><input type="file" accept="image/*" hidden data-bkx-idf="' + z[0] + '" data-kind="' + z[1] + '"><span class="bkx-idph">' + i('camera') + '<b>' + z[2] + '</b><small>Upload or take a photo</small></span></label>'; }).join('') + '</div><div id="bkx-idres"></div>', { id: 'bkx-s-id' }) : '';
+    var hAgent = isNew && !ro ? sect('Agent', 'user-check', '<p class="b2">Who hands over and collects the car. They get a pick-up and a return task, and a notification.</p><div id="bkx-agents"></div>', { id: 'bkx-s-agent' }) : '';
+    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hId + hCust + hChk + hFiles) + pg(3, hPrice + hAgent + hPay) + pg(4, hHand) + pg(5, '<div id="bkx-summary"></div>') : hCar + hPrice + hHand + hCust + hPay + hFiles;
     return h + '</div>';
   }
   /* handover fees recorded on this booking (from expenses): who recorded which fee */
@@ -10673,7 +11591,7 @@ function bkOpenBooking(code, prefill) {
   var dr = UI.drawer({
     /* on a phone the code alone, so it never breaks across two lines beside the header buttons (the subtitle names the customer and car) */
     title: isNew ? (pre ? 'New Booking for ' + pre.name : 'New Booking') : (window.matchMedia('(max-width:760px)').matches ? '' : ro ? 'Booking ' : 'Edit Booking ') + x.code,
-    subtitle: isNew ? 'Find the customer, then pick the car and the dates.' : x.cust.name + ' · ' + x.car.plate + ' · ' + carName(x.car), width: isNew ? 900 : 1180, data: { key: key },
+    subtitle: isNew ? 'Check the car is free, then the customer, the cost, delivery and a last look.' : x.cust.name + ' · ' + x.car.plate + ' · ' + carName(x.car), width: isNew ? 900 : 1180, data: { key: key },
     actions: x ? UI.iconBtn('copy', 'Copy the booking form link', { attrs: { 'data-bs': 'copy' } }) + (can('bookings.view_documents') ? UI.iconBtn('file-type-pdf', 'Agreement PDF', { attrs: { 'data-bs': 'pdf' } }) : '') + (can('bookings.delete') ? UI.iconBtn('trash', 'Delete this booking', { attrs: { 'data-bs': 'del' } }) : '') : '',
     body: function (el, ctl) {
       dr = ctl;
@@ -10693,6 +11611,8 @@ function bkOpenBooking(code, prefill) {
         items: function () { return d.people.map(function (q) { return { value: q.id, label: q.name, sub: q.phone + (q.ic ? ' · ' + (cuSeeIc() ? q.ic : UI.fmt.ic(q.ic)) : ''), q: q, badge: q.blacklist ? { text: 'Blacklisted', tone: 'bad' } : cuFlags(q).vip ? { text: 'VIP', tone: 'info' } : null }; }); },
         search: function (it, q) { var t = tidySearch(q), q2 = it.q; if (/^[+\d\s\-().]+$/.test(t)) t = t.replace(/\D/g, ''); if (/^\d{3,}$/.test(t) && phoneHas(q2.phone, t)) return 20; var icq = String(q).replace(/[\s-]/g, '').toUpperCase(); if (icq.length >= 4 && String(q2.ic || '').replace(/[\s-]/g, '').toUpperCase().indexOf(icq) >= 0) return 15; return UI.wordsMatch(q2.name + ' ' + q2.email, q) ? 5 : 0; },
         onChange: function (id) { pickCustomer(id ? byId(d.people, id) : null); } });
+      var agEl = el.querySelector('#bkx-agents');
+      if (agEl) UI.staffPicker(agEl, { key: 'agentsPick', multi: true, source: 'employees', label: 'Agents', values: [], me: false, onChange: function (vals) { agents = (vals || []).slice(); dirty = true; } });
       if (ro) el.querySelectorAll('.bkx-form input, .bkx-form select, .bkx-form textarea').forEach(function (f) { if (!f.closest('#bkx-notes') && !f.closest('#bkx-ic') && !f.closest('#bkx-docs')) f.disabled = true; });
       recalc(); liveRules();
     },
@@ -10709,25 +11629,59 @@ function bkOpenBooking(code, prefill) {
   });
 
   function form() { return UI.form(dr.body.querySelector('.bkx-form')); }
-  /* ---- the four pages of a new booking: Next checks only the page being left; Create opens the page with the first mistake ---- */
-  var page = 1;
+  /* ---- the five pages of a new booking: Next checks only the page being left; Submit opens the page with the first mistake ---- */
+  var page = 1, agents = [];
   function stepFoot(n) {
     return [{ label: 'Cancel', kind: 'o' }, { spacer: true }].concat(n > 1 ? [{ label: 'Back', kind: 'o', icon: 'chevron-left', onClick: function () { goPage(page - 1); return false; } }] : [])
-      .concat(n < 4 ? [{ label: 'Next', kind: 'c', onClick: function () { nextPage(); return false; } }] : [{ label: 'Create', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
+      .concat(n < 5 ? [{ label: 'Next: ' + BK_STEPS[n][1], kind: 'c', icon: 'chevron-right', onClick: function () { nextPage(); return false; } }] : [{ label: 'Submit booking', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
+  }
+  /* page 5: everything on one card per page, each with Change */
+  function drawSummary() {
+    var box = dr.body.querySelector('#bkx-summary'); if (!box) return;
+    var f = form(), r = calcNow(), car = carById(f.car), c = r.c || {}, row = function (l, val) { return val ? '<div class="bkx-sr"><span>' + l + '</span><b>' + val + '</b></div>' : ''; };
+    var card = function (n, title, body) { return '<section class="bkx-sec bkx-sumc"><div class="bkx-sec-h"><span class="grow">' + title + '</span>' + UI.btn('Change', { kind: 't', size: 'sm', icon: 'pencil', attrs: { 'data-bkx-step': n } }) + '</div><div class="bkx-sec-b">' + body + '</div></section>'; };
+    var opt = function (k) { var o = handoverOptions(k === 'startOpt' ? 'start' : 'end').filter(function (z) { return z.value === f[k]; })[0]; return o ? o.label.replace(/ \(RM.*$/, '') : 'Not chosen'; };
+    var nd = Object.keys(docs).filter(function (k) { return docs[k]; }).length, money = function (n) { return '<span class="num">' + UI.fmt.money(n || 0) + '</span>'; };
+    var ag = agents.map(function (a) { var e = byId(D().employees, a) || byId(D().users, a); return e ? e.name : a; });
+    box.innerHTML = card(1, 'Car and dates', row('Car', car ? esc(car.plate + ' · ' + carModel(car)) : '<span class="ui-err">No car yet</span>') + row('Pick-up', r.s ? UI.fmt.dateTime(r.s) : '') + row('Return', r.e ? UI.fmt.dateTime(r.e) : '')) +
+      card(2, 'Customer', row('Name', esc(f.name || '')) + row('Phone', esc(f.phone || '')) + row('IC / Passport', esc(f.ic || '')) + row('Nationality', esc(f.nat || '')) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + UI.fmt.date(UI.parseDate(f.licenceExp)) : ''].filter(Boolean).join(', '))) + row('Papers', nd ? plural(nd, 'file') : 'None yet')) +
+      card(3, 'Rental and cost', (seeAmt ? row('Rent', money(c.rent)) + row('Damage cover', money(c.cover)) + (+f.disc ? row('Discount', '-' + money(+f.disc)) : '') + row('Deposit', money(+f.dep)) : '') + row('Agent', ag.length ? esc(ag.join(', ')) : 'Auto-assign') + row('Payment', esc([f.method, f.status, f.pay].filter(Boolean).join(' · ')))) +
+      card(4, 'Delivery and pick-up', row('Pick-up', esc(opt('startOpt')) + (f.delNote ? '<small>' + esc(f.delNote) + '</small>' : '')) + row('Return', esc(opt('endOpt')) + (f.retNote ? '<small>' + esc(f.retNote) + '</small>' : '')) + (seeAmt && (+f.deliv || +f.ret) ? row('Charges', money((+f.deliv || 0) + (+f.ret || 0))) : '')) +
+      (seeAmt && c.payable != null ? '<section class="bkx-sec bkx-sumtot"><div class="bkx-sec-b bkx-sr"><span>Total payable</span><b>' + money(c.payable) + '</b></div></section>' : '');
+  }
+  /* page 2: a photo placed in the frame, read in the browser, fills the customer */
+  function idPhoto(slot, kind, file) {
+    UI.readImage(file, { max: 2600 }).then(function (rd) {
+      IdCrop.open({ src: rd.dataUrl, kind: kind, title: slot === 'dl' ? 'Driving licence' : 'IC or passport', onDone: function (res) {
+        if (dr.closed) return;
+        docs[slot] = { name: (slot === 'dl' ? 'Driving licence' : res.kind === 'passport' ? 'Passport' : 'IC front') + '.jpg', size: Math.round(res.dataUrl.length * .75), dataUrl: res.dataUrl, added: NOW() };
+        dirty = true; mountDocs();
+        var lab = dr.body.querySelector('[data-bkx-idslot="' + slot + '"]'); if (lab) { lab.classList.add('has'); lab.style.backgroundImage = 'url("' + res.dataUrl + '")'; }
+        var fd = res.fields || {}, pt = {}, cur = form();
+        if (fd.name && (!String(cur.name || '').trim() || !p)) pt.name = fd.name;
+        if (res.kind === 'passport' && fd.passport) pt.ic = fd.passport; else if (fd.ic && (slot === 'icFront' || !String(cur.ic || '').trim())) pt.ic = fd.ic;
+        if (fd.nationality && slot !== 'dl') pt.nat = fd.nationality;
+        if (slot === 'dl') { if (fd.licenceNo) pt.licenceNo = fd.licenceNo; if (fd.licenceExp) pt.licenceExp = UI.parseDate(fd.licenceExp); }
+        var out = dr.body.querySelector('#bkx-idres');
+        if (Object.keys(pt).length) { setFold(false); applyPatch(pt); if (out) out.innerHTML = UI.alert('Filled from the photo: ' + (check.filled || 'details') + '. Check them before you go on.', 'ok'); }
+        else if (out) out.innerHTML = UI.alert(res.found && res.found.length ? 'The photo was read, nothing new to fill in.' : 'The photo is saved, but nothing could be read. Type the details.', 'warn');
+      } });
+    }, function () { UI.toast('That picture could not be opened.', { tone: 'warn' }); });
   }
   function pageOf(el) { var pgEl = el && el.closest('[data-bkx-page]'); return pgEl ? +pgEl.getAttribute('data-bkx-page') : 0; }
   function goPage(n) {
-    if (!isNew || n < 1 || n > 4) return;
+    if (!isNew || n < 1 || n > 5) return;
     page = n;
     dr.body.querySelectorAll('[data-bkx-page]').forEach(function (el) { el.hidden = +el.getAttribute('data-bkx-page') !== n; });
     var st = dr.body.querySelector('.bkx-steps'); if (st) st.outerHTML = bkStepsHtml(n);
     dr.setFoot(stepFoot(n));
     var sc = dr.body.closest('.ui-drawer-b, .drawer-b') || dr.body; try { sc.scrollTop = 0; } catch (err) { /* ignore */ }
-    if (n === 2 || n === 4) recalc();
+    if (n === 1 || n === 3) recalc();
+    if (n === 5) { recalc(); drawSummary(); }
   }
   function nextPage() {
     var r = calcNow(), miss = validate(r).filter(function (m) { return pageOf(wrapOf(m[0])) === page; });
-    if (page === 2 && !miss.length && r.s && r.e && !recalc()) miss = [[r.e <= r.s ? 'end' : 'car', r.e <= r.s ? 'Rental end cannot be before rental start' : 'Not free for these dates']];
+    if (page === 1 && !miss.length && r.s && r.e && !recalc()) miss = [[r.e <= r.s ? 'end' : 'car', r.e <= r.s ? 'Rental end cannot be before rental start' : 'Not free for these dates']];
     if (miss.length) { UI.toast(miss.length === 1 ? miss[0][1] + '.' : 'Fill in the fields marked in red.', { tone: 'warn' }); showErrors(miss); return; }
     goPage(page + 1);
   }
@@ -10959,14 +11913,17 @@ function bkOpenBooking(code, prefill) {
     var tail2 = notes.length ? ' ' + notes.join(' ') : '';
     if (x) { DB.update('bookings', x, rec, { text: DB.actor() + ' changed booking ' + x.code }); UI.toast('Booking ' + x.code + ' updated.' + tail2, { ms: notes.length ? 6000 : 3500 }); recAfter(x.code); return true; }
     var n = Math.max.apply(0, d.bookings.map(function (z) { return z.n; }).concat([B().startNo || 0])) + 1, code2 = B().code + '-' + String(n).padStart(5, '0'), hx = function () { return Math.random().toString(16).slice(2, 10); };
-    var nb = Object.assign({ n: n, code: code2, id: code2, received: 0, agent: '', created: NOW(), inspected: false, formId: B().id.slice(0, 3) + '-' + hx(), agentToken: 'agt-' + hx(), submittedAt: rec.submitted ? NOW() : null, ip: '', agentIds: [] }, rec);
+    var nb = Object.assign({ n: n, code: code2, id: code2, received: 0, agent: '', created: NOW(), inspected: false, formId: B().id.slice(0, 3) + '-' + hx(), agentToken: 'agt-' + hx(), submittedAt: rec.submitted ? NOW() : null, ip: '', agentIds: agents.slice() }, rec);
     if (nb.submitted) nb.custSig = { typed: person.name };
     if (leadId) nb.lead = leadId;
     DB.add('bookings', nb, { text: DB.actor() + ' created booking ' + code2 + ' (' + car.plate + ')' });
     /* a booking made from a lead marks that lead as booked */
     var ld = leadId && D().leads ? byId(D().leads, leadId) : null;
     if (ld) DB.update('leads', ld, { status: 'closed', booking: code2, heldUntil: null, reason: 'Booked', closedAt: NOW() }, { where: 'Lead', text: DB.actor() + ' booked the lead of ' + (ld.name || ld.phone) + ' as ' + code2 });
-    UI.toast('Booking ' + code2 + ' created.' + tail2 + ' Send the booking form to ' + person.name + '.', { ms: 6000, action: { label: 'Send form', run: function () { bkSendForm(nb); } } });
+    /* the agents picked here get a pick-up and a return task (the task reaches their phone as a notification) */
+    if (agents.length && typeof tskMake === 'function') { try { tskMake(nb, [['start', 'pick-up', nb.start], ['end', 'return', nb.end]].map(function (w) { return { which: w[0], what: w[1], at: w[2], type: taskTypeFor(nb, w[0]), staff: agents.slice(), why: 'chosen in New booking' }; }), false); } catch (err) { console.warn(err); } }
+    if (tail2) UI.toast('Booking ' + code2 + ' created.' + tail2, { ms: 6000 });
+    setTimeout(function () { bkMadeDialog(nb); }, 120);
     recAfter(code2);
     return true;
   }
@@ -11002,6 +11959,7 @@ function bkOpenBooking(code, prefill) {
       if (o && amt && (o.kind === 'place' || o.kind === 'office')) { setVal(fk, o.fee || 0); if (o.kind === 'place') UI.toast((k === 'startOpt' ? 'Delivery' : 'Return') + ' charge set to ' + UI.fmt.money(o.fee) + ' for ' + o.label.replace(/ \(RM.*$/, '') + '.', { ms: 2500 }); }
     }
     if (t.matches('[data-bkx-chk]') && t.files[0]) { bkCheckFile(t.getAttribute('data-bkx-chk'), t.files[0]); t.value = ''; }
+    if (t.matches('[data-bkx-idf]') && t.files[0]) { idPhoto(t.getAttribute('data-bkx-idf'), t.getAttribute('data-kind'), t.files[0]); t.value = ''; return; }
     if (t.matches('[data-bs-slip]')) slipUp(t);
     recalc();
     if (k === 'status' || k === 'submitted' || k === 'pay' || k === 'dep') liveRules(k);
@@ -11127,6 +12085,23 @@ function bkAsk(o) {
 }
 
 /* ---------------- send the booking form (WhatsApp message, made-up send) ---------------- */
+/* after New booking: like a bank app's receipt, with Share (the computer's or phone's share list), WhatsApp and Copy link */
+function bkMadeDialog(x) {
+  var first = x.cust.name.split(' ')[0], link = siteLink(x, '');
+  var msg = 'Hi ' + first + ', thank you for booking with ' + B().name + '.\n\nBooking ' + x.code + ': ' + carModel(x.car) + ' (' + x.car.plate + ')\n' + bkWhen(x.start) + ' to ' + bkWhen(x.end) + '\n\nPlease fill in and sign your booking form here:\n' + link;
+  var row = function (l, v2) { return '<div class="bkx-sr"><span>' + l + '</span><b>' + v2 + '</b></div>'; };
+  UI.dialog({ title: '', width: 'sm',
+    body: '<div class="bkx-made"><div class="bkx-made-ic">' + i('check') + '</div><h3>Booking made</h3><p class="b2">' + esc(x.code) + ' · ' + esc(x.cust.name) + '</p>' +
+      '<div class="bkx-made-card">' + row('Car', esc(carModel(x.car) + ' · ' + x.car.plate)) + row('Pick-up', esc(bkWhen(x.start))) + row('Return', esc(bkWhen(x.end))) + (can('bookings.see_amounts') || can('bookings.edit_amounts') ? row('Total', '<span class="num">' + UI.fmt.money(x.payable || 0) + '</span>') : '') + '</div>' +
+      '<p class="b2">Send ' + esc(first) + ' the booking form to fill in and sign.</p></div>',
+    buttons: [{ label: 'Copy link', kind: 'o', icon: 'copy', onClick: function () { UI.copy(link, { label: 'Form link copied' }); return false; } },
+      { label: 'Share', kind: 'o', icon: 'share-2', onClick: function () { if (navigator.share) { navigator.share({ title: 'Booking ' + x.code, text: msg }).catch(function () {}); } else UI.copy(msg, { label: 'Message copied' }); return false; } },
+      { label: 'Send on WhatsApp', icon: 'brand-whatsapp', onClick: function () {
+        DB.log('Sent', 'Booking', x.code, DB.actor() + ' sent the booking form of ' + x.code + ' to ' + x.cust.name + ' on WhatsApp');
+        var n2 = String(x.cust.phone || '').replace(/\D/g, ''); if (n2.charAt(0) === '0') n2 = '6' + n2;
+        window.open('https://wa.me/' + n2 + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+      } }] });
+}
 function bkSendForm(x) {
   var first = x.cust.name.split(' ')[0], link = siteLink(x, '');
   var msg = 'Hi ' + first + ', thank you for booking with ' + B().name + '. Please fill in and sign your booking form for ' + x.code + ' (' + x.car.plate + ', ' + bkWhen(x.start) + ' to ' + bkWhen(x.end) + '): ' + link;

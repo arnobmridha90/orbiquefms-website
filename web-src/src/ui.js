@@ -1085,6 +1085,20 @@ var UI = (function () {
     if (withTime) dtfTimeLimits(r, d);
     if (!silent) { h.dispatchEvent(new Event('input', { bubbles: true })); h.dispatchEvent(new Event('change', { bubbles: true })); }
   };
+  /* open DTPick (app/m/js/dtpick.js) for the field around el; tab 'day' or 'time' */
+  function dtfOpen(el, tab) {
+    var r = dtfRoot(el); if (!r || typeof DTPick === 'undefined') return;
+    var nat = r.querySelector('[data-ui-dtf-native]'); if (!nat || nat.disabled) return;
+    var withTime = r.getAttribute('data-ui-dtf') === 'dt', lab = r.querySelector('label');
+    var mn = withTime ? r.getAttribute('data-min') : nat.getAttribute('min'), mx = withTime ? r.getAttribute('data-max') : nat.getAttribute('max');
+    DTPick.open({ mode: withTime ? 'datetime' : 'date', tab: tab, value: U.dateFieldValue(r), min: mn ? U.parseDate(mn) : null, max: mx ? U.parseDate(mx) : null, step: 5,
+      title: lab ? lab.textContent.replace(/\*\s*$/, '').trim() : null, clearable: !nat.required && !!U.dateFieldValue(r),
+      onPick: function (d) { U.setDateField(r, d); } });
+  }
+  document.addEventListener('keydown', function (ev) {
+    var t = ev.target; if (!t.matches || !(t.matches('[data-ui-dtf-native]') || t.matches('[data-ui-dtf-time]'))) return;
+    if (ev.key === 'Enter' || ev.key === ' ' || (ev.key === 'ArrowDown' && ev.altKey)) { ev.preventDefault(); dtfOpen(t, t.matches('[data-ui-dtf-time]') ? 'time' : 'day'); }
+  });
   var dtfChipRun = {}, dtfChipN = 0;
   function regChipRun(fn) { var k = 'r' + (++dtfChipN); dtfChipRun[k] = fn; if (dtfChipN % 200 === 0) { /* keep the list small: drop runs whose buttons are gone */ Object.keys(dtfChipRun).forEach(function (x) { if (x !== k && !document.querySelector('[data-run="' + x + '"]')) delete dtfChipRun[x]; }); } return k; }
   document.addEventListener('change', function (ev) {
@@ -1099,7 +1113,8 @@ var UI = (function () {
   });
   document.addEventListener('click', function (ev) {
     var t = ev.target, x;
-    if ((x = t.closest && t.closest('[data-ui-dtf-native]'))) { try { if (x.showPicker) x.showPicker(); } catch (err) { /* the browser opens its own picker */ } return; }
+    /* the day or the time of a date field: our own picker (scroll a calendar, spin the time, or type it) */
+    if ((x = t.closest && t.closest('.ui-dtf-d, .ui-dtf-tm'))) { ev.preventDefault(); dtfOpen(x, x.classList.contains('ui-dtf-tm') ? 'time' : 'day'); return; }
     if ((x = t.closest && t.closest('[data-ui-dtf-chip]'))) {
       var r = dtfRoot(x), cur = U.dateFieldValue(r), n = NOW(), base = new Date(n.getFullYear(), n.getMonth(), n.getDate()), days = x.getAttribute('data-days');
       var runK = x.getAttribute('data-run'), d = null;
