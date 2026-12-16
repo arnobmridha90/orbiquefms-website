@@ -7133,7 +7133,7 @@ function D() { return B().data; }
 var PAGES = {}, DRAWERS = {}, MODALS = {};
 
 /* ---------------- who is signed in, and what they may do ---------------- */
-function me() { var d = D(); if (!d || !d.users) return null; var id = S.user[B().id]; return byId(d.users, id) || d.users[0]; }
+function me() { var d = D(); if (!d || !d.users) return null; var id = window.FMS_REAL_ME || S.user[B().id];   /* the real app: always the signed-in person */ return byId(d.users, id) || (window.FMS_REAL ? window.FMS_REAL_USER : d.users[0]); }
 function myCodes(u) {
   u = u || me(); if (!u) return [];
   if (u.superAdmin) return PERM_CODES;
@@ -9937,7 +9937,7 @@ function readHash(h) {
     else if (k === 'rail') S.rail = v === '1';
     else if (k === 'agreed') { S.bf.agreed = true; S.bf.licence = true; }
     else if (k === 'lang') S.lang = v;
-    else if (k === 'user') S.user[BRANDS[S.b].id] = v;
+    else if (k === 'user') { if (!window.FMS_REAL) S.user[BRANDS[S.b].id] = v; }
     else params[k] = v;
   });
   var al = PAGE_ALIASES[S.page]; if (al) { S.page = al[0]; Object.assign(params, al[1] || {}); }
@@ -10042,16 +10042,41 @@ function menuGroups() {
   /* Transactions (15 Dec 2026) goes next to Invoices in a menu saved before it existed */
   if (!groups.some(function (g) { return g.items.indexOf('quotes') >= 0; })) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k, 0, 'quotes'); });
   if (!groups.some(function (g) { return g.items.indexOf('transactions') >= 0; })) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k + 1, 0, 'transactions'); });
-  return groups.map(function (g) { return { label: g.label, items: g.items.filter(function (id) { return PAGE_META[id] && pageAllowed(id); }) }; }).filter(function (g) { return g.items.length; });
+  /* the money pages fold under Transactions (Arnob, 16 Dec 2026), wherever a saved menu put them */
+  return groups.map(function (g) { return { label: g.label, items: g.items.filter(function (id) { return PAGE_META[id] && TX_SUB_IDS.indexOf(id) < 0 && (id === 'transactions' ? txMenuItems().length : pageAllowed(id)); }) }; }).filter(function (g) { return g.items.length; });
+}
+/* Transactions in the menu: record money in or out, and the money pages under it. [label, icon, page, params] */
+var TX_SUB_IDS = ['staff-reports', 'income', 'expenses', 'instalments', 'deposits'];
+function txMenuItems() {
+  return [['Record money in or out', 'arrows-exchange', 'transactions', null, true],
+    ['Cash and bank-ins', 'building-bank', 'invoices', { tab: 'cash' }, can('billing.manage_cash') && pageAllowed('invoices')],
+    ['Staff money', 'user-dollar', 'staff-reports', null, pageAllowed('staff-reports')],
+    ['Income', 'coins', 'income', null, pageAllowed('income')],
+    ['Expenses', 'receipt-2', 'expenses', null, pageAllowed('expenses')],
+    ['Instalments', 'calendar-dollar', 'instalments', null, pageAllowed('instalments')],
+    ['Deposit refunds', 'cash-banknote', 'deposits', null, pageAllowed('deposits')]].filter(function (x) { return x[4]; });
+}
+function txMenuCur(x) {
+  if (S.page !== x[2]) return false;
+  if (x[2] === 'invoices') return (S.params || {}).tab === 'cash';
+  return true;
 }
 function navItem(id) {
   var m = PAGE_META[id], cur = S.page === id;
   if (id === 'tasks') {
     var open = S.tasksOpen != null ? S.tasksOpen : cur;
     var addOn = cur && S.params.action === 'add';
-    return '<div class="d-sub' + (open ? ' open' : '') + '"><button type="button" class="d-item" data-a="tasksmenu" aria-expanded="' + open + '" title="' + esc(T(m[0])) + '"' + (cur ? ' data-cur="1"' : '') + '>' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + i('chevron-right', 'chev') + '</button>' +
+    return '<div class="d-sub' + (open ? ' open' : '') + '" data-sub="tasks"><button type="button" class="d-item" data-a="tasksmenu" aria-expanded="' + open + '" title="' + esc(T(m[0])) + '"' + (cur ? ' data-cur="1"' : '') + '>' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + i('chevron-right', 'chev') + '</button>' +
       '<div class="d-subs"><button type="button" class="d-item d-child" data-a="go" data-v="tasks"' + (cur && !addOn ? ' aria-current="page"' : '') + '><span class="d-bullet"></span><span class="lbl">' + esc(T('List View')) + '</span></button>' +
       (can('tasks.create') ? '<button type="button" class="d-item d-child" data-a="go" data-v="tasks" data-p="action=add"' + (addOn ? ' aria-current="page"' : '') + '><span class="d-bullet"></span><span class="lbl">' + esc(T('Add Task')) + '</span></button>' : '') + '</div></div>';
+  }
+  if (id === 'transactions') {
+    var kids = txMenuItems(), here = kids.some(txMenuCur), txOpen = S.txOpen != null ? S.txOpen : here;
+    return '<div class="d-sub' + (txOpen ? ' open' : '') + '" data-sub="tx"><button type="button" class="d-item" data-a="txmenu" aria-expanded="' + txOpen + '" title="' + esc(T(m[0])) + '"' + (here ? ' data-cur="1"' : '') + '>' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + i('chevron-right', 'chev') + '</button>' +
+      '<div class="d-subs">' + kids.map(function (x) {
+        var p = x[3] ? Object.keys(x[3]).map(function (k) { return k + '=' + x[3][k]; }).join('&') : '';
+        return '<button type="button" class="d-item d-child" data-a="go" data-v="' + x[2] + '"' + (p ? ' data-p="' + esc(p) + '"' : '') + (txMenuCur(x) ? ' aria-current="page"' : '') + '><span class="d-bullet"></span><span class="lbl">' + esc(T(x[0])) + '</span></button>';
+      }).join('') + '</div></div>';
   }
   return '<button type="button" class="d-item" data-a="nav" data-v="' + id + '"' + (cur ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span></button>';
 }
@@ -10097,7 +10122,8 @@ function modeIcon() { var t = document.documentElement.getAttribute('data-theme'
 
 /* ---------------- shell actions ---------------- */
 A.palette = function () { UI.palette.open(); };
-A.tasksmenu = function () { S.tasksOpen = !(S.tasksOpen != null ? S.tasksOpen : S.page === 'tasks'); var el = document.querySelector('.d-sub'); if (el) { el.classList.toggle('open', S.tasksOpen); el.firstChild.setAttribute('aria-expanded', S.tasksOpen); } };
+A.txmenu = function () { S.txOpen = !(S.txOpen != null ? S.txOpen : txMenuItems().some(txMenuCur)); var el = document.querySelector('.d-sub[data-sub="tx"]'); if (el) { el.classList.toggle('open', S.txOpen); el.firstChild.setAttribute('aria-expanded', S.txOpen); } };
+A.tasksmenu = function () { S.tasksOpen = !(S.tasksOpen != null ? S.tasksOpen : S.page === 'tasks'); var el = document.querySelector('.d-sub[data-sub="tasks"]'); if (el) { el.classList.toggle('open', S.tasksOpen); el.firstChild.setAttribute('aria-expanded', S.tasksOpen); } };
 A.rail = function () { S.rail = !S.rail; try { localStorage.setItem('fms.rail', S.rail ? '1' : '0'); } catch (e) { /* private window */ } render(); };
 A.totop = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
 A.bell = function (v, el) { UI.notifications(el); };
@@ -10118,6 +10144,7 @@ A.customizer = function () {
     foot: [{ label: 'Close', kind: 'o' }, { label: 'Apply', onClick: function (dr) { var f = UI.form(dr.body); setMode(f.mode); S.rail = f.menu === 'collapsed'; S.wide = f.width !== 'boxed'; S.lang = f.lang; render(); UI.toast('Look updated'); } }] });
 };
 A.login = function () {
+  if (window.FMS_REAL) return;   /* the real app signs in through the server only */
   var f = document.querySelector('.lg-card'), u = f.querySelector('[data-key="u"]').value.trim(), p = f.querySelector('[data-key="p"]').value;
   var err = f.querySelector('.lg-err');
   if (!u || !p) { err.textContent = 'Type your username and password.'; err.hidden = false; return; }
@@ -10163,11 +10190,11 @@ UI.notifications = function (anchor) {
 };
 UI.userMenu = function (anchor) {
   var u = me(), role = u ? byId(D().roles, u.role) : null;
-  var others = D().users.filter(function (x) { return x.active; });
+  /* the demo lets you look through anyone's eyes; the real app never does: you are who signed in */
+  var others = window.FMS_REAL ? [] : D().users.filter(function (x) { return x.active; });
   return UI.menu(anchor, [
-    { html: '<div class="ui-um"><span class="d-av" style="margin:0">' + initials(u.name) + '</span><span><b>' + esc(u.name) + '</b><small>' + esc(u.superAdmin ? 'Owner' : role ? role.name : '') + '</small></span></div>' },
-    { divider: true }, { header: 'See the dashboard as' }
-  ].concat(others.map(function (x) { var r = byId(D().roles, x.role); return { label: x.name, hint: x.superAdmin ? 'Owner' : r ? r.name : '', checked: x.id === u.id, onClick: function () { S.user[B().id] = x.id; render(); UI.toast('You now see what ' + x.name + ' may see.', { tone: 'info' }); } }; })).concat([
+    { html: '<div class="ui-um"><span class="d-av" style="margin:0">' + initials(u.name) + '</span><span><b>' + esc(u.name) + '</b><small>' + esc(u.superAdmin ? 'Owner' : role ? role.name : '') + '</small></span></div>' }
+  ].concat(window.FMS_REAL ? [] : [{ divider: true }, { header: 'See the dashboard as' }]).concat(others.map(function (x) { var r = byId(D().roles, x.role); return { label: x.name, hint: x.superAdmin ? 'Owner' : r ? r.name : '', checked: x.id === u.id, onClick: function () { S.user[B().id] = x.id; render(); UI.toast('You now see what ' + x.name + ' may see.', { tone: 'info' }); } }; })).concat([
     { divider: true },
     { label: T('Settings'), icon: 'settings', onClick: function () { go('settings'); } },
     { label: T('Logout'), icon: 'logout', danger: true, onClick: function () { UI.leave(function () { DB.log('Signed out', 'Team member', u.id, u.name + ' signed out'); UI.closeAll(); UI.clearToasts(0); if (window.cloudSignOut) { window.cloudSignOut(); return; } S.sec = 'login'; S.drawer = null; render(); window.scrollTo(0, 0); }); } }
@@ -10183,7 +10210,9 @@ UI.palette = (function () {
   function base() {
     var out = [], add = function (g, label, icon, run, hint, kw) { out.push({ group: g, label: label, icon: icon, run: run, hint: hint || '', kw: (label + ' ' + (kw || '')).toLowerCase() }); };
     if (pageAllowed('dashboard')) add('Pages', 'Dashboard', 'layout-dashboard', function () { go('dashboard'); });
-    menuGroups().forEach(function (g) { g.items.forEach(function (id) { add(g.label, PAGE_META[id][0], PAGE_META[id][1], function () { go(id); }, '', id === 'invoices' ? 'receipts payments' : ''); }); });
+    menuGroups().forEach(function (g) { g.items.forEach(function (id) {
+      if (id === 'transactions') { txMenuItems().forEach(function (x) { add(g.label, x[0], x[1], function () { go(x[2], x[3] || {}); }, 'Transactions', 'transactions money ' + (x[2] === 'invoices' ? 'cash bank in held' : '')); }); return; }
+      add(g.label, PAGE_META[id][0], PAGE_META[id][1], function () { go(id); }, '', id === 'invoices' ? 'receipts payments' : ''); }); });
     add('Your account', 'Settings', 'adjustments', function () { go('settings'); }, 'Start page, menu layout, locations');
     if (pageAllowed('website')) add('Your account', 'Website templates', 'world', function () { go('website'); });
     var acts = [['bookings.create', 'Add Booking', 'calendar-plus', function () { API.newBooking(); }], ['expenses.add', 'Add Expense', 'receipt-2', function () { API.addExpense(); }], ['tasks.create', 'Add Task', 'checklist', function () { go('tasks', { action: 'add' }); }],

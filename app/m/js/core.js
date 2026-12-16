@@ -163,6 +163,7 @@ var I = (function () {
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
     signout: '<path d="M15 4h4v16h-4"/><path d="M10 16l4-4-4-4M14 12H4"/>',
     activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    swap: '<path d="M4 8h15l-3.5-3.5M20 16H5l3.5 3.5"/>',
     tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',

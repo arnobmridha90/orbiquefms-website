@@ -139,7 +139,7 @@ function exCard(r) {
     '<span class="c2-end money">' + rm(r.amt) + (r.toStaff ? '<small>Not a cost</small>' : '') + '</span></a>';
 }
 VIEWS.expenses = function (r) {
-  if (!can('expenses.view') && !can('expenses.add')) return { html: topbar('Expenses', { back: '#more' }) + '<main>' + noAccess('expenses.view') + '</main>' };
+  if (!can('expenses.view') && !can('expenses.add')) return { html: topbar('Expenses', { back: '#transactions' }) + '<main>' + noAccess('expenses.view') + '</main>' };
   if (r.q && r.q.add) {
     var pre = { car: r.q.car, booking: r.q.booking, kind: r.q.kind };
     return { html: '', after: function () { replaceHash('#expenses'); setTimeout(function () { Expenses.add(pre); }, 30); } };
@@ -189,7 +189,7 @@ VIEWS.expenses = function (r) {
     body = groups.map(function (g) { return '<div class="ex-day"><span>' + esc(exDayLabel(g.at)) + '</span><span class="money">' + rm(exSum(g.rows)) + '</span></div><div class="list">' + g.rows.map(exCard).join('') + '</div>'; }).join('');
   } else body = '<div class="list">' + page.map(exCard).join('') + '</div>';
   if (more > 0) body += '<button type="button" class="btn ghost ex-more" id="exMore">Show ' + Math.min(more, 40) + ' more <span class="muted">(' + more + ' left)</span></button>';
-  var html = topbar('Expenses', { back: '#more', sub: all ? 'Everything the business spent' : 'What you recorded' }) +
+  var html = topbar('Expenses', { back: '#transactions', sub: all ? 'Everything the business spent' : 'What you recorded' }) +
     '<div class="ex-month"><button type="button" class="iconbtn" id="exPrev" aria-label="Earlier month">' + I('back', 2.2) + '</button><div class="ex-mlabel"><b>' + esc(exMonthLabel(EXV.month)) + '</b>' + (EXV.month !== thisMonth ? '<button type="button" id="exNow">Back to this month</button>' : '<span>This month</span>') + '</div><button type="button" class="iconbtn ex-next" id="exNext" aria-label="Later month"' + (EXV.month >= thisMonth ? ' disabled' : '') + '>' + I('back', 2.2) + '</button></div>' +
     '<main class="ex-main">' + summary +
     '<div class="ex-tools"><label class="search ex-search">' + I('search') + '<input id="exq" type="search" placeholder="Kind, plate, booking or note" value="' + esc(EXV.q) + '" autocomplete="off"></label><button type="button" class="ex-fbtn" id="exFilt">' + I('filter') + 'Filters' + (exFilterCount() ? '<span class="ex-badge">' + exFilterCount() + '</span>' : '') + '</button></div>' +

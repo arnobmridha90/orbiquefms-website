@@ -356,10 +356,10 @@ function m4wireBankIns(root) { $$('[data-bi]', root || document).forEach(functio
 /* ---------- #cash ---------- */
 VIEWS.cash = function () {
   var mine = can('expenses.add') || BankIn.office(), all = can('billing.manage_cash') || BankIn.office();
-  if (!mine && !all) return { html: topbar('Cash and bank-ins', { back: '#more' }) + '<main>' + noAccess('billing.manage_cash') + '</main>' };
+  if (!mine && !all) return { html: topbar('Cash and bank-ins', { back: '#transactions' }) + '<main>' + noAccess('billing.manage_cash') + '</main>' };
   var ch = cashHeld(), my = ch[S.me] || { held: 0, count: 0, oldest: null };
   var myBi = (S.bankIns || []).filter(function (x) { return x.staff === S.me; }).sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
-  var html = topbar('Cash and bank-ins', { back: '#more' }) + '<main class="m4-main">' +
+  var html = topbar('Cash and bank-ins', { back: '#transactions' }) + '<main class="m4-main">' +
     '<div class="card m4-hero m4-cash"><div class="m4-hero-k">' + (my.held < -0.009 ? 'Company owes you' : 'Cash I hold') + '</div><div class="m4-hero-v money">' + rm(Math.abs(my.held)) + '</div>' +
     '<div class="m4-hero-note">' + (my.held > 0 && my.oldest ? 'Oldest cash from ' + esc(dFull(my.oldest)) + (my.count ? ' · ' + my.count + ' cash payment' + (my.count === 1 ? '' : 's') : '') : my.held < 0 ? 'You paid out, banked in or handed back more than you took in cash.' : 'You hold no company cash right now.') + '</div>' +
     (mine && my.held > 0.009 ? '<button type="button" class="btn big m4-bibtn" id="cashBi">' + I('bank') + 'Bank in cash</button>' : '') + '</div>';
@@ -398,7 +398,7 @@ VIEWS.mymoney = function (r) {
   var per = m4period(mm.per === 'custom' && mm.custom ? mm.custom : mm.per === 'custom' ? 'month' : mm.per), all = staffEntries();
   var perChips = m4chips(mm.per, [['month', 'This month'], ['last', 'Last month'], ['custom', mm.per === 'custom' && mm.custom ? per.label : 'Pick dates']], 'mper');
   var title = office ? 'Staff money' : 'My money';
-  var html = topbar(pid === 'all' || pid === S.me ? title : firstName(who(pid)) + '’s money', { back: office && r.q.p ? '#mymoney' : '#more', sub: per.label }) + '<main class="m4-main">';
+  var html = topbar(pid === 'all' || pid === S.me ? title : firstName(who(pid)) + '’s money', { back: office && r.q.p ? '#mymoney' : '#transactions', sub: per.label }) + '<main class="m4-main">';
   if (office) html += '<button type="button" class="carfield m4-whobtn" id="mmWho">' + (pid === 'all' ? '<span class="dep-ic">' + I('users') + '</span><span class="grow"><b>Everyone</b><small class="muted">Tap to see one person</small></span>' : m4av(who(pid), true) + '<span class="grow"><b>' + esc(who(pid)) + (pid === S.me ? ' (me)' : '') + '</b><small class="muted">' + esc(roleName((staff(pid) || {}).role)) + '</small></span>') + I('down') + '</button>';
   html += perChips;
   if (pid === 'all') {
@@ -489,7 +489,7 @@ function instWhen(r, today) {
 }
 function instState(r, today) { return r.paidAt ? 'paid' : r.due < today ? 'overdue' : 'unpaid'; }
 VIEWS.instalments = function () {
-  if (!can('cars.see_instalment')) return { html: topbar('Instalments', { back: '#more' }) + '<main>' + noAccess('cars.see_instalment') + '</main>' };
+  if (!can('cars.see_instalment')) return { html: topbar('Instalments', { back: '#transactions' }) + '<main>' + noAccess('cars.see_instalment') + '</main>' };
   var V = moneyV.inst, today = toLocalInput(new Date());
   var rows = (S.instalments || []).filter(function (r) { var c = car(r.car); return c && (c.status !== 'sold' || r.paidAt); });
   /* search by plate, make, model or bank (the same matching as the car lists) */
@@ -500,7 +500,7 @@ VIEWS.instalments = function () {
     .sort(function (a, b) { return V.f === 'paid' ? (a.paidAt < b.paidAt ? 1 : -1) : (a.due < b.due ? -1 : a.due > b.due ? 1 : 0); });
   var mLabel = V.month ? MO[+V.month.slice(5, 7) - 1] + ' ' + V.month.slice(0, 4) : 'All months';
   var unpaidT = m4sum(list.filter(function (r) { return !r.paidAt; }), function (r) { return r.amt; });
-  var html = topbar('Instalments', { back: '#more', sub: S.cars.filter(function (c) { return c.instalment && c.status !== 'sold'; }).length + ' cars on a loan' }) + '<main class="m4-main">' +
+  var html = topbar('Instalments', { back: '#transactions', sub: S.cars.filter(function (c) { return c.instalment && c.status !== 'sold'; }).length + ' cars on a loan' }) + '<main class="m4-main">' +
     '<div class="m4-month"><button type="button" class="iconbtn" id="imPrev" aria-label="Previous month">' + I('back', 2.2) + '</button><button type="button" class="m4-mlabel" id="imAll">' + esc(mLabel) + (V.month ? '<small>Tap for all months</small>' : '<small>Use the arrows for one month</small>') + '</button><button type="button" class="iconbtn m4-next" id="imNext" aria-label="Next month">' + I('back', 2.2) + '</button></div>' +
     '<label class="search m4-instq">' + I('search') + '<input id="imq" type="search" placeholder="Plate, model or bank" value="' + esc(V.q || '') + '" autocomplete="off" autocapitalize="characters" enterkeyhint="search"></label>' +
     m4chips(V.f, [['unpaid', 'Unpaid', cnt('unpaid')], ['overdue', 'Overdue', cnt('overdue')], ['paid', 'Paid', cnt('paid')], ['all', 'All', cnt('all')]], 'if') +
