@@ -1057,8 +1057,13 @@
     OTHER_COMPANIES.length = 0; if (typeof REQUESTS !== 'undefined') REQUESTS.length = 0;
     DATA_INIT.forEach(function (f) { f.done = [B.id]; });
     S.b = 0;
-    var meId = ws.staffId && d.users.some(function (u) { return u.id === ws.staffId; }) ? ws.staffId : (d.users[0] || {}).id;
-    S.user = S.user || {}; S.user[B.id] = meId;
+    /* you are the person who signed in, never anyone else (no falling back to the first login on the list) */
+    var meId = ws.staffId;
+    if (!meId || !d.users.some(function (u) { return u.id === meId; })) {
+      meId = meId || 'me';
+      d.users.push({ id: meId, name: (ctx && ctx.email) || 'You', username: '', email: (ctx && ctx.email) || '', role: ROLE[ws.role] || 'role-none', extra: [], removed: [], active: true, superAdmin: ws.role === 'owner', agent: null, lastSignIn: null, created: null, phone: '' });
+    }
+    S.user = S.user || {}; S.user[B.id] = meId; window.FMS_REAL_ME = meId; window.FMS_REAL_USER = d.users.filter(function (u) { return u.id === meId; })[0];
     window.FMS_REAL_INFO = { org: org, ctx: ctx, workspace: ws };
     host.innerHTML = '';
     document.documentElement.style.setProperty('--sx-h', '0px');

@@ -7135,7 +7135,7 @@ function D() { return B().data; }
 var PAGES = {}, DRAWERS = {}, MODALS = {};
 
 /* ---------------- who is signed in, and what they may do ---------------- */
-function me() { var d = D(); if (!d || !d.users) return null; var id = S.user[B().id]; return byId(d.users, id) || d.users[0]; }
+function me() { var d = D(); if (!d || !d.users) return null; var id = window.FMS_REAL_ME || S.user[B().id];   /* the real app: always the signed-in person */ return byId(d.users, id) || (window.FMS_REAL ? window.FMS_REAL_USER : d.users[0]); }
 function myCodes(u) {
   u = u || me(); if (!u) return [];
   if (u.superAdmin) return PERM_CODES;
@@ -9939,7 +9939,7 @@ function readHash(h) {
     else if (k === 'rail') S.rail = v === '1';
     else if (k === 'agreed') { S.bf.agreed = true; S.bf.licence = true; }
     else if (k === 'lang') S.lang = v;
-    else if (k === 'user') S.user[BRANDS[S.b].id] = v;
+    else if (k === 'user') { if (!window.FMS_REAL) S.user[BRANDS[S.b].id] = v; }
     else params[k] = v;
   });
   var al = PAGE_ALIASES[S.page]; if (al) { S.page = al[0]; Object.assign(params, al[1] || {}); }
@@ -10120,6 +10120,7 @@ A.customizer = function () {
     foot: [{ label: 'Close', kind: 'o' }, { label: 'Apply', onClick: function (dr) { var f = UI.form(dr.body); setMode(f.mode); S.rail = f.menu === 'collapsed'; S.wide = f.width !== 'boxed'; S.lang = f.lang; render(); UI.toast('Look updated'); } }] });
 };
 A.login = function () {
+  if (window.FMS_REAL) return;   /* the real app signs in through the server only */
   var f = document.querySelector('.lg-card'), u = f.querySelector('[data-key="u"]').value.trim(), p = f.querySelector('[data-key="p"]').value;
   var err = f.querySelector('.lg-err');
   if (!u || !p) { err.textContent = 'Type your username and password.'; err.hidden = false; return; }
@@ -10165,11 +10166,11 @@ UI.notifications = function (anchor) {
 };
 UI.userMenu = function (anchor) {
   var u = me(), role = u ? byId(D().roles, u.role) : null;
-  var others = D().users.filter(function (x) { return x.active; });
+  /* the demo lets you look through anyone's eyes; the real app never does: you are who signed in */
+  var others = window.FMS_REAL ? [] : D().users.filter(function (x) { return x.active; });
   return UI.menu(anchor, [
-    { html: '<div class="ui-um"><span class="d-av" style="margin:0">' + initials(u.name) + '</span><span><b>' + esc(u.name) + '</b><small>' + esc(u.superAdmin ? 'Owner' : role ? role.name : '') + '</small></span></div>' },
-    { divider: true }, { header: 'See the dashboard as' }
-  ].concat(others.map(function (x) { var r = byId(D().roles, x.role); return { label: x.name, hint: x.superAdmin ? 'Owner' : r ? r.name : '', checked: x.id === u.id, onClick: function () { S.user[B().id] = x.id; render(); UI.toast('You now see what ' + x.name + ' may see.', { tone: 'info' }); } }; })).concat([
+    { html: '<div class="ui-um"><span class="d-av" style="margin:0">' + initials(u.name) + '</span><span><b>' + esc(u.name) + '</b><small>' + esc(u.superAdmin ? 'Owner' : role ? role.name : '') + '</small></span></div>' }
+  ].concat(window.FMS_REAL ? [] : [{ divider: true }, { header: 'See the dashboard as' }]).concat(others.map(function (x) { var r = byId(D().roles, x.role); return { label: x.name, hint: x.superAdmin ? 'Owner' : r ? r.name : '', checked: x.id === u.id, onClick: function () { S.user[B().id] = x.id; render(); UI.toast('You now see what ' + x.name + ' may see.', { tone: 'info' }); } }; })).concat([
     { divider: true },
     { label: T('Settings'), icon: 'settings', onClick: function () { go('settings'); } },
     { label: T('Logout'), icon: 'logout', danger: true, onClick: function () { UI.leave(function () { DB.log('Signed out', 'Team member', u.id, u.name + ' signed out'); UI.closeAll(); UI.clearToasts(0); if (window.cloudSignOut) { window.cloudSignOut(); return; } S.sec = 'login'; S.drawer = null; render(); window.scrollTo(0, 0); }); } }
@@ -24654,8 +24655,13 @@ if (!window.FMS_REAL) fmsMain();
     OTHER_COMPANIES.length = 0; if (typeof REQUESTS !== 'undefined') REQUESTS.length = 0;
     DATA_INIT.forEach(function (f) { f.done = [B.id]; });
     S.b = 0;
-    var meId = ws.staffId && d.users.some(function (u) { return u.id === ws.staffId; }) ? ws.staffId : (d.users[0] || {}).id;
-    S.user = S.user || {}; S.user[B.id] = meId;
+    /* you are the person who signed in, never anyone else (no falling back to the first login on the list) */
+    var meId = ws.staffId;
+    if (!meId || !d.users.some(function (u) { return u.id === meId; })) {
+      meId = meId || 'me';
+      d.users.push({ id: meId, name: (ctx && ctx.email) || 'You', username: '', email: (ctx && ctx.email) || '', role: ROLE[ws.role] || 'role-none', extra: [], removed: [], active: true, superAdmin: ws.role === 'owner', agent: null, lastSignIn: null, created: null, phone: '' });
+    }
+    S.user = S.user || {}; S.user[B.id] = meId; window.FMS_REAL_ME = meId; window.FMS_REAL_USER = d.users.filter(function (u) { return u.id === meId; })[0];
     window.FMS_REAL_INFO = { org: org, ctx: ctx, workspace: ws };
     host.innerHTML = '';
     document.documentElement.style.setProperty('--sx-h', '0px');
