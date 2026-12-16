@@ -103,6 +103,19 @@
           "value": "application/json"
         }
       ]
+    },
+    {
+      "source": "/book/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
   "redirects": [
@@ -146,6 +159,12 @@
       ],
       "destination": "/w/",
       "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/book/:path*",
+      "destination": "/book/index.html"
     }
   ]
 }
