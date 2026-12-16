@@ -8,6 +8,13 @@
   'use strict';
   var CFG = window.FMS_CONFIG || {}, TZ = 'Asia/Kuala_Lumpur';
   var app = document.getElementById('app');
+  /* phones that open the link as a desktop site (some in-app browsers) lay the page out 980 px wide: scale it back up */
+  (function () {
+    try {
+      var sw = Math.min(screen.width, screen.height) || 0, coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+      if (coarse && sw && sw < 700 && innerWidth > sw * 1.3) { document.documentElement.classList.add('bk-wide'); document.documentElement.style.zoom = (innerWidth / sw).toFixed(3); }
+    } catch (e) { /* keep the normal layout */ }
+  })();
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var rm = function (v) { return 'RM ' + (Math.round((+v || 0) * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var fmt = function (iso, o) { try { return new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: TZ }, o)).format(new Date(iso)); } catch (e) { return ''; } };
@@ -43,10 +50,12 @@
   var D = null; /* what the server sent */
   var S = { screen: 0, idType: 'ic', docs: {}, agreed: false, sig: null, sigMode: 'draw', typed: '', termsOpen: false, busy: false, err: '', shots: [], aShots: {}, km: '', note: '', gps: null };
 
+  /* the small copy first; the original if resizing is not available */
+  function img(sm, full, alt) { return '<img src="' + esc(sm || full) + '" data-full="' + esc(full) + '" alt="' + esc(alt) + '" decoding="async" onerror="if(this.dataset.full&&this.src!==this.dataset.full)this.src=this.dataset.full">'; }
   function center(h) { app.innerHTML = '<div class="bk-center">' + h + '</div>'; }
   function brand(size) {
     var c = D.company;
-    return '<div class="bf-brand" style="font-size:' + (size || 20) + 'px">' + (c.logo ? '<img src="' + esc(c.logo) + '" alt="">' : '') + '<span>' + esc(c.short || c.name) + '</span></div>';
+    return '<div class="bf-brand" style="font-size:' + (size || 20) + 'px">' + (c.logo ? img(c.logoSm, c.logo, '') : '') + '<span>' + esc(c.short || c.name) + '</span></div>';
   }
   function waLink(text) { var n = String(D.company.phone || '').replace(/\D/g, ''); if (/^0/.test(n)) n = (D.company.country || '60') + n.slice(1); return 'https://wa.me/' + n + (text ? '?text=' + encodeURIComponent(text) : ''); }
   function waBtn(label, text) { return D.company.phone ? '<a class="bf-s" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(waLink(text)) + '">' + WA + esc(label) + '</a>' : ''; }
@@ -170,7 +179,7 @@
     if (b.submitted && sc < 6) sc = S.screen = 6;
     if (sc === 0) {
       return '<div class="bf-scroll"><header class="bf-hd"><div>' + brand() + '<small>Booking ' + esc(b.code) + '</small></div></header>' +
-        '<div class="bf-pic">' + (c.image ? '<img src="' + esc(c.image) + '" alt="' + esc(c.name) + '">' : CAR) + '</div>' +
+        '<div class="bf-pic">' + (c.image ? img(c.imageSm, c.image, c.name) : CAR) + '</div>' +
         '<div style="display:flex;flex-direction:column;gap:6px;padding:20px 20px 0"><div class="bf-step">Step 1 of ' + STEPS + ' · Check your booking</div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h1 class="bf-h1">' + esc(c.name || 'Your car') + '</h1>' + (c.plate ? '<span class="bf-plate">' + esc(c.plate) + '</span>' : '') + '</div>' +
         '<div class="bf-chips">' + [c.color, c.seats ? c.seats + ' seats' : '', c.gear === 'Auto' ? 'Automatic' : c.gear === 'Manual' ? 'Manual' : '', c.year].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>' +
         '<div class="bf-dates"><div class="bf-date"><span>Pick-up</span><b>' + dShort(b.start) + '</b><small>' + tm(b.start) + (b.pickup ? ' · ' + esc(b.pickup) : '') + '</small></div><div class="bf-date"><span>Return</span><b>' + dShort(b.end) + '</b><small>' + tm(b.end) + (b.dropoff ? ' · ' + esc(b.dropoff) : '') + '</small></div></div>' +
@@ -316,8 +325,8 @@
   }
   function makePdf() {
     var P = D.pdf, b = D.booking, c = D.car, cu = D.customer, co = D.company, mo = b.money;
-    var photos = [co.logo, P.companySignature, P.signature].concat(P.customerPhotos || []).concat(P.agent ? [P.agent.handover, P.agent.id, P.agent.licence, P.agent.odometer] : []);
-    return Promise.all(photos.map(loadImg)).then(function (im) {
+    var photos = [co.logoSm || co.logo, P.companySignature, P.signature].concat(P.customerPhotos || []).concat(P.agent ? [P.agent.handover, P.agent.id, P.agent.licence, P.agent.odometer] : []);
+    return Promise.all(photos.map(function (u, k) { return k === 0 ? loadImg(u).then(function (r) { return r || (co.logo !== u ? loadImg(co.logo) : null); }) : loadImg(u); })).then(function (im) {
       var logo = im[0], csig = im[1], sig = im[2], cph = im.slice(3, 3 + (P.customerPhotos || []).length), ag = P.agent ? im.slice(3 + (P.customerPhotos || []).length) : [];
       var J = window.jspdf.jsPDF, pdf = new J({ unit: 'mm', format: 'a4' }), W = 210, H = 297, M = 14, y = 0;
       var hex = function (h) { h = String(h || '#0F4C81').replace('#', ''); var n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }, pri = hex(co.primary), dark = hex(co.dark);

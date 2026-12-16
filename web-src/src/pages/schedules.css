@@ -224,3 +224,4 @@
 .pg-schedules .sc-papers:empty{display:none}
 .pg-schedules .sc-papers{padding:12px 16px 0}
 .pg-schedules .sc-papers .alert{margin:0}
+.sc-mrow.due b{color:var(--error-text)}
