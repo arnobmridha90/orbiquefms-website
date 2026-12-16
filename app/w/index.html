@@ -12697,15 +12697,15 @@ function bkOpenBooking(code, prefill) {
       (list.length ? '<div class="bkx-feel">' + list.map(function (e) { var c = cats[e.cat]; return '<div class="bkx-feer">' + UI.avatar(staffName(e.by)) + '<span class="grow"><b>' + esc(staffName(e.by)) + '</b><small>' + esc(c.name) + ' · ' + UI.fmt.date(e.day) + '</small></span>' + (seeAmt ? UI.money(e.amount) : '') + '</div>'; }).join('') + '</div>'
         : '<p class="b2">No handover fees recorded yet. The agent who hands the car over records theirs under Expenses.</p>') + '</div>';
   }
-  /* the side column (existing bookings): status, money, documents and links, inspection, deposit, team */
+  /* the side column (existing bookings): status, money, documents, links (booking form + inspection), deposit, team */
   function sideHtml() {
     var m = bkMoney(x), inv = bkInvoice(x.code), rcps = bkReceipts(x.code), ins = d.inspections.filter(function (z) { return z.booking === x.code; })[0];
     var ln = function (icon, label, sub, acts) { return '<div class="bkx-ln"><span class="bkx-ln-ic">' + i(icon) + '</span><div class="grow"><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><div class="bkx-ln-a">' + acts + '</div></div>'; };
     var ib = function (icon, label, act, val, dis) { return UI.iconBtn(icon, label, { size: 'sm', disabled: dis, attrs: { 'data-bs': act, 'data-v': val || '' } }); };
     var out = '<div class="bkx-card"><div class="bkx-card-h">Status</div><div class="bkx-sts">' + (chSt ? '<button type="button" class="bkx-stb" data-bs="st" title="Change the booking status">' + UI.status('booking', x.status) + i('chevron-down') + '</button><button type="button" class="bkx-stb" data-bs="pay" title="Change the payment status">' + UI.status('payment', x.pay || 'None') + i('chevron-down') + '</button>' : UI.status('booking', x.status) + UI.status('payment', x.pay || 'None')) + '</div>' +
       (x.status !== 'Cancelled' ? bkMoneyBox(m, !seeAmt) : '') + '</div>';
+    var docStart = out.length;
     out += '<div class="bkx-card"><div class="bkx-card-h">Documents</div>' +
-      ln('link', 'Booking form link', '<span class="ellip" title="' + esc(siteLink(x, '')) + '">' + esc(siteLink(x, '').replace('https://', '')) + '</span>', ib('brand-whatsapp', 'Send the booking form', 'send') + ib('copy', 'Copy Link', 'copy') + ib('external-link', 'Open the booking form', 'bf')) +
       (can('bookings.view_documents') ? ln('file-certificate', 'Rental agreement', x.submitted ? 'Signed ' + UI.fmt.dateTime(x.submittedAt || x.created) : 'Not signed yet', ib('file-type-pdf', 'View PDF', 'pdf') + ib('copy', 'Copy agreement link', 'pdflink')) : '');
     if (can('billing.view') || can('billing.issue_invoice')) {
       out += inv ? ln('file-invoice', 'Invoice ' + inv.no, UI.fmt.date(inv.issued) + (inv.sent.length ? ' · sent ' + UI.fmt.ago(inv.sent[inv.sent.length - 1].at) : ' · not sent yet'), ib('eye', 'Preview ' + inv.no, 'doc', inv.no) + ib('file-type-pdf', 'Download PDF', 'docpdf', inv.no) + (can('billing.send') ? ib('send', 'Send invoice', 'docsend', inv.no) : ''))
@@ -12714,8 +12714,12 @@ function bkOpenBooking(code, prefill) {
       out += '<div class="bkx-card-a">' + (can('billing.record_payment') ? UI.btn('Record payment', { kind: 'o', size: 'sm', icon: 'cash', attrs: { 'data-bs': 'recpay' } }) + UI.btn('Upload slip', { kind: 'o', size: 'sm', icon: 'upload', attrs: { 'data-bs': 'slip' } }) : '') + UI.btn('All billing', { kind: 't', size: 'sm', icon: 'list-details', attrs: { 'data-bs': 'allbill' } }) + '</div>';
     }
     out += '</div>';
-    if (can('inspections.view')) out += '<div class="bkx-card"><div class="bkx-card-h">Inspection</div>' + ln(ins ? 'clipboard-check' : 'clipboard-x', ins ? 'Done' : 'Not done yet', ins ? (ins.custAt ? 'Customer ' + UI.fmt.dateTime(ins.custAt) : 'Customer photos missing') + ' · ' + plural(ins.photos.length, 'photo') : 'Send the links at handover', ib('eye', 'View Inspection Data', 'ins')) +
-      '<div class="bkx-card-a">' + UI.btn('Agent link', { kind: 'o', size: 'sm', icon: 'user-scan', attrs: { 'data-bs': 'agentlink' } }) + UI.btn('Customer link', { kind: 'o', size: 'sm', icon: 'link', attrs: { 'data-bs': 'custlink' } }) + '</div></div>';
+    if (!can('bookings.view_documents') && !can('billing.view') && !can('billing.issue_invoice')) out = out.slice(0, docStart);
+    out += '<div class="bkx-card"><div class="bkx-card-h">Links</div>' +
+      ln('link', 'Booking form link', '<span class="ellip" title="' + esc(siteLink(x, '')) + '">' + esc(siteLink(x, '').replace('https://', '')) + '</span>', ib('brand-whatsapp', 'Send the booking form', 'send') + ib('copy', 'Copy Link', 'copy') + ib('external-link', 'Open the booking form', 'bf'));
+    if (can('inspections.view')) out += ln(ins ? 'clipboard-check' : 'clipboard-x', ins ? 'Inspection done' : 'Inspection not done yet', ins ? (ins.custAt ? 'Customer ' + UI.fmt.dateTime(ins.custAt) : 'Customer photos missing') + ' · ' + plural(ins.photos.length, 'photo') : 'Send the links at handover', ib('eye', 'View Inspection Data', 'ins')) +
+      '<div class="bkx-card-a">' + UI.btn('Agent link', { kind: 'o', size: 'sm', icon: 'user-scan', attrs: { 'data-bs': 'agentlink' } }) + UI.btn('Customer link', { kind: 'o', size: 'sm', icon: 'link', attrs: { 'data-bs': 'custlink' } }) + '</div>';
+    out += '</div>';
     var dep = '';
     if (can('deposits.view')) dep = x.pay === 'Refund Pending' ? '<div class="bkx-dep warn">' + i('cash-banknote') + '<span class="grow">Deposit: waiting to be returned</span>' + UI.btn('Return the deposit', { kind: 'tonal', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div>' : x.pay === 'Deposit Refunded' ? '<div class="bkx-dep ok">' + i('circle-check') + '<span class="grow">Deposit: ' + (x.dep > 0 ? 'returned to the customer' : 'none was taken') + '</span>' + UI.btn('See details', { kind: 't', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div>' : '';
     var ag = bkAgents(x);
