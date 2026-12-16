@@ -63,7 +63,7 @@ function calGrid(s, e) {
       return '<button type="button" class="cal-hit" style="left:' + hl + 'px;width:' + hw + 'px" onclick="location.hash=\'#booking/' + b.id + '\'" aria-label="' + esc(b.code + ', ' + cu.name + ', ' + liveStatus(b) + ', ' + durationText(b.start, b.end)) + '">' +
         '<span class="cal-bar tone-' + tone + (late ? ' late' : '') + (b.bookingStatus === 'Completed' ? ' done' : '') + (new Date(b.start).getTime() < S0 ? ' cut-l' : '') + (new Date(b.end).getTime() > E0 ? ' cut-r' : '') + '" style="left:' + (a - hl) + 'px;width:' + w + 'px"><span>' + esc(firstName(cu.name)) + ' · ' + len + '</span></span></button>';
     }).join('');
-    rows += '<div class="cal-row"><a class="cal-car" href="#car/' + c.id + '"><b>' + esc(c.plate) + '</b><small>' + esc(c.model) + (c.status !== 'active' ? ' · ' + (c.status === 'sold' ? 'Sold' : 'Not in use') : '') + '</small></a><div class="cal-track" style="width:' + CAL_DAYS * CAL_W + 'px">' + cells + bars + '</div></div>';
+    rows += '<div class="cal-row"><a class="cal-car" href="#car/' + c.id + '"><span class="cal-pic">' + carPic(c) + '</span><b>' + esc(c.plate) + '</b><small>' + esc(c.model) + (c.status !== 'active' ? ' · ' + (c.status === 'sold' ? 'Sold' : 'Not in use') : '') + '</small></a><div class="cal-track" style="width:' + CAL_DAYS * CAL_W + 'px">' + cells + bars + '</div></div>';
   });
   if (!n) rows = '<div class="empty cal-empty">No car matches “' + esc(calQ) + '”.</div>';
   return head + rows;

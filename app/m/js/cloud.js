@@ -137,16 +137,26 @@ var FMS_CLOUD = (function () {
       Array.prototype.forEach.call(host().querySelectorAll('[data-s]'), function (b) { b.onclick = function () { open(list.filter(function (w) { return w.slug === b.dataset.s; })[0], start); }; });
     });
   }
+  /* every row, in pages of 1,000 asked for several at a time (in a fixed order, so no page skips or repeats a row).
+     Records come from records_light: each booking's drawn signature is left out (supabase/migrations/0006); this app never shows it. */
   function fetchAll(table, org) {
-    var out = [], size = 1000;
-    function page(from) {
-      return sb.from(table).select(table === 'records' ? 'coll,id,data,deleted' : 'key,data').eq('org_id', org).range(from, from + size - 1).then(function (r) {
-        if (r.error) throw r.error;
-        out = out.concat(r.data);
-        return r.data.length === size ? page(from + size) : out;
+    var out = [], size = 1000, n = table === 'blobs' ? 1 : 6, from = table === 'records' ? 'records_light' : table;
+    function q(a) {
+      var x = sb.from(from).select(table === 'records' ? 'coll,id,data,deleted' : 'key,data').eq('org_id', org);
+      return (table === 'records' ? x.order('coll').order('id') : x.order('key')).range(a, a + size - 1);
+    }
+    function batch(a) {
+      var jobs = []; for (var k = 0; k < n; k++) jobs.push(q(a + k * size));
+      return Promise.all(jobs).then(function (rs) {
+        var full = true;
+        rs.forEach(function (r) { if (r.error) throw r.error; if (full) out = out.concat(r.data); if (r.data.length < size) full = false; });
+        return full ? batch(a + n * size) : out;
       });
     }
-    return page(0);
+    return batch(0).catch(function (e) {
+      if (from === table) throw e;
+      from = table; out = []; return batch(0);   /* the lighter view is not there yet: read the table itself */
+    });
   }
   function open(w, start) {
     ws = w; try { localStorage.setItem('fms.ws', w.slug); } catch (x) {}
@@ -168,7 +178,7 @@ var FMS_CLOUD = (function () {
       d.dueSeen = d.dueSeen || {};
       MIRROR = idt.mirror || null;
       READY = d;
-      load = cloudLoad; save = cloudSave; signOut = cloudSignOut; imgSrc = cloudImg; switchCo = function () {};
+      load = cloudLoad; save = cloudSave; signOut = cloudSignOut; imgSrc = cloudImg; imgThumb = cloudThumb; switchCo = function () {};
       /* you are the person who signed in: the demo's "tap a person to sign in as them" never works here */
       var _signIn = signIn;
       signIn = function (id, o) { if (id !== w.staffId) return; _signIn(id, o); };
@@ -182,7 +192,6 @@ var FMS_CLOUD = (function () {
       subscribe(w.id);
       savePush();
       if (window.FMSNative && FMSNative.onSignedIn) FMSNative.onSignedIn(); /* the phone app (app/s/native/bridge.js) */
-      setTimeout(prefetchFiles, 1500);
       if (MIRROR && !(MIRROR.writable || []).length) setTimeout(function () { say(mirrorText()); }, 800);
       syncProblems((res[1].filter(function (b) { return b.key === 'syncProblems'; })[0] || { data: {} }).data.v);
       setInterval(function () { if (dirtyRemote && !SHEETS.length) { dirtyRemote = false; render(false, true); } }, 1500);
@@ -363,11 +372,21 @@ var FMS_CLOUD = (function () {
     var chunks = []; for (var i = 0; i < ps.length; i += 500) chunks.push(ps.slice(i, i + 500));
     Promise.all(chunks.map(sign)).then(function () { logoMark(); if (!SHEETS.length) render(false, true); else dirtyRemote = true; });
   }
-  function prefetchFiles() {
-    var found = {};
-    (function walk(o) { if (!o) return; if (typeof o === 'string') { if (o.indexOf('file:') === 0) found[o.slice(5)] = 1; return; } if (typeof o === 'object') Object.keys(o).forEach(function (k) { walk(o[k]); }); })(S);
-    var ps = Object.keys(found).filter(function (p) { return !urls[p]; });
-    for (var i = 0; i < ps.length; i += 500) sign(ps.slice(i, i + 500));
+  /* Files are signed when a screen shows them (cloudImg). Signing all ~6,000 up front cost ~5 MB of links per sign-in. */
+  /* a small copy of a stored picture, made by storage (car photos on lists: ~20 KB instead of ~2.5 MB); '' until it is ready */
+  var thumbs = {}, thumbTried = {};
+  function cloudThumb(x, w) {
+    if (!(typeof x === 'string' && x.indexOf('file:') === 0)) return x ? baseImg(x) : '';
+    var p = x.slice(5), key = w + ':' + p, hit = thumbs[key];
+    if (hit && hit.t > Date.now()) return hit.u;
+    if (thumbTried[key] && thumbTried[key] > Date.now() - 60000) return '';
+    thumbTried[key] = Date.now();
+    sb.storage.from('company-files').createSignedUrl(ws.id + '/' + p, 43200, { transform: { width: w, quality: 70, resize: 'contain' } }).then(function (r) {
+      if (!r || !r.data || !r.data.signedUrl) return;
+      thumbs[key] = { u: r.data.signedUrl, t: Date.now() + 42000e3 };
+      clearTimeout(cloudThumb.t); cloudThumb.t = setTimeout(function () { if (!SHEETS.length) render(false, true); else dirtyRemote = true; }, 80);
+    }).catch(function () {});
+    return '';
   }
 
   /* ---------- phone notifications: tell the database where this phone gets pushes (supabase/migrations/0002_push.sql) ---------- */

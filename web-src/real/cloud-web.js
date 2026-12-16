@@ -139,15 +139,25 @@
       load(ws, r.data);
     });
   }
-  function pageAll(q) {
-    var out = [], size = 1000;
-    function next(from) { return q().range(from, from + size - 1).then(function (r) { if (r.error) throw r.error; out = out.concat(r.data); return r.data.length === size ? next(from + size) : out; }); }
-    return next(0);
+  function pageAll(q, wide) {
+    /* pages of 1,000 rows; 'wide' asks for that many pages at once (then more if the last one was full), which is much quicker than one after another */
+    var out = [], size = 1000, n = wide || 1;
+    function batch(from) {
+      var jobs = []; for (var k = 0; k < n; k++) jobs.push(q().range(from + k * size, from + (k + 1) * size - 1));
+      return Promise.all(jobs).then(function (rs) {
+        var full = true;
+        rs.forEach(function (r) { if (r.error) throw r.error; if (full) out = out.concat(r.data); if (r.data.length < size) full = false; });
+        return full ? batch(from + n * size) : out;
+      });
+    }
+    return batch(0);
   }
   function load(ws, ctx) {
     Promise.all([
       sb.from('orgs').select('id,slug,name,identity,next_no,status').eq('id', ws.id).single(),
-      pageAll(function () { return sb.from('records').select('coll,id,data,deleted').eq('org_id', ws.id).eq('deleted', false).order('coll').order('id'); }),
+      /* records_light = records with each booking's drawn signature left out (fetched when an agreement is made); see supabase/migrations/0006 */
+      pageAll(function () { return sb.from('records_light').select('coll,id,data,deleted').eq('org_id', ws.id).eq('deleted', false).order('coll').order('id'); }, 6)
+        .catch(function () { return pageAll(function () { return sb.from('records').select('coll,id,data,deleted').eq('org_id', ws.id).eq('deleted', false).order('coll').order('id'); }, 6); }),
       pageAll(function () { return sb.from('blobs').select('key,data').eq('org_id', ws.id).order('key'); })
     ]).then(function (res) {
       if (res[0].error) throw res[0].error;
@@ -159,32 +169,75 @@
   }
 
   /* ---------- files: 'file:<path>' references become signed links when shown ---------- */
-  var ORG = null, urlCache = {}, FILES = [];
+  var ORG = null, urlCache = {}, FILES = [], TRIED = {}, WANT = {}, wantT = null, drawT = null;
   var MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', pdf: 'application/pdf' };
   function fileObj(ref, name) {
     if (!ref) return null;
     if (typeof ref === 'object') return ref;
     var path = String(ref).replace(/^file:/, ''), nm = name || path.split('/').pop(), ext = (nm.split('.').pop() || '').toLowerCase();
-    var f = { name: nm, size: 0, path: path, ref: ref, type: MIME[ext] || '' };
+    var f = { name: nm, size: 0, path: path, ref: ref, type: MIME[ext] || '' }, own;
+    /* f.dataUrl is the file's signed link. It is fetched the first time a page asks for it (a few hundred at a time) and the page
+       redraws when the links arrive. Signing every file up front cost ~5 MB of links per sign-in. A picture picked on this
+       computer replaces it (the setter). */
+    Object.defineProperty(f, 'dataUrl', { enumerable: true, configurable: true,
+      get: function () { if (own !== undefined) return own; var u = urlCache[path]; if (u) return u; if (ORG && !TRIED[path]) wantFile(path); return undefined; },
+      set: function (v) { own = v; } });
     FILES.push(f);
     return f;
   }
-  /* every stored file gets a signed link (valid for a day) before the pages draw, so pictures show straight away */
-  function signAll(done) {
-    var paths = {}; FILES.forEach(function (f) { paths[f.path] = 1; });
-    var list = Object.keys(paths), chunks = [], got = {};
-    for (var k = 0; k < list.length; k += 400) chunks.push(list.slice(k, k + 400));
-    var left = chunks.length; if (!left) return done();
-    chunks.forEach(function (ch) {
-      sb.storage.from('company-files').createSignedUrls(ch.map(function (p) { return ORG + '/' + p; }), 86400).then(function (r) {
-        (r.data || []).forEach(function (x, n) { if (x && x.signedUrl) got[ch[n]] = x.signedUrl; });
-      }).catch(function (e) { console.warn('signed links', e); }).then(function () {
-        if (--left) return;
-        FILES.forEach(function (f) { if (got[f.path]) { f.dataUrl = got[f.path]; urlCache[f.path] = got[f.path]; } });
-        done();
-      });
-    });
+  function wantFile(path) { WANT[path] = 1; if (!wantT) wantT = setTimeout(signWanted, 30); }
+  function signWanted() {
+    wantT = null;
+    var list = Object.keys(WANT); WANT = {}; if (!list.length) return;
+    list.forEach(function (p) { TRIED[p] = 1; });
+    var chunks = []; for (var k = 0; k < list.length; k += 300) chunks.push(list.slice(k, k + 300));
+    Promise.all(chunks.map(function (ch) {
+      return sb.storage.from('company-files').createSignedUrls(ch.map(function (p) { return ORG + '/' + p; }), 86400).then(function (r) {
+        (r.data || []).forEach(function (x, n) { if (x && x.signedUrl) urlCache[ch[n]] = x.signedUrl; });
+      }).catch(function (e) { console.warn('signed links', e); });
+    })).then(redrawSoon);
   }
+  /* redraw the open page once new links (or small car pictures) arrive; never over something half-typed */
+  function redrawSoon() {
+    clearTimeout(drawT);
+    drawT = setTimeout(function () {
+      if (!window.FMS_SAVE) return;
+      if (window.UI && UI.isDirty && UI.isDirty()) { drawT = setTimeout(redrawSoon, 3000); return; }
+      try { emit('data', { coll: 'refresh', op: 'files' }); } catch (e) { console.warn('redraw after links', e); }
+    }, 60);
+  }
+  /* small pictures (cars on lists and calendars): a resized copy made by storage, ~20 KB instead of ~2.5 MB */
+  var THUMB = {}, THUMB_TRIED = {};
+  function thumbUrl(path, w) {
+    var key = w + ':' + path; if (THUMB[key]) return THUMB[key];
+    if (!ORG || THUMB_TRIED[key]) return null;
+    THUMB_TRIED[key] = 1;
+    sb.storage.from('company-files').createSignedUrl(ORG + '/' + path, 86400, { transform: { width: w, quality: 70, resize: 'contain' } }).then(function (r) {
+      if (r && r.data && r.data.signedUrl) { THUMB[key] = r.data.signedUrl; redrawSoon(); }
+    }).catch(function (e) { console.warn('car picture', e); });
+    return null;
+  }
+  window.fmsThumbUrl = thumbUrl;
+  function carPhotoPath(c) {
+    var f = c && (c.image || (c.gallery || [])[0]);
+    return f && f.path && !f.del ? f.path : null;
+  }
+  /* the car's picture on cards, lists, schedules and the calendar */
+  if (typeof carsThumb === 'function') {
+    var demoThumb = carsThumb;
+    window.carsThumb = carsThumb = function (c, cls) {
+      var p = c && !c.thumb && carPhotoPath(c), u = p && thumbUrl(p, 240);
+      return u ? '<span class="cr-thumb ' + (cls || '') + '"><img src="' + u + '" alt="' + esc(carName(c)) + '" loading="lazy"></span>' : demoThumb(c, cls);
+    };
+  }
+  /* links come when a page asks (see fileObj); this only waits for nothing, kept so the callers stay simple */
+  function signAll(done) { done(); }
+  /* a booking's drawn signature (left out when signing in): fetched when an agreement is made */
+  window.fmsBookingSignature = function (id) {
+    if (!ORG || !id) return Promise.resolve(null);
+    return sb.from('records').select('sig:data->>signature').eq('org_id', ORG).eq('coll', 'bookings').eq('id', id).maybeSingle()
+      .then(function (r) { var v = r && r.data && r.data.sig; return v && v !== 'lazy:sig' ? v : null; }, function () { return null; });
+  };
   window.fmsFileUrl = function (f) {
     var path = f && (f.path || (typeof f === 'string' ? f.replace(/^file:/, '') : null));
     if (!path || !ORG) return Promise.resolve(null);
@@ -344,7 +397,7 @@
         startOpt: startOpt, endOpt: endOpt, delNote: b.deliveryNote || b.pickNote || '', retNote: b.retNote || '', signature: b.authoritySignature || null, filledByAdmin: b.source === 'Staff',
         submitted: !!b.submitted, submittedAt: DT(b.submittedAt), ip: '', updated: DT(b.updated || b.created), agentIds: (b.assigned || []).filter(function (a) { return staffBy[a]; }),
         docs: { icFront: fileObj(docs.icFront), icBack: fileObj(docs.icBack), dl: fileObj(docs.licence), poa: fileObj(docs.poa), other: (docs.other || []).map(function (x) { return fileObj(x); })[0] || null, others: (docs.other || []).map(function (x) { return fileObj(x); }) },
-        custSig: b.signature ? { img: b.signature } : b.signatureTyped ? { typed: b.signatureTyped } : null, source: b.source || '', note: b.note || '', refundNote: b.refundNote || '', returnKm: b.returnKm, returnFuel: b.returnFuel, createdBy: b.createdBy || '' };
+        custSig: b.signature === 'lazy:sig' ? { img: null, lazy: b.id } : b.signature ? { img: b.signature } : b.signatureTyped ? { typed: b.signatureTyped } : null, source: b.source || '', note: b.note || '', refundNote: b.refundNote || '', returnKm: b.returnKm, returnFuel: b.returnFuel, createdBy: b.createdBy || '' };
     });
     d.payments.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
     var bookBy = {}; d.bookings.forEach(function (x) { bookBy[x.code] = x; });
@@ -749,12 +802,13 @@
       r.instalment = v.inst && v.inst[1] ? { monthly: v.inst[1], day: v.inst[0] } : null;
       r.tracker = v.tracker; r.dashcam = v.dashcam;
       var img = c.image || (c.gallery || [])[0];
-      if (img && img.dataUrl) r.image = img.dataUrl; else if (img && img.path) r.image = 'file:' + img.path;
+      var nd = img && img.dataUrl && /^data:/.test(img.dataUrl) ? img.dataUrl : null;   /* a picture picked on this computer */
+      if (nd) r.image = nd; else if (img && img.path) r.image = 'file:' + img.path;
       return r;
     }
     var catOf = function (id) { return (d.expenseCats || []).filter(function (c) { return c.id === id; })[0] || {}; };
     var nid = function (p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 1e4); };
-    var fileRef = function (f) { return !f ? null : f.dataUrl ? f.dataUrl : f.path ? 'file:' + f.path : null; };
+    var fileRef = function (f) { if (!f) return null; var u = f.dataUrl; return u && /^data:/.test(u) ? u : f.path ? 'file:' + f.path : u || null; };
     function applyExp(e, r) {
       var c = catOf(e.cat);
       r.kind = c.name || r.kind || 'Other'; r.kindId = c.key || r.kindId || null; r.agentFee = !!c.agentFee; r.group = c.feeGroup || null;
@@ -1045,12 +1099,16 @@
     var logo = d.company.logo; d.company.logo = null;
     /* open the app straight away; photo and document links are fetched in the background and the screen redraws once they arrive */
     run(B, d, org, ws, ctx, colls, blobs);
-    signAll(function () {
-      var gotLogo = !!(logo && logo.dataUrl);
-      if (gotLogo) { B.logoImg = logo.dataUrl; B.mark = '<img src="' + logo.dataUrl + '" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff">'; }
-      if (window.UI && UI.isDirty && UI.isDirty()) return; /* never redraw over something half-typed; the links are kept for the next redraw */
-      try { if (gotLogo) render(); else emit('data', { coll: 'refresh', op: 'files' }); } catch (e) { console.warn('redraw after links', e); }
-    });
+    /* the logo: a small copy, then the whole app redraws once with it */
+    var lp = logo && logo.path, lu = null;
+    if (lp) sb.storage.from('company-files').createSignedUrl(ORG + '/' + lp, 86400, { transform: { width: 256, quality: 80, resize: 'contain' } })
+      .then(function (r) { lu = r && r.data && r.data.signedUrl; if (!lu) return window.fmsFileUrl(logo).then(function (u) { lu = u; }); })
+      .catch(function () { return window.fmsFileUrl(logo).then(function (u) { lu = u; }); })
+      .then(function () {
+        if (!lu) return;
+        B.logoImg = lu; B.mark = '<img src="' + lu + '" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff">';
+        (function draw() { if (window.UI && UI.isDirty && UI.isDirty()) return setTimeout(draw, 3000); try { render(); } catch (e) { console.warn('redraw with logo', e); } })();
+      });
   }
   function run(B, d, org, ws, ctx, colls, blobs) {
     BRANDS.length = 0; BRANDS.push(B);
