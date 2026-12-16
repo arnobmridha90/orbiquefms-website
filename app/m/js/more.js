@@ -8,8 +8,17 @@ function moreBadges() {
   if (can('tasks.view')) out.tasks = openTasksOf(S.me);
   return out;
 }
+/* Transactions (Arnob, 16 Dec 2026): cash and bank-ins, staff money, instalments, expenses and deposits in one place.
+   [href, icon, label, line under it, shown, badge, badge tone] */
+var TX_ROWS = function (bd) {
+  return [
+    ['#cash', 'bank', 'Cash and bank-ins', 'Who holds cash, bank in cash', can('billing.manage_cash') || can('expenses.add') || can('expenses.staff_reports_all')],
+    ['#mymoney', 'cash', can('expenses.staff_reports_all') ? 'Staff money' : 'My money', 'Balance at hand, income and expenses', can('expenses.view') || can('expenses.add')],
+    ['#instalments', 'cal', 'Instalments', 'Car loans due and paid', can('cars.see_instalment')],
+    ['#expenses', 'tag', 'Expenses', can('expenses.view_all') ? 'Everything the business spent' : 'What you recorded', can('expenses.view') || can('expenses.add')],
+    ['#deposits', 'shield', 'Deposits', 'Adjustments and refunds', can('deposits.view'), bd.dep, 'amber']];
+};
 var MORE_GROUPS = function (bd) {
-  var cashOk = can('billing.manage_cash') || can('expenses.add') || can('expenses.staff_reports_all');
   return [
     ['Daily', [
       ['#schedule', 'cal', 'Schedule', can('bookings.view')],
@@ -18,13 +27,9 @@ var MORE_GROUPS = function (bd) {
       ['#calendar', 'grid', 'Calendar', can('bookings.view')]]],
     ['Money', [
       ['#money', 'chart', 'Money', can('bookings.see_revenue') || can('billing.view')],
-      ['#deposits', 'shield', 'Deposits', can('deposits.view'), bd.dep, 'amber'],
-      ['#cash', 'bank', 'Cash and bank-ins', cashOk],
-      ['#mymoney', 'cash', can('expenses.staff_reports_all') ? 'Staff money' : 'My money', can('expenses.view') || can('expenses.add')],
+      ['#transactions', 'swap', 'Transactions', TX_ROWS(bd).some(function (x) { return x[4]; }), bd.dep, 'amber'],
       ['#quotes', 'file', 'Quotations', can('bookings.view') && (can('bookings.create') || can('bookings.see_amounts'))],
       ['#invoices', 'receipt', 'Invoices and receipts', can('billing.view')],
-      ['#instalments', 'cal', 'Instalments', can('cars.see_instalment')],
-      ['#expenses', 'tag', 'Expenses', can('expenses.view') || can('expenses.add')],
       ['#reports', 'activity', 'Reports', can('reports.view')]]],
     ['Fleet', [
       ['#cars', 'car', 'Cars', can('cars.view')],
@@ -35,6 +40,15 @@ var MORE_GROUPS = function (bd) {
       ['#customers', 'users', 'Customers', can('customers.view')],
       ['#team', 'user', 'Team', can('users.view') || can('employees.view')]]]
   ];
+};
+VIEWS.transactions = function () {
+  var rows = TX_ROWS(moreBadges()).filter(function (x) { return x[4]; });
+  var html = topbar('Transactions', { back: '#more' }) + '<main>' +
+    (rows.length ? '<div class="list">' + rows.map(function (x) {
+      return '<a class="row" href="' + x[0] + '">' + I(x[1]) + '<div class="grow"><div class="t1">' + esc(x[2]) + '</div><div class="t2">' + esc(x[3]) + '</div></div>' +
+        (x[5] ? '<span class="chip tone-' + (x[6] || 'red') + '">' + (x[5] > 99 ? '99+' : x[5]) + '</span>' : '') + CHEV + '</a>';
+    }).join('') + '</div>' : '<div class="list"><div class="empty">You have no access to money pages. Ask an owner to switch it on in Team.</div></div>') + '</main>';
+  return { html: html };
 };
 VIEWS.more = function () {
   var b = B(), p = me(), bd = moreBadges();

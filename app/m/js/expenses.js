@@ -139,7 +139,7 @@ function exCard(r) {
     '<span class="c2-end money">' + rm(r.amt) + (r.toStaff ? '<small>Not a cost</small>' : '') + '</span></a>';
 }
 VIEWS.expenses = function (r) {
-  if (!can('expenses.view') && !can('expenses.add')) return { html: topbar('Expenses', { back: '#more' }) + '<main>' + noAccess('expenses.view') + '</main>' };
+  if (!can('expenses.view') && !can('expenses.add')) return { html: topbar('Expenses', { back: '#transactions' }) + '<main>' + noAccess('expenses.view') + '</main>' };
   if (r.q && r.q.add) {
     var pre = { car: r.q.car, booking: r.q.booking, kind: r.q.kind };
     return { html: '', after: function () { replaceHash('#expenses'); setTimeout(function () { Expenses.add(pre); }, 30); } };
@@ -189,7 +189,7 @@ VIEWS.expenses = function (r) {
     body = groups.map(function (g) { return '<div class="ex-day"><span>' + esc(exDayLabel(g.at)) + '</span><span class="money">' + rm(exSum(g.rows)) + '</span></div><div class="list">' + g.rows.map(exCard).join('') + '</div>'; }).join('');
   } else body = '<div class="list">' + page.map(exCard).join('') + '</div>';
   if (more > 0) body += '<button type="button" class="btn ghost ex-more" id="exMore">Show ' + Math.min(more, 40) + ' more <span class="muted">(' + more + ' left)</span></button>';
-  var html = topbar('Expenses', { back: '#more', sub: all ? 'Everything the business spent' : 'What you recorded' }) +
+  var html = topbar('Expenses', { back: '#transactions', sub: all ? 'Everything the business spent' : 'What you recorded' }) +
     '<div class="ex-month"><button type="button" class="iconbtn" id="exPrev" aria-label="Earlier month">' + I('back', 2.2) + '</button><div class="ex-mlabel"><b>' + esc(exMonthLabel(EXV.month)) + '</b>' + (EXV.month !== thisMonth ? '<button type="button" id="exNow">Back to this month</button>' : '<span>This month</span>') + '</div><button type="button" class="iconbtn ex-next" id="exNext" aria-label="Later month"' + (EXV.month >= thisMonth ? ' disabled' : '') + '>' + I('back', 2.2) + '</button></div>' +
     '<main class="ex-main">' + summary +
     '<div class="ex-tools"><label class="search ex-search">' + I('search') + '<input id="exq" type="search" placeholder="Kind, plate, booking or note" value="' + esc(EXV.q) + '" autocomplete="off"></label><button type="button" class="ex-fbtn" id="exFilt">' + I('filter') + 'Filters' + (exFilterCount() ? '<span class="ex-badge">' + exFilterCount() + '</span>' : '') + '</button></div>' +
@@ -466,7 +466,7 @@ var Expenses = (function () {
         : '<div class="btnrow"><button type="button" class="btn ghost" id="exAgain"' + (p.ok ? '' : ' disabled') + '>Save and add another</button><button type="button" class="btn" id="exSave"' + (p.ok ? '' : ' disabled') + '>' + I('check', 2.4) + 'Save</button></div>');
   }
   function bodyHtml() {
-    var head = '<div class="sheet-head"><div class="grow"><h3>' + (st.edit ? 'Change expense' : 'Add expense') + '</h3>' + (st.saved ? '<p class="lead">' + st.saved + ' saved so far. Add the next one.</p>' : st.edit ? '<p class="lead">' + esc(st.edit.kind) + ' · ' + esc(dShort(st.edit.at)) + '</p>' : '') + '</div><button class="iconbtn" type="button" id="exClose" aria-label="Close">' + I('x', 2.2) + '</button></div>';
+    var head = '<div class="sheet-head"><div class="grow"><h3>' + (st.edit ? 'Change expense' : st.income ? 'Add staff income' : 'Add expense') + '</h3>' + (st.income && !st.saved && !st.edit ? '<p class="lead">' + (feeGroups().length ? 'Tap your fee under Handover fees and pick the booking.' : 'You have no handover fee set in Settings yet.') + '</p>' : '') + (st.saved ? '<p class="lead">' + st.saved + ' saved so far. Add the next one.</p>' : st.edit ? '<p class="lead">' + esc(st.edit.kind) + ' · ' + esc(dShort(st.edit.at)) + '</p>' : '') + '</div><button class="iconbtn" type="button" id="exClose" aria-label="Close">' + I('x', 2.2) + '</button></div>';
     return head + '<div id="exRc">' + rcHtml() + '</div>' +
       '<div class="ex-sec"><div class="ex-lbl">What was it for?</div><div id="exKinds">' + kindsHtml() + '</div><div id="exLines">' + linesHtml() + '</div></div>' +
       (feeGroups().length ? '<div id="exFees">' + feesHtml() + '</div>' : '') +
@@ -691,7 +691,9 @@ var Expenses = (function () {
     if (opts.car && car(opts.car)) st.car = opts.car;
     if (opts.kind && exKind(opts.kind)) { var k = exKind(opts.kind); if (!k.business || can('expenses.add_business')) st.lines.push(k.fixed ? { kind: k.name, amt: money2(k.fixed), fixed: true } : { kind: k.name, amt: '' }); }
     st.base = snap();
+    st.income = !!opts.income;
     open();
+    if (st.income) { setTimeout(function () { var f = document.getElementById('exFees'); if (f) f.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120); return; }
     /* receipt first: the camera opens straight away when this came from a tap */
     if (opts.camera !== false && navigator.userActivation && navigator.userActivation.isActive) pickPhoto({ capture: 'environment' });
   }

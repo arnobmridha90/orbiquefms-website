@@ -537,7 +537,7 @@ function custCredit(custIds) {
 
 /* ---------- #deposits list ---------- */
 VIEWS.deposits = function () {
-  if (!can('deposits.view')) return { html: topbar('Deposits', { back: '#more' }) + '<main>' + noAccess('deposits.view') + '</main>' };
+  if (!can('deposits.view')) return { html: topbar('Deposits', { back: '#transactions' }) + '<main>' + noAccess('deposits.view') + '</main>' };
   Deposit.syncAll();
   var ix = Deposit.index(), now = new Date(), mo0 = new Date(now.getFullYear(), now.getMonth(), 1), d90 = Date.now() - 90 * DAY;
   var wait = [], done = [];
@@ -566,7 +566,7 @@ VIEWS.deposits = function () {
     return '<button type="button" class="card2 dep-row" data-dep="' + b.id + '"><div class="c2-main"><div class="c2-t1">' + esc(cu.name) + '</div><div class="c2-t2">' + esc(b.code) + ' · ' + esc(c.plate || '') + '</div>' +
       '<div class="dep-chips">' + (depList.tab === 'wait' ? (b.bookingStatus === 'Cancelled' ? chip('Cancelled', 'grey') : '') + Deposit.waitChip(x.wait) + (x.takenOff ? chip('-' + rm(x.takenOff) + ' kept', 'grey') : '') + (x.notRecorded ? chip('Deposit not recorded', 'amber') : '') + '<span class="small muted">back ' + esc(dShort(b.end)) + '</span>' : Deposit.stateChip(x) + '<span class="small muted">' + esc(dShort(r.t)) + '</span>') + '</div></div><div class="c2-end">' + end + '</div></button>';
   };
-  var html = topbar('Deposits', { back: '#more' }) + '<main class="dep-main">' +
+  var html = topbar('Deposits', { back: '#transactions' }) + '<main class="dep-main">' +
     '<div class="kpis dep-kpis">' +
     '<button type="button" class="tile" data-tab="wait"><div class="k">' + I('clock') + 'Waiting to be returned</div><div class="v num">' + wait.length + '</div></button>' +
     '<button type="button" class="tile" data-tab="wait"><div class="k">' + I('cash') + 'To return in total</div><div class="v money-v">' + rm(toReturn) + '</div></button>' +
