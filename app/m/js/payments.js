@@ -214,9 +214,9 @@ var Pay = (function () {
       h += '<label class="field pay-gap"><span>Reference (optional)</span><input class="inp" id="payref" maxlength="100" autocomplete="off" placeholder="Bank transfer reference, card slip number" value="' + esc(st.ref) + '"></label>' +
         '<label class="field"><span>Note (optional)</span><textarea class="inp" id="paynote" rows="2" maxlength="1000">' + esc(st.note) + '</textarea></label>';
       var ps = previewStatus(), stOn = st.status != null ? st.status : !!ps;
-      h += '<div class="card pay-sws">' + (can('billing.issue_receipt') ? '<label class="pay-sw"><span class="grow"><b>Create a receipt</b><small>' + (Docs.receiptOf(b) ? 'Adds a line to ' + esc(Docs.receiptOf(b).no) : 'Makes the booking’s receipt') + '</small></span><span class="sw"><input type="checkbox" id="payrcp"' + (st.receipt ? ' checked' : '') + '><i></i></span></label>' : '') +
+      h += '<div class="card pay-sws">' + (can('billing.issue_receipt') && !Docs.elsewhere() ? '<label class="pay-sw"><span class="grow"><b>Create a receipt</b><small>' + (Docs.receiptOf(b) ? 'Adds a line to ' + esc(Docs.receiptOf(b).no) : 'Makes the booking’s receipt') + '</small></span><span class="sw"><input type="checkbox" id="payrcp"' + (st.receipt ? ' checked' : '') + '><i></i></span></label>' : '') +
         '<label class="pay-sw"><span class="grow"><b>Also update the booking’s payment status</b><small id="paysth">' + statusHint(ps) + '</small></span><span class="sw"><input type="checkbox" id="paysts"' + (stOn ? ' checked' : '') + '><i></i></span></label></div>' +
-        (!st.receipt && can('billing.issue_receipt') ? '<div class="hint">Without a receipt the payment is still recorded. You can make the receipt later.</div>' : '');
+        (!st.receipt && can('billing.issue_receipt') && !Docs.elsewhere() ? '<div class="hint">Without a receipt the payment is still recorded. You can make the receipt later.</div>' : '');
       if (st.err) h += '<div class="banner red pay-errb">' + I('warn') + '<div>' + esc(st.err) + '</div></div>';
       h += '<div class="sheet-foot"><button type="button" class="btn" id="paygo">' + I('cash') + '<span id="paygol">' + goText() + '</span></button></div>';
       return h;
@@ -400,7 +400,7 @@ var Pay = (function () {
         (res.duplicate ? '<div class="banner amber">' + I('info') + '<div>The same payment was recorded a moment ago, so it was not added twice.</div></div>' : '') +
         '<div class="card pay-done-items">' + (p.items || []).map(function (i) { return '<div class="iv-line"><div class="grow">' + esc(i.kind) + '</div><div class="money">' + rm(i.amt) + '</div></div>'; }).join('') +
         '<div class="iv-line tot"><div class="grow">Total · ' + esc(payMethodText(p)) + '</div><div class="money">' + rm(tot) + '</div></div></div>' +
-        (res.receipt ? '<div class="banner green">' + I('receipt') + '<div>Receipt <b>' + esc(res.receipt.no) + '</b> is ready' + (res.made ? '' : ' (this payment is added to it)') + '.</div></div>' : '<div class="banner blue">' + I('info') + '<div>No receipt was made. You can make it later in Invoice and receipts.</div></div>') +
+        (res.receipt ? '<div class="banner green">' + I('receipt') + '<div>Receipt <b>' + esc(res.receipt.no) + '</b> is ready' + (res.made ? '' : ' (this payment is added to it)') + '.</div></div>' : Docs.elsewhere() ? '<div class="banner blue">' + I('info') + '<div>The receipt is made in ' + esc(Docs.elsewhereName()) + ' and shows in Invoice and receipts in a few minutes.</div></div>' : '<div class="banner blue">' + I('info') + '<div>No receipt was made. You can make it later in Invoice and receipts.</div></div>') +
         (res.status ? '<div class="banner blue">' + I('info') + '<div>The booking’s payment status is now <b>' + esc(res.status) + '</b>.</div></div>' : '') +
         '</div><div class="sheet-foot stack">' + (res.receipt && can('billing.send') ? '<button type="button" class="btn big" id="pdwa">' + I('wa') + 'Send receipt on WhatsApp</button>' : '') +
         '<div class="btnrow"><button type="button" class="btn ghost" id="pdslip">' + I('camera') + 'Add slip photo</button>' + (res.receipt ? '<button type="button" class="btn ghost" id="pdview">' + I('receipt') + 'See receipt</button>' : '') + '</div>' +
@@ -425,27 +425,27 @@ var Pay = (function () {
     var p = byId(b.payments || [], payId); if (!p) { say('This payment is not here any more'); return; }
     var sh = sheet('<div class="pd-body"></div>', null, { cls: 'pay-detail' }), body = $('.pd-body', sh);
     function draw() {
-      var sl = slipsOf(p), rcp = (S.receipts || []).filter(function (r) { return (r.lines || []).indexOf(p.id) >= 0; }).sort(function (x, y) { return (x.voided ? 1 : 0) - (y.voided ? 1 : 0); })[0], src = p.depositOf && bk(p.depositOf);
+      var sl = slipsOf(p), rcp = Docs.receiptOfPayment(b, p), src = p.depositOf && bk(p.depositOf);
       var kv = function (k, v) { return v ? '<div class="pd-kv"><span>' + k + '</span><b>' + v + '</b></div>' : ''; };
       var h = sheetHead('Payment of ' + rm(payTotal(p)), b.code + ' · ' + cust(b.cust).name) +
         (p.voided ? '<div class="banner red">' + I('warn') + '<div><b>Voided</b> ' + (p.voidedAt ? 'on ' + esc(dFull(p.voidedAt)) : '') + (p.voidedBy ? ' by ' + esc(who(p.voidedBy)) : '') + ': ' + esc(p.voidReason || '') + '</div></div>' : '') +
         '<div class="card pay-done-items">' + (p.items || []).map(function (i) { return '<div class="iv-line"><div class="grow">' + esc(i.kind) + (i.after != null ? '<small>' + rm(i.after) + ' after the card charge</small>' : '') + '</div><div class="money"' + (p.voided ? ' style="text-decoration:line-through"' : '') + '>' + rm(i.amt) + '</div></div>'; }).join('') + '</div>' +
         '<div class="card pd-kvs">' + kv('How', esc(payMethodText(p))) + kv('Received on', esc(dFull(p.at) + ', ' + hm(p.at))) + kv('Recorded by', esc(who(p.by) || 'Unknown') + (p.made ? ' · ' + esc(dShort(p.made)) + ' ' + hm(p.made) : '')) +
-        kv('Reference', esc(p.ref || '')) + kv('Note', esc(p.note || '')) + kv('Receipt', rcp ? '<button type="button" class="pay-lnk" id="pdrcp">' + esc(rcp.no) + (rcp.voided ? ' (void)' : '') + '</button>' : p.voided ? '' : 'None yet') + '</div>' +
+        kv('Reference', esc(p.ref || '')) + kv('Note', esc(p.note || '')) + kv('Receipt', rcp ? '<button type="button" class="pay-lnk" id="pdrcp">' + esc(rcp.no) + (rcp.voided ? ' (void)' : '') + '</button>' : p.voided ? '' : Docs.elsewhere() ? 'Being made in ' + esc(Docs.elsewhereName()) : 'None yet') + '</div>' +
         (src && src.id !== b.id ? '<div class="hint">Taken off the deposit of <a href="#booking/' + src.id + '">' + esc(src.code) + '</a>.</div>' : '') +
         '<div class="sec"><h2>Slips</h2><span class="small muted">' + sl.length + ' of 10</span></div>' +
         (sl.length ? '<div class="thumbs pd-thumbs">' + sl.map(function (s, n) { return '<button type="button" class="thumb" data-slip="' + n + '" aria-label="Look at slip ' + (n + 1) + '"><img alt="" src="' + slipSrc(s.src, p, b) + '"></button>'; }).join('') + '</div>' : '<div class="small muted pd-noslip">No slip kept with this payment</div>') +
         '<div class="sheet-foot stack">' +
         (!p.voided && can('billing.record_payment') && sl.length < 10 ? '<button type="button" class="btn ghost" id="pdadd">' + I('camera') + 'Add slip</button>' : '') +
         (!p.voided && rcp && !rcp.voided && can('billing.send') ? '<button type="button" class="btn" id="pdsend">' + I('wa') + 'Send receipt on WhatsApp</button>' : '') +
-        (!p.voided && (!rcp || rcp.voided) && can('billing.issue_receipt') ? '<button type="button" class="btn" id="pdmk">' + I('receipt') + 'Create receipt</button>' : '') +
+        (!p.voided && (!rcp || rcp.voided) && !Docs.elsewhere() && can('billing.issue_receipt') ? '<button type="button" class="btn" id="pdmk">' + I('receipt') + 'Create receipt</button>' : '') +
         (!p.voided && can('billing.void') ? '<button type="button" class="btn link red" id="pdvoid">Void this payment</button>' : '') + '</div>';
       body.innerHTML = h;
       $$('[data-slip]', body).forEach(function (el) { el.onclick = function () { viewSlips(b.id, p.id, +el.dataset.slip); }; });
       var r = $('#pdrcp', body); if (r) r.onclick = function () { Docs.previewReceipt(rcp); };
       var a = $('#pdadd', body); if (a) a.onclick = function () { addSlip(b, p, draw); };
       var s = $('#pdsend', body); if (s) s.onclick = function () { Docs.sendWa('receipt', rcp.id); };
-      var mk = $('#pdmk', body); if (mk) mk.onclick = function () { var res = Docs.addToReceipt(b, p); bLog(b, 'Receipt ' + res.receipt.no + (res.made ? ' created' : ' updated') + ' for a payment of ' + rm(payTotal(p))); save(); say('Receipt ' + res.receipt.no + ' is ready'); draw(); payRerender(); };
+      var mk = $('#pdmk', body); if (mk) mk.onclick = function () { var res = Docs.addToReceipt(b, p); if (!res) return; bLog(b, 'Receipt ' + res.receipt.no + (res.made ? ' created' : ' updated') + ' for a payment of ' + rm(payTotal(p))); save(); say('Receipt ' + res.receipt.no + ' is ready'); draw(); payRerender(); };
       var v = $('#pdvoid', body); if (v) v.onclick = function () { askVoid(b, p, function () { closeSheet(); payRerender(); }); };
     }
     draw();

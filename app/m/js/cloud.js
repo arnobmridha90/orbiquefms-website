@@ -176,7 +176,7 @@ var FMS_CLOUD = (function () {
       if (!byId(d.staff, w.staffId)) d.staff.push({ id: w.staffId, name: user.email, username: user.email, role: w.role, hasLogin: true, loginActive: true, active: false });
       var meRow = byId(d.staff, w.staffId); meRow.loginActive = true; meRow.hasLogin = true; meRow.role = w.role; if (w.role !== 'owner' && w.codes) meRow.codes = meRow.codes || null;
       d.dueSeen = d.dueSeen || {};
-      MIRROR = idt.mirror || null;
+      MIRROR = idt.mirror || null; window.FMS_MIRROR = MIRROR;
       READY = d;
       load = cloudLoad; save = cloudSave; signOut = cloudSignOut; imgSrc = cloudImg; imgThumb = cloudThumb; switchCo = function () {};
       /* you are the person who signed in: the demo's "tap a person to sign in as them" never works here */
@@ -361,6 +361,13 @@ var FMS_CLOUD = (function () {
     }
     return baseImg(x);
   }
+  /* a private file ('file:<path>') as a link that works for a while, for code that needs the picture itself (invoice logos) */
+  window.FMS_FILE_URL = function (x) {
+    if (typeof x !== 'string' || x.indexOf('file:') !== 0) return Promise.resolve(x || null);
+    var p = x.slice(5), hit = urls[p];
+    if (hit && hit.t > Date.now()) return Promise.resolve(hit.u);
+    return sign([p]).then(function () { return urls[p] ? urls[p].u : null; }, function () { return null; });
+  };
   function sign(paths) {
     var full = paths.map(function (p) { return ws.id + '/' + p; });
     return sb.storage.from('company-files').createSignedUrls(full, 43200).then(function (r) {

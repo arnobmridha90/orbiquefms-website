@@ -711,8 +711,8 @@ var UI = (function () {
           var mx = o.max || 1600, sc = Math.min(1, mx / Math.max(img.width, img.height));
           if (sc === 1 && file.size < 900000) { res({ dataUrl: rd.result, name: file.name, size: file.size, type: file.type, w: img.width, h: img.height }); return; }
           var cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-          var url = cv.toDataURL('image/jpeg', o.quality || .85);
-          res({ dataUrl: url, name: file.name.replace(/\.\w+$/, '.jpg'), size: Math.round(url.length * .75), type: 'image/jpeg', w: cv.width, h: cv.height, shrunk: true });
+          var url = o.png ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', o.quality || .85);   /* o.png: keeps a logo's see-through background */
+          res({ dataUrl: url, name: file.name.replace(/\.\w+$/, o.png ? '.png' : '.jpg'), size: Math.round(url.length * .75), type: o.png ? 'image/png' : 'image/jpeg', w: cv.width, h: cv.height, shrunk: true });
         };
         img.onerror = function () { rej(new Error('That picture could not be opened.')); };
         img.src = rd.result;

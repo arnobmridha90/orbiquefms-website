@@ -198,3 +198,8 @@
 .inv-recslip { display: flex; gap: 14px; align-items: flex-start; padding: 12px; border: 1px solid var(--line, #E3E6EB); border-radius: 12px; background: #fff; }
 .inv-recslip > img, .inv-recslip-pdf { width: 92px; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line, #E3E6EB); flex: none; display: grid; place-items: center; background: #F6F7F9; font-weight: 700; color: #8A92A0; }
 .inv-recslip .grow { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+/* invoice and receipt pages as they print (bill-doc.js) */
+.bill-paper { background: #E9EBEF; border-radius: 8px; padding: 12px; }
+.bill-paper .bill-page { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto 12px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.bill-paper .bill-page:last-child { margin-bottom: 0; }
+.bill-paper > p { text-align: center; padding: 48px 0; }
