@@ -9814,7 +9814,7 @@ function moneyBar(x) {
 function taxChip(c) { if (!c.tax) return '<span class="chip">Not recorded</span>'; var dd = Math.round((c.tax - TODAY) / DAY); return '<span class="chip ' + (dd < 0 ? 'bad' : dd <= 30 ? 'warn' : 'ok') + '">' + (dd < 0 ? 'Expired ' + (-dd) + ' day' + (dd === -1 ? '' : 's') + ' ago' : dd === 0 ? 'Expires today' : dd <= 30 ? 'Expires in ' + dd + ' days' : 'Valid') + '</span>'; }
 function kv(l, v) { return '<div class="kv"><span>' + l + '</span><b>' + v + '</b></div>'; }
 /* the address of a booking's customer pages */
-function siteLink(x, kind) { var w = String(B().website || '').trim().replace(/\/+$/, ''), base = w ? (/^https?:\/\//i.test(w) ? w : 'https://' + w) + '/' : 'https://' + B().slug + '.orbiquefms.com/book/'; return kind === 'pdf' ? base + x.formId + '/download' : kind === 'agent' ? base + 'vehicle-inspection/agent/' + x.agentToken : kind === 'customer' ? base + 'vehicle-inspection/customer/' + x.formId : base + x.formId; }
+function siteLink(x, kind) { var w = String(B().website || ((typeof D === 'function' && D() && D().company) || {}).website || '').trim().replace(/\/+$/, ''), base = w ? (/^https?:\/\//i.test(w) ? w : 'https://' + w) + '/' : 'https://' + B().slug + '.orbiquefms.com/book/'; return kind === 'pdf' ? base + x.formId + '/download' : kind === 'agent' ? base + 'vehicle-inspection/agent/' + x.agentToken : kind === 'customer' ? base + 'vehicle-inspection/customer/' + x.formId : base + x.formId; }
 
 /* ---- shell.js ---- */
 /* ===================================================================
