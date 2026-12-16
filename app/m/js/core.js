@@ -396,6 +396,14 @@ function partsChips(b) {
     return '<span class="bk-part ' + (p.due > 0.99 ? 'due' : 'ok') + '"><b>' + p.label + '</b><span class="money">' + rm(p.amount) + '</span><small>' + (p.due > 0.99 ? rm(p.due) + ' due' : 'paid') + '</small></span>';
   }).join('') + '</div>';
 }
+/* the amounts of a booking on the list pages (Bookings, Schedule), so nobody has to open it (Arnob, 2026-12-16):
+   each part with what is still due, then total, paid and due. Staff without the amounts permission see paid and due only. */
+function amountsBlock(b) {
+  if (b.bookingStatus === 'Cancelled') return '';
+  var see = can('bookings.see_amounts') || can('bookings.edit_amounts'), m = calcBooking(b);
+  return '<div class="bk-amts">' + (see ? partsChips(b) : '') +
+    '<div class="bk-money">' + (see ? '<span class="bal pd-tot">Total <b class="money">' + rm(m.payable) + '</b></span><span class="pd-dot">·</span>' : '') + paidDueLine(b) + '</div></div>';
+}
 function moneyLine(b) { /* 'RM 680.00 due' / 'Paid' / 'RM 20.00 extra' as a small coloured span */
   if (b.bookingStatus === 'Cancelled') return '';
   var m = calcBooking(b);
