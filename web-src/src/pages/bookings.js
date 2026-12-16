@@ -33,6 +33,12 @@ function bkMoney(x) {
 }
 /* "RM 120.00 due" / "Paid" / "RM 550.00 to give back" (paid more than the total) / "Paid + RM 20.00 extra" (extension
    or other charges paid on top) */
+/* the parts of the total, small, under the amount on the Bookings list (Arnob 2026-12-16: amounts on the top page) */
+function bkBreak(x) {
+  var parts = [['Rent', x.rent], ['Cover', x.dmg], ['Delivery', x.deliv], ['Return', x.ret], ['Other', x.others], ['Deposit', x.dep]].filter(function (p) { return +p[1] > 0; });
+  if (x.disc) parts.push(['Discount', -x.disc]);
+  return parts.length ? '<span class="bkx-brk">' + parts.map(function (p) { return '<span>' + p[0] + ' <b class="num">' + (p[1] < 0 ? '- ' : '') + UI.fmt.money(Math.abs(p[1])) + '</b></span>'; }).join('') + '</span>' : '';
+}
 function bkDueText(m) { return m.due > 0 ? UI.fmt.money(m.due) + ' due' : m.over > 0 ? UI.fmt.money(m.over) + ' to give back' : m.due < 0 ? 'Paid + ' + UI.fmt.money(-m.due) + ' extra' : 'Paid'; }
 function bkAgents(x) {
   var ids = {}; (x.agentIds || []).forEach(function (a) { ids[a] = 1; });
@@ -1214,11 +1220,21 @@ function bkSummary(x) {
 }
 
 /* ---------------- the Bookings page ---------------- */
+/* Sort by (the list starts with the newest booking number on top) */
+var BKX_SORTS = {
+  'n-desc': function (a, b) { return b.n - a.n; },
+  'n-asc': function (a, b) { return a.n - b.n; },
+  'start-asc': function (a, b) { return a.start - b.start || b.n - a.n; },
+  'start-desc': function (a, b) { return b.start - a.start || b.n - a.n; },
+  'end-asc': function (a, b) { return a.end - b.end || b.n - a.n; },
+  'cust-asc': function (a, b) { return String(a.cust.name || '').localeCompare(String(b.cust.name || '')) || b.n - a.n; }
+};
+var BKX_SORT_OPTS = [['n-desc', 'Newest booking first'], ['n-asc', 'Oldest booking first'], ['start-asc', 'Pick-up date, soonest first'], ['start-desc', 'Pick-up date, latest first'], ['end-asc', 'Return date, soonest first'], ['cust-asc', 'Customer name, A to Z']];
 PAGES['bookings'] = {
   title: 'Bookings',
   render: function (root, ctx) {
     var d = ctx.data, st = ctx.state, can2 = ctx.can;
-    st.f = st.f || {}; st.sel = st.sel || {};
+    st.f = st.f || {}; st.sel = st.sel || {}; if (!st.f.sort) st.f.sort = 'n-desc';
     var seeAmt = can2('bookings.see_amounts') || can2('bookings.edit_amounts');
     var now = NOW(), soon = new Date(now.getTime() + 3 * DAY);
     var quick = {
@@ -1250,7 +1266,7 @@ PAGES['bookings'] = {
         if (f.quick && f.quick !== 'all' && quick[f.quick] && !quick[f.quick](x)) return false;
         if ((from || to) && !overlaps(x, from, to)) return false;
         return matches(x);
-      }).sort(function (a, b) { return b.n - a.n; });
+      }).sort(BKX_SORTS[st.f.sort] || BKX_SORTS['n-desc']);
     }
     var rows = rowsFor();
     var countTxt = function (r) { return plural(r.length, 'booking') + (r.length !== d.bookings.length ? ' of ' + d.bookings.length : ''); };
@@ -1274,7 +1290,7 @@ PAGES['bookings'] = {
       if (x.status === 'Cancelled') return '<span class="faint">Cancelled</span>';
       var m = bkMoney(x), tip = 'Total ' + UI.fmt.money(m.total) + ' · Received ' + UI.fmt.money(m.rec) + ' · ' + (m.due > 0 ? 'Still due ' + UI.fmt.money(m.due) : m.over > 0 ? 'Paid ' + UI.fmt.money(m.over) + ' more than the total: give it back' : m.due < 0 ? 'Paid in full, plus ' + UI.fmt.money(-m.due) + ' of extra charges' : 'Paid in full');
       if (!seeAmt) tip = 'Received ' + UI.fmt.money(m.rec) + ' · ' + bkDueText(m);
-      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small></div>';
+      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small>' + (seeAmt ? bkBreak(x) : '') + '</div>';
     };
     var docsCell = function (x) {
       var inv = bkInvoice(x.code), nr = bkReceipts(x.code).length;
@@ -1323,10 +1339,11 @@ PAGES['bookings'] = {
         { type: 'select', key: 'pay', label: 'Payment Status', options: [['None', 'None']].concat(LISTS.paymentStatus.map(function (s) { return [s, s]; })), all: 'All Payment Statuses' },
         Object.assign(UI.carFilter({ key: 'car', all: 'All Cars' }), { width: 220 }),
         { type: 'daterange', from: 'from', to: 'to', label: 'Rental dates' },
+        { type: 'select', key: 'sort', label: 'Sort by', options: BKX_SORT_OPTS, all: false, default: 'n-desc', width: 220 },
         { type: 'chips', key: 'quick', label: 'Quick', options: [['all', 'All', d.bookings.length], ['out', 'Out now', count(quick.out)], ['soon', 'Going out in 3 days', count(quick.soon)], ['back', 'Back in 3 days', count(quick.back)], ['late', 'Late', count(quick.late), 'bad'], ['due', 'Money due', count(quick.due)]].concat(count(quick.over) || st.f.quick === 'over' ? [['over', 'To give back', count(quick.over), 'warn']] : []) }
       ],
       /* every filter change goes back to page 1 */
-      onChange: function (v2, k) { var r = rowsFor(); st.page = 1; t.setRows(r); root.querySelector('#bkx-count').textContent = countTxt(r); if (k === 'status' || k === '*') drawActs(); }
+      onChange: function (v2, k) { var r = rowsFor(); st.page = 1; if (k === 'sort' && t.setSort) { st.sort = null; t.setSort(null); } t.setRows(r); root.querySelector('#bkx-count').textContent = countTxt(r); if (k === 'status' || k === '*') drawActs(); }
     });
     drawActs();
 

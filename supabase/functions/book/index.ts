@@ -53,6 +53,12 @@ async function sign(org: string, ref: unknown, secs = 3600): Promise<string | nu
   const { data } = await db.storage.from(BUCKET).createSignedUrl(org + '/' + ref.slice(5), secs);
   return data ? data.signedUrl : null;
 }
+// a small copy for the page (Supabase image resizing); the page falls back to the original if resizing is not available
+async function thumb(org: string, ref: unknown, width: number): Promise<string | null> {
+  if (typeof ref !== 'string' || !/^file:/.test(ref) || /\.(svg|gif)$/i.test(ref)) return null;
+  const { data } = await db.storage.from(BUCKET).createSignedUrl(org + '/' + ref.slice(5), 86400, { transform: { width, quality: 70, resize: 'contain' } });
+  return data ? data.signedUrl : null;
+}
 async function settingsOf(org: string): Promise<Rec> {
   const { data } = await db.from('blobs').select('data').eq('org_id', org).eq('key', 'settings').maybeSingle();
   return (data && data.data && data.data.v) || {};
@@ -60,8 +66,8 @@ async function settingsOf(org: string): Promise<Rec> {
 // has this customer rented before (an earlier booking that was not cancelled)?
 async function returning(org: string, b: Rec): Promise<boolean> {
   if (!b.cust) return false;
-  const { data } = await db.from('records').select('id, data').eq('org_id', org).eq('coll', 'bookings').eq('deleted', false).eq('data->>cust', b.cust).limit(200);
-  return (data || []).some((r: Rec) => r.id !== b.id && r.data.bookingStatus !== 'Cancelled' && new Date(r.data.start) < new Date(b.start));
+  const { data } = await db.from('records').select('id, st:data->>bookingStatus, start:data->>start').eq('org_id', org).eq('coll', 'bookings').eq('deleted', false).eq('data->>cust', b.cust).limit(200);
+  return (data || []).some((r: Rec) => r.id !== b.id && r.st !== 'Cancelled' && new Date(r.start) < new Date(b.start));
 }
 
 /* the company pricing rule (the same as the apps' calcBooking) */
@@ -88,16 +94,18 @@ function placeOf(st: Rec, kind: string, loc: string, note: string) {
 }
 
 async function view(org: Rec, b: Rec, kind: string) {
-  const st = await settingsOf(org.id), idt = org.identity || {};
-  const cu = (await rec(org.id, 'customers', b.cust)) || {};
-  const car = (await rec(org.id, 'cars', b.car)) || {};
+  const idt = org.identity || {};
+  // everything at once: the page waits for the slowest, not the sum
+  const [st, cu0, car0, back] = await Promise.all([settingsOf(org.id), rec(org.id, 'customers', b.cust), rec(org.id, 'cars', b.car), returning(org.id, b)]);
+  const cu = cu0 || {}, car = car0 || {};
+  const [logo, carImg, logoSm, carSm] = await Promise.all([sign(org.id, st.logo || idt.logo, 86400), sign(org.id, car.image, 86400), thumb(org.id, st.logo || idt.logo, 160), thumb(org.id, car.image, 900)]);
   const ins = b.inspection || {};
   const out: Rec = {
     company: {
       name: st.name || idt.name || org.name, short: st.short || idt.short || org.name, legal: st.legalName || st.name || org.name, regNo: st.regNo || '',
       phone: st.phone || '', email: st.email || '', address: String(st.address || '').replace(/\r/g, ''), site: st.site || '',
       primary: idt.primary || '#0F4C81', dark: idt.dark || '#0B1F33', accent: idt.accent || '#C8A444',
-      logo: await sign(org.id, st.logo || idt.logo, 86400), terms: st.terms || null, fines: st.fines || null, refundHours: st.refundHours || 24, extendHours: st.extendHours || 12,
+      logo, logoSm, terms: st.terms || null, fines: st.fines || null, refundHours: st.refundHours || 24, extendHours: st.extendHours || 12,
       country: st.country || '60'
     },
     booking: {
@@ -107,13 +115,13 @@ async function view(org: Rec, b: Rec, kind: string) {
       customerDone: !!(ins.customer && ins.customer.at), agentDone: !!(ins.agent && ins.agent.at)
     },
     car: { name: [car.make, car.model].filter(Boolean).join(' '), plate: car.plate || '', color: car.color || '', seats: car.seats || null, year: car.year || null, gear: car.gear || '',
-      image: await sign(org.id, car.image, 86400), roadTax: car.roadTax || car.tax || null },
+      image: carImg, imageSm: carSm, roadTax: car.roadTax || car.tax || null },
     customer: { name: cu.name || '', phone: cu.phone || '', email: cu.email || '', address: cu.address || '', nationality: cu.nationality || '',
       ic: cu.ic || '', passport: cu.passport || '', licenceNo: cu.licenceNo || '', licenceExp: cu.licenceExp || '',
       emergency: cu.emergency || { name: '', phone: '', relation: '' } },
     docs: { icFront: !!(b.docs && b.docs.icFront) || !!(cu.docs && cu.docs.icFront), icBack: !!(b.docs && b.docs.icBack) || !!(cu.docs && cu.docs.icBack),
       licence: !!(b.docs && b.docs.licence) || !!(cu.docs && cu.docs.licence) },
-    returning: await returning(org.id, b)
+    returning: back
   };
   if (kind === 'pdf') {
     if (!b.submitted) return out;

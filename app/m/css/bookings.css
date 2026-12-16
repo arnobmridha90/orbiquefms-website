@@ -142,3 +142,15 @@
 .bk-part.due small { color: var(--bad); }
 .bk-part.ok small { color: var(--ok); }
 .bk-money { cursor: pointer; }
+/* Sort by */
+.bk-quick { flex-wrap: wrap; }
+.bk-sort { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-size: 14px; }
+.bk-sort span { color: var(--muted); font-weight: 600; flex: none; }
+.bk-sort select { flex: 1; min-width: 0; height: 38px; border: 0; background: transparent; font: inherit; font-weight: 650; color: var(--text); padding: 0 4px; }
+/* amounts on the list pages */
+.bk-amts { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.bk-amts .bk-parts { margin: 2px 0 6px; }
+.bk-amts .bk-money { margin-top: 0; padding-top: 0; border-top: 0; cursor: default; }
+.bk-money .pd-tot { color: var(--text); }
+.sc-body .bk-amts .bk-parts { justify-content: flex-start; }
+.sc-body .bk-amts .bk-money { text-align: left; }

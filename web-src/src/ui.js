@@ -241,6 +241,7 @@ var UI = (function () {
     });
     var ctrl = {
       el: el,
+      setSort: function (srt) { st.sort = srt || null; if (o.onSort) o.onSort(st.sort); draw(); },
       setRows: function (rows, keepPage) { st.rows = rows || []; if (!keepPage) st.page = 1; draw(); },
       selected: function () { return Object.keys(st.sel).filter(function (k) { return st.sel[k]; }); },
       selectedRows: function () { return ctrl.selected().map(rowOf).filter(Boolean); },

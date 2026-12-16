@@ -58,6 +58,17 @@ function bkPassFilters(b) {
   }
   return true;
 }
+/* Sort by: newest booking number on top unless the person picks another order (kept on this phone) */
+var BK_SORTS = [['n-desc', 'Newest booking first'], ['n-asc', 'Oldest booking first'], ['start-asc', 'Pick-up, soonest first'], ['start-desc', 'Pick-up, latest first'], ['end-asc', 'Return, soonest first'], ['cust', 'Customer name, A to Z']];
+var BK_SORT_FN = {
+  'n-desc': function (a, b) { return (+b.no || 0) - (+a.no || 0) || new Date(b.created || 0) - new Date(a.created || 0); },
+  'n-asc': function (a, b) { return (+a.no || 0) - (+b.no || 0) || new Date(a.created || 0) - new Date(b.created || 0); },
+  'start-asc': function (a, b) { return new Date(a.start) - new Date(b.start); },
+  'start-desc': function (a, b) { return new Date(b.start) - new Date(a.start); },
+  'end-asc': function (a, b) { return new Date(a.end) - new Date(b.end); },
+  'cust': function (a, b) { var x = (typeof cust === 'function' && cust(a.cust)) || {}, y = (typeof cust === 'function' && cust(b.cust)) || {}; return String(x.name || '').localeCompare(String(y.name || '')); }
+};
+function bkSortKey() { var k = ''; try { k = localStorage.getItem('fms.bkSort') || ''; } catch (e) {} return BK_SORT_FN[k] ? k : 'n-desc'; }
 function bkBase() { var q = bkSearch.trim(); return S.bookings.filter(function (b) { return bkPassFilters(b) && Pickers.bookingMatches(b, q); }); }
 
 VIEWS.bookings = function (r) {
@@ -67,7 +78,8 @@ VIEWS.bookings = function (r) {
     '<div class="bk-tools"><label class="search bk-search">' + I('search') + '<input id="bkq" type="search" placeholder="Name, phone, IC, plate, no." value="' + esc(bkSearch) + '" autocomplete="off" enterkeyhint="search">' +
     '<button type="button" class="bk-clear" id="bkclear" aria-label="Clear search"' + (bkSearch ? '' : ' hidden') + '>' + I('x', 2.2) + '</button></label>' +
     '<button type="button" class="bk-fbtn' + (bkFilterCount() ? ' on' : '') + '" id="bkfbtn" onclick="bkFilterSheet()">' + I('filter') + '<span>Filters</span>' + (bkFilterCount() ? '<b class="bk-badge">' + bkFilterCount() + '</b>' : '') + '</button></div>' +
-    '<div class="bk-quick"><a href="#availability">' + I('car') + 'Free cars</a><a href="#calendar">' + I('cal') + 'Calendar</a></div>' +
+    '<div class="bk-quick"><a href="#availability">' + I('car') + 'Free cars</a><a href="#calendar">' + I('cal') + 'Calendar</a>' +
+    '<label class="bk-sort"><span>Sort</span><select id="bksort" aria-label="Sort by">' + BK_SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === bkSortKey() ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>' +
     (typeof NB_DRAFT === 'function' && can('bookings.create') ? (function () { try { return NB_DRAFT(); } catch (e) { return ''; } })() : '') +
     '<div class="chiprow" id="bkchips"></div><div id="bkfon"></div>' +
     '<div id="bklist" style="margin-top:8px"></div></main>';
@@ -80,6 +92,7 @@ VIEWS.bookings = function (r) {
     });
     i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bkMaybeOpen(true); i.blur(); } });
     clr.onclick = function () { i.value = ''; bkSearch = ''; clr.hidden = true; bkDraw(f); i.focus(); };
+    $('#bksort').onchange = function () { try { localStorage.setItem('fms.bkSort', this.value); } catch (e) {} bkDraw(f); };
   } };
 };
 /* a bare booking number that matches exactly one booking (and cannot grow into another) opens it */
@@ -102,8 +115,7 @@ function bkDraw(f) {
   var nf = bkFilterCount();
   $('#bkfon').innerHTML = nf ? '<div class="bk-fon">' + nf + ' filter' + (nf > 1 ? 's' : '') + ' on · <button type="button" onclick="bkClearFilters()">Clear</button></div>' : '';
   var list = base.filter(BK_TESTS[f]);
-  var newest = f === 'done' || f === 'all' || f === 'cancelled';
-  list.sort(function (a, b) { return newest ? new Date(b.start) - new Date(a.start) : f === 'back' || f === 'road' || f === 'late' || f === 'notback' ? new Date(a.end) - new Date(b.end) : new Date(a.start) - new Date(b.start); });
+  list.sort(BK_SORT_FN[bkSortKey()] || BK_SORT_FN['n-desc']);
   $('#bklist').innerHTML = bkList(list, f, base);
   var mb = $('#bkmore'); if (mb) mb.onclick = function () { bkMax[f] = (bkMax[f] || BK_PAGE) + BK_PAGE; var y = window.scrollY; bkDraw(f); window.scrollTo(0, y); };
 }
@@ -133,7 +145,7 @@ function bkCard(b) {
     '<div class="bk-chips">' + statusChip(b) + payChip(b) + '</div>' +
     '<div class="bk-l3"><span class="car">' + carSVG(c.color, c.shape) + '</span><span class="bk-plate"><b>' + esc(c.plate || '') + '</b><small>' + esc(c.model || '') + '</small></span>' +
     '<span class="bk-dates"><span>' + bkWhen(b.start) + '</span><span>→ ' + bkWhen(b.end) + '</span></span></div>' +
-    (b.bookingStatus !== 'Cancelled' ? '<div class="bk-money" role="button" tabindex="0" aria-label="Show what is due for each part" onclick="bkPartsToggle(event,this,\'' + b.id + '\')">' + paidDueLine(b) + '</div>' : '') + '</a>';
+    (b.bookingStatus !== 'Cancelled' ? amountsBlock(b) : '') + '</a>';
 }
 /* Bookings list: tapping the money line shows each part (deposit, rental, ...) and what is still due, without opening the booking */
 function bkPartsToggle(ev, el, id) {
