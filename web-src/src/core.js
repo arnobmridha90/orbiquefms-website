@@ -20,7 +20,7 @@ function D() { return B().data; }
 var PAGES = {}, DRAWERS = {}, MODALS = {};
 
 /* ---------------- who is signed in, and what they may do ---------------- */
-function me() { var d = D(); if (!d || !d.users) return null; var id = S.user[B().id]; return byId(d.users, id) || d.users[0]; }
+function me() { var d = D(); if (!d || !d.users) return null; var id = window.FMS_REAL_ME || S.user[B().id];   /* the real app: always the signed-in person */ return byId(d.users, id) || (window.FMS_REAL ? window.FMS_REAL_USER : d.users[0]); }
 function myCodes(u) {
   u = u || me(); if (!u) return [];
   if (u.superAdmin) return PERM_CODES;

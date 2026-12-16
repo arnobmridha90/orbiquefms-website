@@ -118,7 +118,7 @@ function readHash(h) {
     else if (k === 'rail') S.rail = v === '1';
     else if (k === 'agreed') { S.bf.agreed = true; S.bf.licence = true; }
     else if (k === 'lang') S.lang = v;
-    else if (k === 'user') S.user[BRANDS[S.b].id] = v;
+    else if (k === 'user') { if (!window.FMS_REAL) S.user[BRANDS[S.b].id] = v; }
     else params[k] = v;
   });
   var al = PAGE_ALIASES[S.page]; if (al) { S.page = al[0]; Object.assign(params, al[1] || {}); }
@@ -299,6 +299,7 @@ A.customizer = function () {
     foot: [{ label: 'Close', kind: 'o' }, { label: 'Apply', onClick: function (dr) { var f = UI.form(dr.body); setMode(f.mode); S.rail = f.menu === 'collapsed'; S.wide = f.width !== 'boxed'; S.lang = f.lang; render(); UI.toast('Look updated'); } }] });
 };
 A.login = function () {
+  if (window.FMS_REAL) return;   /* the real app signs in through the server only */
   var f = document.querySelector('.lg-card'), u = f.querySelector('[data-key="u"]').value.trim(), p = f.querySelector('[data-key="p"]').value;
   var err = f.querySelector('.lg-err');
   if (!u || !p) { err.textContent = 'Type your username and password.'; err.hidden = false; return; }
@@ -344,11 +345,11 @@ UI.notifications = function (anchor) {
 };
 UI.userMenu = function (anchor) {
   var u = me(), role = u ? byId(D().roles, u.role) : null;
-  var others = D().users.filter(function (x) { return x.active; });
+  /* the demo lets you look through anyone's eyes; the real app never does: you are who signed in */
+  var others = window.FMS_REAL ? [] : D().users.filter(function (x) { return x.active; });
   return UI.menu(anchor, [
-    { html: '<div class="ui-um"><span class="d-av" style="margin:0">' + initials(u.name) + '</span><span><b>' + esc(u.name) + '</b><small>' + esc(u.superAdmin ? 'Owner' : role ? role.name : '') + '</small></span></div>' },
-    { divider: true }, { header: 'See the dashboard as' }
-  ].concat(others.map(function (x) { var r = byId(D().roles, x.role); return { label: x.name, hint: x.superAdmin ? 'Owner' : r ? r.name : '', checked: x.id === u.id, onClick: function () { S.user[B().id] = x.id; render(); UI.toast('You now see what ' + x.name + ' may see.', { tone: 'info' }); } }; })).concat([
+    { html: '<div class="ui-um"><span class="d-av" style="margin:0">' + initials(u.name) + '</span><span><b>' + esc(u.name) + '</b><small>' + esc(u.superAdmin ? 'Owner' : role ? role.name : '') + '</small></span></div>' }
+  ].concat(window.FMS_REAL ? [] : [{ divider: true }, { header: 'See the dashboard as' }]).concat(others.map(function (x) { var r = byId(D().roles, x.role); return { label: x.name, hint: x.superAdmin ? 'Owner' : r ? r.name : '', checked: x.id === u.id, onClick: function () { S.user[B().id] = x.id; render(); UI.toast('You now see what ' + x.name + ' may see.', { tone: 'info' }); } }; })).concat([
     { divider: true },
     { label: T('Settings'), icon: 'settings', onClick: function () { go('settings'); } },
     { label: T('Logout'), icon: 'logout', danger: true, onClick: function () { UI.leave(function () { DB.log('Signed out', 'Team member', u.id, u.name + ' signed out'); UI.closeAll(); UI.clearToasts(0); if (window.cloudSignOut) { window.cloudSignOut(); return; } S.sec = 'login'; S.drawer = null; render(); window.scrollTo(0, 0); }); } }

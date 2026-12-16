@@ -53,7 +53,7 @@ VIEWS.more = function () {
     (can('users.view_audit') ? row('#activity', 'activity', 'Activity', 'Who did what, and when') : '') +
     row('#install', 'install', 'Install app', standalone() ? 'Installed' : 'Add to Home Screen') +
     (window.FMS_CLOUD ? '' : row('#company', 'paint', 'Switch company', 'Demo: try another company and brand')) +
-    '<button class="row" type="button" onclick="moreSignOut()">' + I('signout') + '<div class="grow"><div class="t1">Sign out</div><div class="t2">Sign in as someone else to try their role</div></div></button>' +
+    '<button class="row" type="button" onclick="moreSignOut()">' + I('signout') + '<div class="grow"><div class="t1">Sign out</div><div class="t2">' + (window.FMS_CLOUD ? 'You will need your password to come back' : 'Sign in as someone else to try their role') + '</div></div></button>' +
     (window.FMS_CLOUD ? '</div><p class="demo-note">Orbique FMS</p></main>' :
     '<button class="row" type="button" onclick="resetDemo()">' + I('reset') + '<div class="grow"><div class="t1">Reset demo data</div><div class="t2">Start again with fresh made-up bookings</div></div></button></div>' +
     '<p class="demo-note">Orbique FMS · staff app demo<br>All names, numbers and amounts are made up.</p></main>');

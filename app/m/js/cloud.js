@@ -169,6 +169,13 @@ var FMS_CLOUD = (function () {
       MIRROR = idt.mirror || null;
       READY = d;
       load = cloudLoad; save = cloudSave; signOut = cloudSignOut; imgSrc = cloudImg; switchCo = function () {};
+      /* you are the person who signed in: the demo's "tap a person to sign in as them" never works here */
+      var _signIn = signIn;
+      signIn = function (id, o) { if (id !== w.staffId) return; _signIn(id, o); };
+      VIEWS.signin = function () {
+        if (S.me !== w.staffId) { S.me = w.staffId; S.signedIn = w.staffId; save(); }
+        setTimeout(function () { replaceHash('#' + ((S.prefs || {}).startTab || 'home')); }, 0); return { html: '', noNav: true };
+      };
       document.title = (d.settings.appName || (idt.short || w.name) + ' Staff');
       start();
       if (!logoMark()) signQueued();
