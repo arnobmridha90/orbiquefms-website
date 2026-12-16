@@ -164,7 +164,7 @@
   "rewrites": [
     {
       "source": "/book/:path*",
-      "destination": "/book/index.html"
+      "destination": "/book/"
     }
   ]
 }
