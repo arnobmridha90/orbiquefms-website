@@ -466,7 +466,7 @@ var Expenses = (function () {
         : '<div class="btnrow"><button type="button" class="btn ghost" id="exAgain"' + (p.ok ? '' : ' disabled') + '>Save and add another</button><button type="button" class="btn" id="exSave"' + (p.ok ? '' : ' disabled') + '>' + I('check', 2.4) + 'Save</button></div>');
   }
   function bodyHtml() {
-    var head = '<div class="sheet-head"><div class="grow"><h3>' + (st.edit ? 'Change expense' : 'Add expense') + '</h3>' + (st.saved ? '<p class="lead">' + st.saved + ' saved so far. Add the next one.</p>' : st.edit ? '<p class="lead">' + esc(st.edit.kind) + ' · ' + esc(dShort(st.edit.at)) + '</p>' : '') + '</div><button class="iconbtn" type="button" id="exClose" aria-label="Close">' + I('x', 2.2) + '</button></div>';
+    var head = '<div class="sheet-head"><div class="grow"><h3>' + (st.edit ? 'Change expense' : st.income ? 'Add staff income' : 'Add expense') + '</h3>' + (st.income && !st.saved && !st.edit ? '<p class="lead">' + (feeGroups().length ? 'Tap your fee under Handover fees and pick the booking.' : 'You have no handover fee set in Settings yet.') + '</p>' : '') + (st.saved ? '<p class="lead">' + st.saved + ' saved so far. Add the next one.</p>' : st.edit ? '<p class="lead">' + esc(st.edit.kind) + ' · ' + esc(dShort(st.edit.at)) + '</p>' : '') + '</div><button class="iconbtn" type="button" id="exClose" aria-label="Close">' + I('x', 2.2) + '</button></div>';
     return head + '<div id="exRc">' + rcHtml() + '</div>' +
       '<div class="ex-sec"><div class="ex-lbl">What was it for?</div><div id="exKinds">' + kindsHtml() + '</div><div id="exLines">' + linesHtml() + '</div></div>' +
       (feeGroups().length ? '<div id="exFees">' + feesHtml() + '</div>' : '') +
@@ -691,7 +691,9 @@ var Expenses = (function () {
     if (opts.car && car(opts.car)) st.car = opts.car;
     if (opts.kind && exKind(opts.kind)) { var k = exKind(opts.kind); if (!k.business || can('expenses.add_business')) st.lines.push(k.fixed ? { kind: k.name, amt: money2(k.fixed), fixed: true } : { kind: k.name, amt: '' }); }
     st.base = snap();
+    st.income = !!opts.income;
     open();
+    if (st.income) { setTimeout(function () { var f = document.getElementById('exFees'); if (f) f.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120); return; }
     /* receipt first: the camera opens straight away when this came from a tap */
     if (opts.camera !== false && navigator.userActivation && navigator.userActivation.isActive) pickPhoto({ capture: 'environment' });
   }

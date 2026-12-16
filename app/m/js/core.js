@@ -800,12 +800,18 @@ function topbar(title, opts) {
 function goBack(fallback) { if (history.length > 1 && window.__nav > 0) { window.__nav -= 2; history.back(); } else location.hash = fallback; }
 window.__nav = 0;
 window.addEventListener('hashchange', function () { window.__nav++; });
+/* the big + : New booking, or a new entry for the section on screen (plusAction in home.js) */
+function plusBtn() {
+  var a = typeof plusAction === 'function' ? plusAction(route().name) : null;
+  return a ? '<a href="javascript:void 0" onclick="plusTap()" aria-label="' + esc(a[0]) + '" title="' + esc(a[0]) + '"><span class="plus">' + I('plus', 2.4) + '</span></a>'
+    : '<a href="#new" aria-label="New booking"><span class="plus">' + I('plus', 2.4) + '</span></a>';
+}
 function nav(active) {
   if (!can('bookings.create') && can('tasks.view') && /^tasks?$/.test(route().name)) active = 'tasks';
   var it = function (k, href, icon, label, extra) { return '<a href="' + href + '" class="' + (active === k ? 'on' : '') + '">' + I(icon, active === k ? 2.2 : 1.9) + label + (extra || '') + '</a>'; };
   return '<nav class="nav"><div class="nav-in' + (can('bookings.create') || can('tasks.view') ? '' : ' four') + '">' + it('home', '#home', 'home', 'Home') + it('bookings', '#bookings', 'list', 'Bookings') +
     /* the big plus is only for people who can make bookings; a driver gets Tasks there, anyone else a four-item bar */
-    (can('bookings.create') ? '<a href="#new" aria-label="New booking"><span class="plus">' + I('plus', 2.4) + '</span></a>' : can('tasks.view') ? it('tasks', '#tasks', 'task', 'Tasks') : '') +
+    (can('bookings.create') ? plusBtn() : can('tasks.view') ? it('tasks', '#tasks', 'task', 'Tasks') : '') +
     it('chat', '#chat', 'chat', 'Chat', '<span class="dot" id="chatDot" style="display:none"></span>') + it('more', '#more', 'grid', 'More') + '</div></nav>';
 }
 

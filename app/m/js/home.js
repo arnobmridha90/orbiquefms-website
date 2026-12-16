@@ -220,16 +220,37 @@ function Transactions() {
     return '<button type="button" class="row tx-row" data-tx="' + k[0] + '">' + I(k[1]) + '<div class="grow"><div class="t1">' + esc(k[2]) + '</div><div class="t2">' + esc(k[3]) + '</div></div>' + CHEV + '</button>';
   }).join('') + '</div>', function () {
     $$('[data-tx]').forEach(function (el) { el.onclick = function () {
-      var k = el.dataset.tx; closeSheet(true); setTimeout(function () {
-      if (k === 'pay') Pickers.booking({ title: 'Payment for which booking?', filter: function (b) { return b.bookingStatus !== 'Cancelled'; }, onPick: function (b) { Pay.open(b.id); } });
-      else if (k === 'slip') Pay.slip(null);
-      else if (k === 'income' || k === 'expense') Expenses.add({});
-      else if (k === 'refund') Pickers.booking({ title: 'Refund the deposit of which booking?', filter: function (b) { return b.paymentStatus === 'Refund Pending' || (b.bookingStatus === 'Car Returned' && b.paymentStatus !== 'Deposit Refunded'); }, onPick: function (b) { Deposit.open(b.id); } });
-      else if (k === 'bankin') BankIn.open({ staff: S.me });
-      }, 30);
+      var k = el.dataset.tx; closeSheet(true); setTimeout(function () { txRun(k); }, 30);
     }; });
   });
 }
+/* step 2 of a transaction: the usual form for that kind */
+function txRun(k) {
+  if (k === 'pay') Pickers.booking({ title: 'Payment for which booking?', filter: function (b) { return b.bookingStatus !== 'Cancelled'; }, onPick: function (b) { Pay.open(b.id); } });
+  else if (k === 'slip') Pay.slip(null);
+  else if (k === 'income' || k === 'expense') Expenses.add(k === 'income' ? { camera: false, income: true } : {});
+  else if (k === 'refund') Pickers.booking({ title: 'Refund the deposit of which booking?', filter: function (b) { return b.paymentStatus === 'Refund Pending' || (b.bookingStatus === 'Car Returned' && b.paymentStatus !== 'Deposit Refunded'); }, onPick: function (b) { Deposit.open(b.id); } });
+  else if (k === 'bankin') BankIn.open({ staff: S.me });
+}
+/* the big + in the bottom bar adds a new entry to the section on screen (Arnob, 16 Dec 2026); elsewhere it makes a booking.
+   Returns [label, run], or null for New booking. */
+function plusAction(name) {
+  var tx = function (k, label) { return txKinds().some(function (x) { return x[0] === k; }) ? [label, function () { txRun(k); }] : null; };
+  switch (name) {
+    case 'transactions': return txKinds().length ? ['New transaction', Transactions] : null;
+    case 'expenses': case 'expense': return tx('expense', 'New expense');
+    case 'mymoney': return tx('income', 'New staff income');
+    case 'deposits': return tx('refund', 'New deposit refund');
+    case 'cash': return tx('bankin', 'Bank in cash');
+    case 'invoices': return tx('pay', 'Record a payment');
+    case 'tasks': case 'task': return can('tasks.create') ? ['New task', function () { location.hash = '#task/new'; }] : null;
+    case 'quotes': return can('bookings.view') ? ['New quotation', function () { var f = $('#qtFab'); if (f) f.click(); }] : null;
+    case 'maintenance': return can('maintenance.create') && typeof Maint !== 'undefined' ? ['Log a service', function () { Maint.log({}); }] : null;
+    case 'team': return can('users.create') && typeof tmAddPerson === 'function' ? ['Add a person', tmAddPerson] : null;
+  }
+  return null;
+}
+function plusTap() { var a = plusAction(route().name); if (a) a[1](); else location.hash = '#new'; }
 /* countdown ticks every 30 s while Home is on screen */
 setInterval(function () { $$('.hm-cd').forEach(function (el) { el.textContent = hmCountdown(+el.dataset.at); }); }, 30000);
 /* pull down at the top of Home to refresh */
