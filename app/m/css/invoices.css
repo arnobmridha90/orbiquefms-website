@@ -54,3 +54,11 @@
 .dc-send .btn.sm svg { width: 18px; height: 18px; }
 /* a voided document keeps its amount for the record, struck through so nobody counts it */
 .dc-doc.void .money, .card2.muted[data-doc] .c2-end .money { text-decoration: line-through; color: var(--muted); }
+
+/* invoice and receipt preview: the pages as they print (bill-doc.js), same paper as the quotation preview */
+.bill-paper .bill-page { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); margin: 0 auto 8px; }
+.bill-paper .bill-page:last-child { margin-bottom: 0; }
+.bill-paper.zoom .bill-page { width: 230%; max-width: none; }
+.bill-wait { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 200px; color: var(--muted, #6b7280); font-size: 14px; text-align: center; padding: 16px; }
+.bill-wait svg { width: 20px; height: 20px; }
+.bill-sheet #bdWa { width: 100%; margin-bottom: 8px; }
