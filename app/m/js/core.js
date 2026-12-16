@@ -194,6 +194,14 @@ var SHAPES = {
   mpv: { body: 'M14 80L16 60Q18 49 30 46L50 42L74 18Q80 13 90 13L190 13Q206 13 210 26L218 50Q224 54 224 62L224 76Q224 84 216 84L22 84Q14 84 14 80Z', win: 'M56 43L78 20Q82 17 90 17L188 17Q200 17 203 27L208 43Z', wb: [56, 186] }
 };
 var CAR_TYPES = { hatch: 'Hatchback', sedan: 'Sedan', suv: 'SUV', mpv: 'MPV' };
+/* a small copy of a stored picture (w pixels wide); the real app makes it with storage, the demo uses the picture itself.
+   '' while it is not ready yet (the page redraws when it is) */
+function imgThumb(x, w) { return x ? imgSrc(x) : ''; }
+/* the car's photo when it has one, else the drawing in its colour */
+function carPic(c, w) {
+  var src = c && (c.image || (c.gallery || [])[0]), u = src ? imgThumb(src, w || 240) : '';
+  return u ? '<img class="carphoto" src="' + esc(u) + '" alt="' + esc((c.plate || '') + ' ' + (c.model || '')) + '" loading="lazy" decoding="async">' : carSVG(c && c.color, c && c.shape);
+}
 function carSVG(color, shape) {
   var col = CAR_COLORS[color] || '#C2C6CB', s = SHAPES[shape] || SHAPES.hatch, edge = C.lum(col) > .6 ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.15)';
   var w = function (x) { return '<circle cx="' + x + '" cy="84" r="16" fill="#17181C"/><circle cx="' + x + '" cy="84" r="7.5" fill="#9DA2AA"/>'; };

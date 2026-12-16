@@ -1735,6 +1735,10 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .pg-bookings .bkx-cu .ui-phone{font-size:12.5px;color:var(--text2)}
 .bkx-fl{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block;background:var(--grey)}
 .bkx-fl.bad{background:var(--error)}.bkx-fl.warn{background:var(--warning)}.bkx-fl.info{background:var(--info)}
+.pg-bookings .bkx-carw{display:flex;align-items:center;gap:10px}
+.pg-bookings .bkx-carph{width:64px;height:42px;flex:none;border-radius:6px;overflow:hidden;background:#f2f4f7;display:flex;align-items:center;justify-content:center}
+.pg-bookings .bkx-carph img{width:100%;height:100%;object-fit:cover}
+.pg-bookings .bkx-carph svg{width:100%;height:auto}
 .pg-bookings .bkx-car{display:flex;flex-direction:column;gap:1px;white-space:nowrap}
 .pg-bookings .bkx-car b{color:var(--text);font-weight:600;font-size:13.5px}
 .pg-bookings .bkx-car span{color:var(--text2);font-size:12.5px}
@@ -12258,7 +12262,9 @@ function bkAgreementPdf(x) {
   var signedAt = x.submittedAt || x.created, v1 = signedAt < new Date(2026, 9, 19, 3, 20), terms = termList(b).slice(0, v1 ? 16 : 99);
   var pk = x.pkg ? byId(d.damagePackages, x.pkg) : null, ic = UI.fmt.ic(p.ic);
   DB.log('Viewed a document', 'Booking', x.code, DB.actor() + ' downloaded the agreement of ' + x.code);
-  return Promise.all([bkToPng(sig && sig.img), bkToPng(x.custSig && x.custSig.img)]).then(function (img) {
+  /* the real app leaves a booking's drawn signature out when signing in (custSig.lazy): fetch it now */
+  var custImg = x.custSig && x.custSig.lazy && window.fmsBookingSignature ? window.fmsBookingSignature(x.custSig.lazy).then(function (v) { if (v) x.custSig = { img: v }; return v; }) : Promise.resolve(x.custSig && x.custSig.img);
+  return Promise.all([bkToPng(sig && sig.img), custImg.then(function (v) { return bkToPng(v); })]).then(function (img) {
     return UI.pdf('rental-agreement-' + x.code + '.pdf', function (pdf, k) {
       var M = k.M, W = k.W, H = k.H;
       var band = function (t) { k.ensure(14); pdf.setFillColor(k.secondary[0], k.secondary[1], k.secondary[2]); pdf.rect(M, k.y, W - 2 * M, 6.5, 'F'); k.font(9, 'bold', [255, 255, 255]); k.text(t, M + 2, k.y + 4.6); k.y += 9; };
@@ -13348,7 +13354,7 @@ PAGES['bookings'] = {
     var cols = [
       { key: 'n', label: 'Booking ID', sort: true, nowrap: true, render: function (x) { return '<b class="bkx-id">' + x.code + '</b><small class="bkx-sub">' + plural(x.days, 'day') + '</small>'; } },
       { key: 'cust', label: 'Customer', sort: function (x) { return x.cust.name; }, render: function (x) { var fl = (x.cust.blacklist ? 'bad' : cuFlags(x.cust).careful ? 'warn' : cuFlags(x.cust).vip ? 'info' : ''); return '<div class="bkx-cu"><b class="ellip" title="' + esc(x.cust.name) + '">' + (fl && can2('customer_notes.view') ? '<span class="bkx-fl ' + fl + '" title="' + (fl === 'bad' ? 'Blacklisted' : fl === 'warn' ? 'Be careful' : 'VIP') + '"></span>' : '') + esc(x.cust.name) + '</b>' + UI.phone(x.cust.phone) + '</div>'; } },
-      { key: 'car', label: 'Car & period', sort: function (x) { return x.start; }, render: function (x) { return '<div class="bkx-car"><div><b>' + esc(x.car.plate) + '</b> <span>' + esc(x.car.model.split(' ')[0]) + ' · ' + esc(x.car.color) + '</span></div><div class="bkx-per" title="Pick-up ' + UI.fmt.dateTime(x.start) + ', return ' + UI.fmt.dateTime(x.end) + '">' + bkWhen(x.start) + i('arrow-right') + bkWhen(x.end) + '</div></div>'; } },
+      { key: 'car', label: 'Car & period', sort: function (x) { return x.start; }, render: function (x) { return '<div class="bkx-carw">' + carsThumb(x.car, 'bkx-carph') + '<div class="bkx-car"><div><b>' + esc(x.car.plate) + '</b> <span>' + esc(x.car.model.split(' ')[0]) + ' · ' + esc(x.car.color) + '</span></div><div class="bkx-per" title="Pick-up ' + UI.fmt.dateTime(x.start) + ', return ' + UI.fmt.dateTime(x.end) + '">' + bkWhen(x.start) + i('arrow-right') + bkWhen(x.end) + '</div></div></div>'; } },
       { key: 'status', label: 'Status', sort: function (x) { return LISTS.bookingStatus.indexOf(x.status); }, render: function (x) { return '<div class="bkx-sts2">' + stChip(x, 'st') + stChip(x, 'pay') + '</div>'; } },
       { key: 'payable', label: seeAmt ? 'Amount' : 'Paid and due', money: true, sort: seeAmt ? true : function (x) { return x.status === 'Cancelled' ? -1 : bkMoney(x).due; }, render: amount },
       { key: 'agent', label: 'Handover', sort: function (x) { return bkAgents(x).join(', '); }, render: function (x) { var a = bkAgents(x); return '<div class="bkx-ho">' + (can2('inspections.view') ? insCell(x) : '') + (a.length ? '<span class="bkx-ag ellip" title="Agent: ' + esc(a.join(', ')) + '">' + i('user') + esc(a.map(function (n) { return n.split(' ')[0]; }).join(', ')) + '</span>' : '<span class="bkx-ag faint">' + i('user') + 'No agent yet</span>') + '</div>'; } },

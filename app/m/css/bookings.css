@@ -21,7 +21,9 @@
 .bk2 .l1 .code { flex: none; }
 .bk-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .bk-l3 { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.bk-l3 .car { width: 44px; height: 22px; flex: none; }
+.bk-l3 .car { width: 56px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center; }
+.bk-l3 .car svg { width: 48px; height: auto; }
+.bk-l3 .car img.carphoto { width: 56px; height: 34px; object-fit: cover; border-radius: 6px; background: #EEF0F3; }
 .bk-plate { flex: none; display: flex; flex-direction: column; min-width: 74px; max-width: 96px; font-size: 13px; line-height: 1.25; }
 .bk-plate b { font-weight: 700; color: var(--text); white-space: nowrap; }
 .bk-plate small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

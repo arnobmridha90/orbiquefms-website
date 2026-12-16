@@ -122,6 +122,8 @@ button.row:active, a.row:active { background: #F7F8FA; }
 .hero { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
 .hero .carpic { height: 74px; display: flex; justify-content: center; margin: 2px 0 8px; }
 .hero .carpic svg { height: 100%; width: auto; }
+.hero .carpic { height: auto; min-height: 74px; }
+.hero .carpic img.carphoto { height: 120px; width: auto; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: #EEF0F3; }
 .hero h3 { margin: 0; font-size: 19px; font-weight: 750; letter-spacing: -.01em; }
 .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .kv > div { background: var(--bg); border-radius: var(--r-sm); padding: 9px 11px; min-width: 0; }
