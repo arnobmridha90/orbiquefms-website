@@ -52,3 +52,8 @@
 .cal-bar.cut-r { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .cal-bar.ws { background: repeating-linear-gradient(135deg, #DADEE5 0 6px, #EEF0F3 6px 12px); color: #3B4250; border-color: #8A93A3; pointer-events: none; }
 .cal-empty { position: sticky; left: 0; width: calc(100vw - 34px); }
+
+/* the car's photo above its plate */
+.cal-car .cal-pic { display: flex; width: 100%; height: 30px; margin-bottom: 3px; align-items: center; justify-content: flex-start; }
+.cal-car .cal-pic svg { height: 26px; width: auto; }
+.cal-car .cal-pic img.carphoto { width: 52px; height: 30px; object-fit: cover; border-radius: 5px; background: #EEF0F3; }

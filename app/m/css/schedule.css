@@ -78,3 +78,8 @@
 .sc-card.done .sc-main { padding-bottom: 12px; }
 .sc-time small.sc-dw { color: var(--t-red); font-size: 10.5px; line-height: 1.15; }
 .sc-time small.sc-dw { color: var(--t-red); font-size: 10.5px; line-height: 1.15; }
+
+/* the car's photo beside its plate */
+.sc-l2 .sc-car { display: inline-flex; vertical-align: middle; width: 40px; height: 26px; margin-right: 6px; align-items: center; justify-content: center; }
+.sc-l2 .sc-car svg { width: 38px; height: auto; }
+.sc-l2 .sc-car img.carphoto { width: 40px; height: 26px; object-fit: cover; border-radius: 5px; background: #EEF0F3; }

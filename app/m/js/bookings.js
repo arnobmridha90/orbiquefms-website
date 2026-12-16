@@ -143,7 +143,7 @@ function bkCard(b) {
   var c = car(b.car) || {}, cu = cust(b.cust);
   return '<a class="bk bk2" href="#booking/' + b.id + '"><div class="l1"><span class="who">' + esc(cu.name) + '</span>' + flagChip(custFlag(cu)) + '<span class="code">' + esc(b.code) + '</span></div>' +
     '<div class="bk-chips">' + statusChip(b) + payChip(b) + '</div>' +
-    '<div class="bk-l3"><span class="car">' + carSVG(c.color, c.shape) + '</span><span class="bk-plate"><b>' + esc(c.plate || '') + '</b><small>' + esc(c.model || '') + '</small></span>' +
+    '<div class="bk-l3"><span class="car">' + carPic(c) + '</span><span class="bk-plate"><b>' + esc(c.plate || '') + '</b><small>' + esc(c.model || '') + '</small></span>' +
     '<span class="bk-dates"><span>' + bkWhen(b.start) + '</span><span>→ ' + bkWhen(b.end) + '</span></span></div>' +
     (b.bookingStatus !== 'Cancelled' ? amountsBlock(b) : '') + '</a>';
 }
@@ -437,7 +437,7 @@ VIEWS.booking = function (r) {
   var html = topbar(b.code, { back: '#bookings', sub: 'Made ' + ago(b.created) + (b.source && b.source !== 'Staff' ? ' on ' + b.source : ' by ' + who(b.createdBy)) }) + '<main class="bkd">' +
     bkCustBanner(b, cu) + bkLicBanner(b, cu) + bkCarBanner(b, c) + bkStillOut(b) +
     '<div class="hero"><div class="bk-hchips">' + statusChip(b) + payChip(b) + '<span class="chip tone-grey">' + esc(p.duration) + '</span></div>' +
-    '<div class="carpic">' + carSVG(c.color, c.shape) + '</div>' +
+    '<div class="carpic">' + carPic(c, 480) + '</div>' +
     '<h3>' + esc(cu.name) + '</h3><div class="muted small">' + esc((c.make || '') + ' ' + (c.model || '')) + ' · <b style="color:var(--text)">' + esc(c.plate || '') + '</b>' + (b.cover ? ' · ' + esc(b.cover.name) : '') + '</div>' +
     '<div class="kv"><div><div class="k">Pick-up</div><div class="v">' + bkWhenNw(b.start) + '<small>' + esc(placeText(b, 'pick')) + '</small></div></div><div><div class="k">Return</div><div class="v">' + bkWhenNw(b.end) + '<small>' + esc(placeText(b, 'ret')) + '</small></div></div></div>' +
     (st === 'Cancelled' && b.cancelReason ? '<div class="small muted bk-why">Cancelled: ' + esc(b.cancelReason) + '</div>' : '') + '</div>' +
