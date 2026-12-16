@@ -154,3 +154,11 @@
 .bk-money .pd-tot { color: var(--text); }
 .sc-body .bk-amts .bk-parts { justify-content: flex-start; }
 .sc-body .bk-amts .bk-money { text-align: left; }
+/* Total · Paid · Due: wrap onto a second line on narrow phones / large text instead of running past the card */
+.bk-amts .bk-money { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; row-gap: 2px; min-width: 0; }
+.bk-amts .bk-money > span { white-space: nowrap; }
+.bk-amts .bk-money { column-gap: 14px; }
+.bk-amts .bk-money .pd-dot { display: none; }
+.sc-body .bk-amts .bk-money { justify-content: flex-start; }
+.bk-amts .bk-parts { min-width: 0; }
+.bk-amts .bk-part { min-width: 0; flex: 0 1 auto; }
