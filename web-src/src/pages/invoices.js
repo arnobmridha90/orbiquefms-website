@@ -136,6 +136,7 @@ function invFit(root) {
 
 /* ---------------- the PDF (jsPDF), drawn from the same model ---------------- */
 function invDocPdfBytes(m) {
+  if (m && m.bill) return invBillPdf(m);
   return Promise.all([UI.loadScript(UI.LIB.jspdf), invLogoPng()]).then(function (r) {
     var logo = r[1], doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), W = 210, H = 297, M = 16, y;
     var b = B(), P = C.rgb(C.readable(b.primary, 4.5)), S2 = C.rgb(C.mix(b.secondary, '#000000', C.lum(b.secondary) > .08 ? .55 : 0)), T = C.rgb(C.mix(b.primary, '#FFFFFF', .88)), G = [244, 244, 246];
@@ -242,7 +243,53 @@ function invOpenTab(m) {
 
 /* ---------------- document lookups ---------------- */
 function invDoc(no) { return /^RCP|receipt/i.test(no) || D().receipts.some(function (r) { return r.no === no; }) ? byId(D().receipts, no) : byId(D().invoices, no); }
-function invModel(no) { var x = invDoc(no); if (!x) return null; return D().receipts.indexOf(x) >= 0 ? invReceiptModel(x) : invInvoiceModel(x); }
+/* invoices and receipts are drawn by bill-doc.js in the one standard layout; only the logo and the brand colours are the company's */
+function invModel(no) { var x = invDoc(no); if (!x) return null; return { bill: true, doc: x, kind: D().receipts.indexOf(x) >= 0 ? 'receipt' : 'invoice', no: x.no }; }
+/* the company details as the phone app's settings record has them (what bill-doc.js snapshots on a document) */
+function invSettings() {
+  var co = invCo(), b = B(), bank = co.bank || {}, tax = co.tax || {};
+  return { name: co.trading || b.name, legalName: co.legal || b.legal || '', regNo: co.reg || b.reg || '', taxId: tax.regNo || '', address: co.address || b.address || '', phone: co.phone || b.phone || '', email: co.email || b.email || '', site: co.website || '',
+    bank: { name: bank.bank || '', accName: bank.name && bank.name !== bank.bank ? bank.name : bank.accName || '', accNo: bank.accNo || '' }, paymentNote: bank.note || '', tax: { on: !!tax.on, name: tax.name || 'Tax', rate: +tax.rate || 0 },
+    invoiceFooter: (co.footers || {}).invoice || '', receiptFooter: (co.footers || {}).receipt || '' };
+}
+function invBillBooking(code) {
+  var x = findBooking(code) || {}, cu = x.cust || {}, c = x.car || {};
+  return { id: code, code: code, cust: { name: cu.name || '', phone: cu.phone || '', email: cu.email || '', address: cu.address || '' }, car: { make: c.make || '', model: c.model || '', plate: c.plate || '', year: c.year || null, colour: c.color || '', cc: c.cc || null }, start: x.start, end: x.end, deposit: x.dep || 0 };
+}
+function invBillPays(list) {
+  return list.map(function (p) { return { id: p.id, at: p.at, method: p.method || '', ref: p.ref || '', voided: !!p.void, items: invItems(p).map(function (it) { return { kind: it.kind, amt: it.amount }; }) }; });
+}
+/* the record bill-doc.js draws: the stored one when there is one (what the other system or the phone saved), else made from this page's data */
+function invBillRaw(m) {
+  var x = m.doc, raw = x.raw ? JSON.parse(JSON.stringify(x.raw)) : null, st = invSettings(), bx = invBillBooking(x.booking);
+  if (m.kind === 'invoice') {
+    var lines = (x.lines || []).map(function (l) { var one = /^(Car rental|Damage cover)/.test(l.desc || ''); return { text: l.desc, qty: one ? 1 : l.qty, unit: one ? l.amount : l.unit, amt: l.amount }; });
+    if (!raw || JSON.stringify(raw.lines.map(function (l) { return [l.text, +l.amt]; })) !== JSON.stringify(lines.map(function (l) { return [l.text, +l.amt]; }))) {
+      bx.deposit = x.deposit || 0; raw = BillDoc.invoiceRecord(Object.assign(raw || {}, { no: x.no, at: BillDoc.myIso(x.issued) }), bx, lines, st);
+    }
+    raw.notes = x.note || raw.notes || '';
+  } else if (!raw || !(raw.lines || []).length || typeof raw.lines[0].amount !== 'number') {
+    bx.pays = invBillPays(x.status === 'Void' ? invRcpPays(x) : invRcpLive(x));
+    raw = BillDoc.fillReceipt(Object.assign(raw || {}, { no: x.no, at: BillDoc.myIso(x.issued) }), bx, st);
+    if (!raw.lines.length) { raw.amt = x.amount || 0; raw.text = x.kind || 'Payment received'; raw.method = x.method || ''; }
+  }
+  raw.voided = x.status === 'Void'; raw.voidReason = x.voidReason || raw.voidReason || ''; raw.bookingRef = x.booking;
+  return raw;
+}
+function invBrandOpts() {
+  var b = B();
+  return { name: b.name, primary: b.primary, dark: b.secondary, logo: b.brandRef || b.logoImg || null, own: b.ownRef || null,
+    url: function (ref) { return /^file:/.test(ref || '') && window.fmsFileUrl ? window.fmsFileUrl(ref) : Promise.resolve(ref); } };
+}
+function invBillInput(m, wantPdf) {
+  return BillDoc.ready(invBrandOpts(), wantPdf, '/m/js/').then(function (k) {
+    var st = invSettings();
+    var inp = BillDoc.fromRecord(m.kind, invBillRaw(m), { brand: k.brand, company: BillDoc.snapshot(st), bookingRef: m.doc.booking, invoiceFooter: st.invoiceFooter, receiptFooter: st.receiptFooter,
+      payments: m.kind === 'invoice' ? BillDoc.invoicePayments(invBillPays(invLivePays(m.doc.booking))) : null });
+    return { inp: inp, k: k };
+  });
+}
+function invBillPdf(m) { return invBillInput(m, true).then(function (r) { return new Uint8Array(BillDoc.pdf(r.inp, r.k.jsPDF, r.k.fonts)); }); }
 function invIsReceipt(x) { return D().receipts.indexOf(x) >= 0; }
 
 /* ===================================================================
@@ -253,7 +300,11 @@ function invPreview(no) {
   var x = invDoc(no); if (!x) { UI.toast('Document ' + no + ' was not found', { tone: 'warn' }); return; }
   var rec = invIsReceipt(x);
   var dl = UI.dialog({ title: (rec ? 'Payment receipt ' : 'Invoice ') + x.no, width: 'lg', subHtml: true, subtitle: UI.status('doc', x.status) + ' <span class="b2">' + esc(findBooking(x.booking).cust.name) + ' · ' + esc(x.booking) + '</span>',
-    body: function (el) { el.classList.add('inv-prevb'); setTimeout(function () { invFit(el); }, 0); return invDocHtml(invModel(x.no)); },
+    body: function (el) {
+      el.classList.add('inv-prevb');
+      invBillInput(invModel(x.no), false).then(function (r) { if (document.body.contains(el)) { var pp = el.querySelector('.bill-paper'); if (pp) pp.innerHTML = BillDoc.svg(r.inp); } }, function (e) { console.error(e); var pp = el.querySelector('.bill-paper'); if (pp) pp.innerHTML = '<p class="b2">The document could not be made. Check the connection and try again.</p>'; });
+      return '<div class="bill-paper"><p class="b2">Making the document…</p></div>';
+    },
     buttons: [{ label: 'Open in new tab', kind: 't', icon: 'external-link', close: false, onClick: function () { invOpenTab(invModel(x.no)); } }, { spacer: true }, { label: 'Close', kind: 'g' },
       { label: 'Download', kind: 'o', icon: 'download', close: false, onClick: function () { invDocPdf(invModel(x.no)); invLogSent(x, 'Download', ''); } },
       { label: 'Send', icon: 'send', disabled: x.status === 'Void' || !can('billing.send'), title: x.status === 'Void' ? 'A void document cannot be sent' : '', onClick: function () { invSend(x.no); } }] });
@@ -269,7 +320,7 @@ function invSend(no, opts) {
   var x = invDoc(no); if (!x) return;
   if (x.status === 'Void') { UI.toast('A void document cannot be sent', { tone: 'warn' }); return; }
   var rec = invIsReceipt(x), bk = findBooking(x.booking), first = bk.cust.name.split(' ')[0], st = { ch: 'wa', phone: bk.cust.phone, email: bk.cust.email };
-  var msg = 'Hi ' + first + ', here is your ' + (rec ? 'payment receipt ' : 'invoice ') + x.no + ' from ' + B().name + ': {url}';
+  var msg = 'Hi ' + first + ', here is your ' + (rec ? 'payment receipt ' : 'invoice ') + x.no + ' from ' + B().name + '.';
   st.msg = msg;
   var chans = [['wa', 'WhatsApp from the business number', 'The PDF is sent straight from the company WhatsApp number.', 'brand-whatsapp'], ['open', 'Open in WhatsApp', 'Opens WhatsApp with the message and a link to the PDF. You press send there.', 'external-link'], ['email', 'Email', 'Sends an email with the PDF attached.', 'mail'], ['download', 'Download the PDF', 'Saves the PDF to this computer so you can send it yourself.', 'download']];
   var btnLabel = function () { return { wa: 'Send on WhatsApp', open: 'Open WhatsApp', email: 'Send email', download: 'Download PDF' }[st.ch]; };
@@ -278,17 +329,18 @@ function invSend(no, opts) {
     return '<div class="inv-radios" role="radiogroup">' + chans.map(function (c) { return '<button type="button" role="radio" class="inv-radio" data-ch="' + c[0] + '" aria-checked="' + (st.ch === c[0]) + '">' + i(c[3]) + '<span><b>' + c[1] + '</b><small>' + c[2] + '</small></span></button>'; }).join('') + '</div>' +
       (st.ch === 'wa' || st.ch === 'open' ? UI.input({ key: 'phone', label: 'Customer phone', value: st.phone, help: okp ? 'WhatsApp number: ' + ph + '. Changing it here does not change the booking.' : '', error: okp ? '' : 'This does not look like a phone number. Check it before sending.' }) : '') +
       (st.ch === 'email' ? UI.input({ key: 'email', label: 'Customer email', type: 'email', value: st.email }) : '') +
-      (st.ch !== 'download' ? UI.textarea({ key: 'msg', label: 'Message', rows: 3, value: st.msg, help: st.ch === 'email' ? 'Leave blank to use the standard message. {url} is replaced with the link to the PDF.' : '{url} is replaced with the link to the PDF (valid for 14 days).' }) : '') +
+      (st.ch !== 'download' ? UI.textarea({ key: 'msg', label: 'Message', rows: 3, value: st.msg, help: st.ch === 'email' ? 'Leave blank to use the standard message. The PDF is attached.' : 'The PDF is saved on this computer for you to attach in WhatsApp.' }) : '') +
       '<div class="inv-sent"><h4>SENT BEFORE</h4>' + ((x.sent || []).length ? (x.sent || []).slice().reverse().map(function (s) { return '<div class="inv-sent-r">' + i(invChannelIcon(s.channel)) + '<span class="grow"><b>' + esc(s.channel) + (s.to ? ' · ' + esc(s.to) : '') + '</b><small>' + esc(invDT(s.at)) + ' by ' + esc(s.by || '') + (s.error ? ' · ' + esc(s.error) : '') + '</small></span>' + UI.chip(s.ok === false ? 'Failed' : 'Sent', s.ok === false ? 'bad' : 'ok') + '</div>'; }).join('') : '<p class="b2">Not sent yet.</p>') + '</div>';
   };
   var keep = function (dl) { var f = UI.form(dl.body); if (f.phone != null) st.phone = f.phone; if (f.email != null) st.email = f.email; if (f.msg != null) st.msg = f.msg; };
   var send = function (d) {
     keep(d);
-    var url = invLink(x.no), text = (st.msg || msg).replace('{url}', url);
+    /* there is no public link to the PDF yet: the PDF is saved here and attached in WhatsApp or the email */
+    var text = (st.msg || msg).replace(/:?\s*\{url\}/, '.').replace(/\.\.$/, '.');
     if (st.ch === 'download') { invDocPdf(invModel(x.no)); invLogSent(x, 'Download', ''); return; }
     if (st.ch === 'email') { if (!/^\S+@\S+\.\S+$/.test(st.email || '')) { UI.toast('Type the customer email', { tone: 'warn' }); return false; } invLogSent(x, 'Email', st.email); UI.toast('Email with ' + x.no + '.pdf sent to ' + st.email + ' (sample: no real email leaves this page)'); return; }
     if (!invPhoneOk(st.phone)) { UI.toast('Check the phone number first', { tone: 'warn' }); return false; }
-    if (st.ch === 'open') { try { window.open('https://wa.me/' + invWaNumber(st.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) { /* blocked by the viewer */ } invLogSent(x, 'Open in WhatsApp', invWaNumber(st.phone)); UI.toast('WhatsApp opened with the message. Press send there.'); return; }
+    if (st.ch === 'open') { invDocPdf(invModel(x.no)); text += '\n\n(The PDF is attached.)'; try { window.open('https://wa.me/' + invWaNumber(st.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) { /* blocked by the viewer */ } invLogSent(x, 'Open in WhatsApp', invWaNumber(st.phone)); UI.toast('The PDF is saved and WhatsApp is open with the message. Attach the PDF and press send there.'); return; }
     invLogSent(x, 'WhatsApp', invWaNumber(st.phone)); UI.toast(x.no + ' sent on WhatsApp to ' + invWaNumber(st.phone) + ' from the business number (sample)');
   };
   var foot = function () { return [{ label: 'Close', kind: 'g' }, { label: btnLabel(), icon: st.ch === 'download' ? 'download' : 'send', onClick: send }]; };
@@ -401,7 +453,10 @@ function invRcpSum(pays) {
   return { amount: invR2(sum(pays.map(function (p) { return p.amount; }))), kind: kinds.length > 2 ? kinds[0] + ' and ' + (kinds.length - 1) + ' more' : kinds.join(' + '), method: methods.join(' + ') };
 }
 /* put a payment on its booking's receipt, or start the receipt (a summons fine keeps a receipt of its own) */
+/* a company copied from its own system gets its receipts from that system, within minutes */
+function invRcpElsewhere() { var m = B().mirror; return m ? (m.from || 'the company\u2019s own system') : ''; }
 function invMakeReceipt(p, quiet) {
+  if (invRcpElsewhere()) { if (!quiet) UI.toast('The receipt is made in ' + invRcpElsewhere() + ' and shows here in a few minutes.', { tone: 'info' }); return null; }
   var r = p.summons ? null : invBookingReceipt(p.booking);
   if (r) {
     var ids = (r.payments || [r.payment]).filter(function (id) { return id !== p.id; }).concat([p.id]), s = invRcpSum(ids.map(function (id) { return byId(D().payments, id); }).filter(function (q) { return q && !q.void; }));
@@ -418,6 +473,7 @@ function invMakeReceipt(p, quiet) {
 }
 /* after a payment is voided: it drops off its receipt; a receipt with nothing left is voided */
 function invRcpAfterVoid(p, reason) {
+  if (invRcpElsewhere()) return null;
   var r = p.receipt ? byId(D().receipts, p.receipt) : null; if (!r || r.status === 'Void') return null;
   var live = invRcpLive(r);
   if (!live.length) { DB.update('receipts', r, { status: 'Void', voidReason: 'Every payment on it was voided: ' + reason, voidAt: NOW(), voidBy: me().name }, { silent: true }); return { voided: true, no: r.no }; }
@@ -1234,8 +1290,8 @@ function invRowMenu(btn, kind, x, ctx) {
     if (kind === 'invoice' && can('billing.record_payment')) items.push({ label: 'Record payment', icon: 'cash', onClick: function () { invRecordPayment(bk); } });
     if (kind === 'invoice' && x.status === 'Issued' && can('billing.issue_invoice')) items.push({ label: 'Update to the latest...', icon: 'refresh', onClick: function () { invCreateInvoice(bk); } });
     items.push({ label: 'Copy the PDF link', icon: 'link', disabled: x.status === 'Void', onClick: function () { UI.copy(invLink(x.no), { label: 'Link copied (valid for 14 days)' }); } });
-    if (kind === 'receipt' && x.status === 'Issued' && can('billing.issue_receipt')) items.push({ label: 'Re-issue...', icon: 'file-plus', onClick: function () { invReissue(x); } });
-    if (x.status === 'Issued' && can('billing.void')) items.push({ divider: true }, { label: 'Void...', icon: 'ban', danger: true, onClick: function () { invVoid(kind, x); } });
+    if (kind === 'receipt' && x.status === 'Issued' && can('billing.issue_receipt') && !invRcpElsewhere()) items.push({ label: 'Re-issue...', icon: 'file-plus', onClick: function () { invReissue(x); } });
+    if (x.status === 'Issued' && can('billing.void') && !(kind === 'receipt' && invRcpElsewhere())) items.push({ divider: true }, { label: 'Void...', icon: 'ban', danger: true, onClick: function () { invVoid(kind, x); } });
   }
   UI.menu(btn, items, { width: 260 });
 }
@@ -1382,7 +1438,7 @@ PAGES['invoices'] = {
     UI.on(root, 'click', '[data-slips]', function (ev, el) { invSlipViewer(byId(d.payments, el.getAttribute('data-slips'))); });
     UI.on(root, 'click', '[data-rslips]', function (ev, el) { var r = invDoc(el.getAttribute('data-rslips')), pays = invRcpPays(r), sl = []; pays.forEach(function (p) { (p.slips || []).forEach(function (s) { sl.push(s); }); }); var p0 = pays.filter(function (p) { return (p.slips || []).length; })[0]; invSlipViewer({ amount: p0.amount, booking: r.booking, ref: p0.ref, at: p0.at, slips: sl }); });
     UI.on(root, 'click', '[data-addslip]', function (ev, el) { invAddSlip(byId(d.payments, el.getAttribute('data-addslip'))); });
-    UI.on(root, 'click', '[data-mkrcp]', function (ev, el) { var p = byId(d.payments, el.getAttribute('data-mkrcp')); var r = invMakeReceipt(p); setTimeout(function () { invPreview(r.no); }, 60); });
+    UI.on(root, 'click', '[data-mkrcp]', function (ev, el) { var p = byId(d.payments, el.getAttribute('data-mkrcp')); var r = invMakeReceipt(p); if (r) setTimeout(function () { invPreview(r.no); }, 60); });
     UI.on(root, 'click', '[data-more]', function (ev, el) { var pr = el.getAttribute('data-more').split(':'), kind = pr[0], id = pr.slice(1).join(':'); invRowMenu(el, kind, kind === 'payment' ? byId(d.payments, id) : invDoc(id), ctx); });
     UI.on(root, 'click', '[data-bankin]', function (ev, el) { invBankInSheet(el.getAttribute('data-bankin') || null); });
     UI.on(root, 'click', '[data-binslip]', function (ev, el) { invBankInSlip(byId(d.bankIns, el.getAttribute('data-binslip'))); });

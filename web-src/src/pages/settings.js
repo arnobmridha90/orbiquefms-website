@@ -174,7 +174,9 @@ SET_DRAW.brand = function (el, ctx, redraw) {
     '<span class="b2 grow">' + esc(b.colorsLabel || '') + '</span>' + UI.btn('Back to the original colours', { kind: 'o', icon: 'arrow-back-up', disabled: !changed, attrs: { 'data-col-reset': '1' } })) +
     setCard('Preview', 'How the colours look in use', '<div class="col gap16"><div class="row wrap gap8">' + UI.btn('Add Booking', { icon: 'plus' }) + UI.btn('Export', { kind: 'o' }) + UI.chip('Selected', 'pri') + '</div><div class="d-item set-pv-nav" aria-current="page">' + i('calendar-event') + '<span>Bookings</span></div>' +
       '<div class="set-pv-hero"><span>Income</span><b>' + UI.fmt.money(sum(d.days), { dp: 0 }) + '</b></div><div class="set-pv-bf"><div class="row gap8">' + mark(b) + '<b>' + esc(b.short) + '</b></div><div class="b2">Step 1 of 4 · Check your booking</div><span class="set-pv-btn">Yes, this is correct</span></div></div>') + '</div>';
-  var apply = function (label) { b.colorsLabel = label; applyTheme(b); };
+  /* saved for the company (the real app: its identity, which the phone app, the documents and the website read) */
+  var keep = function (logo) { if (window.fmsSaveBrand) window.fmsSaveBrand({ primary: b.primary, dark: b.secondary, accent: b.accent, label: b.colorsLabel || '', logo: logo || null }); };
+  var apply = function (label, logo) { b.colorsLabel = label; applyTheme(b); keep(logo); };
   el.querySelectorAll('[data-col]').forEach(function (inp) {
     inp.addEventListener('input', function () { var k = inp.getAttribute('data-col'); b[k] = inp.value.toUpperCase(); inp.parentNode.style.background = inp.value; applyTheme(b); });
     inp.addEventListener('change', function () { var k = inp.getAttribute('data-col'); apply('Your own colours'); setLog(me().name + ' changed the ' + { primary: 'main', secondary: 'dark', accent: 'second' }[k] + ' colour to ' + b[k]); render(); UI.toast('Colour saved. Every page now uses ' + b[k] + '.'); });
@@ -183,7 +185,7 @@ SET_DRAW.brand = function (el, ctx, redraw) {
   el.querySelector('[data-set-logo]').addEventListener('change', function (ev) {
     var f = ev.target.files[0]; if (!f) return;
     if (!/^image\//.test(f.type)) { UI.toast('Choose an image file (PNG, JPG or SVG).', { tone: 'warn' }); return; }
-    UI.readImage(f, { max: 600 }).then(function (r) { var img = new Image(); img.onload = function () { var c = colorsFromImage(img); b.logoImg = r.dataUrl; b.primary = c.primary; b.secondary = c.secondary; b.accent = c.accent; apply('Picked from your logo'); setLog(me().name + ' uploaded a new logo'); render(); UI.toast('Logo saved. Colours picked from it: ' + c.primary + ' and ' + c.secondary + '.'); }; img.src = r.dataUrl; });
+    UI.readImage(f, { max: 1200, png: true }).then(function (r) { var img = new Image(); img.onload = function () { var c = colorsFromImage(img); b.logoImg = r.dataUrl; b.primary = c.primary; b.secondary = c.secondary; b.accent = c.accent; apply('Picked from your logo', r.dataUrl); setLog(me().name + ' uploaded a new logo'); render(); UI.toast('Logo saved. Colours picked from it: ' + c.primary + ' and ' + c.secondary + '.'); }; img.src = r.dataUrl; });
   });
   el.querySelector('[data-repick]').addEventListener('click', function () {
     if (b.logoImg) { var img = new Image(); img.onload = function () { var c = colorsFromImage(img); b.primary = c.primary; b.secondary = c.secondary; b.accent = c.accent; apply('Picked from your logo'); render(); UI.toast('Colours picked from your logo again.'); }; img.src = b.logoImg; return; }

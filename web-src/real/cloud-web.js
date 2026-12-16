@@ -212,7 +212,7 @@
       locations: (st.locations || []).filter(function (l) { return l.active !== false; }).map(function (l) { return { id: l.id, n: l.name, p: l.pickup !== false, d: l.dropoff !== false, agents: l.agents || [] }; }),
       places: (st.places || []).map(function (p) { return { id: p.id, name: p.name, deliveryFee: NUM(p.deliveryFee), returnFee: NUM(p.returnFee) }; }),
       fleet: [], tag: '', mirror: idt.mirror || null, real: true, orgId: org.id, memberStaff: ws.staffId, memberRole: ws.role,
-      logoRef: idt.logo || st.logo || null, lat: idt.lat, lng: idt.lng
+      logoRef: idt.logo || st.logo || null, brandRef: idt.logo || null, ownRef: st.logo || null, lat: idt.lat, lng: idt.lng
     };
   }
 
@@ -334,7 +334,7 @@
       if (ins.agent || ins.customer) {
         d.inspections.push({ id: 'ins-' + b.id, booking: b.code, gps: ag.gps || '', agentAt: DT(ag.at), custAt: DT(cu.at),
           photos: (cu.photos || []).map(function (x, n) { var f = fileObj(x); return { name: f.name, path: f.path, at: DT(cu.at), note: (cu.notes || [])[n] || '' }; }),
-          agent: { handover: (ap.handover || []).map(fileObj)[0] || null, handoverAll: (ap.handover || []).map(fileObj), idCard: fileObj(ap.id), licence: fileObj(ap.licence), odometer: fileObj(ap.odometer) }, note: ag.note || '' });
+          agent: { handover: (ap.handover || []).map(function (x) { return fileObj(x); })[0] || null, handoverAll: (ap.handover || []).map(function (x) { return fileObj(x); }), idCard: fileObj(ap.id), licence: fileObj(ap.licence), odometer: fileObj(ap.odometer) }, note: ag.note || '' });
       }
       var docs = b.docs || {};
       return { n: b.no, code: b.code, car: car, cust: cust, start: s, end: e, days: days, rent: rent, dep: dep, deliv: deliv, ret: ret, dmg: dmg, disc: disc, others: others,
@@ -352,12 +352,12 @@
     /* invoices and receipts */
     d.invoices = (colls.invoices || []).map(function (iv) {
       return { no: iv.no, id: iv.no, booking: iv.bookingRef || codeOf[iv.booking] || '', issued: DT(iv.at), lines: (iv.lines || []).map(function (l) { return { desc: l.text, qty: l.qty, unit: NUM(l.unit), amount: NUM(l.amt) }; }),
-        charges: NUM(iv.charges), deposit: NUM(iv.deposit), tax: iv.tax ? NUM(iv.tax.amt) : 0, note: iv.notes || '', status: iv.voided ? 'Void' : 'Issued', voidReason: iv.voidReason || '', sent: [] };
+        charges: NUM(iv.subtotal != null ? iv.subtotal : iv.charges), deposit: NUM(iv.deposit), tax: iv.tax ? NUM(iv.tax.amt) : 0, note: iv.notes || '', status: iv.voided ? 'Void' : 'Issued', voidReason: iv.voidReason || '', sent: [], raw: iv };
     }).sort(function (a, b) { return (a.issued || 0) - (b.issued || 0); });
     d.receipts = (colls.receipts || []).map(function (rc) {
       var pays = (rc.lines || []).map(function (l) { return l.payment_id ? 'p' + l.payment_id : null; }).filter(Boolean);
       return { no: rc.no, id: rc.no, payment: rc.payment || pays[0] || null, booking: rc.bookingRef || codeOf[rc.booking] || '', issued: DT(rc.at), amount: NUM(rc.amt), kind: rc.text || '', method: rc.method || '',
-        status: rc.voided ? 'Void' : 'Issued', voidReason: rc.voidReason || '', sent: [], payments: pays.length ? pays : rc.payment ? [rc.payment] : [] };
+        status: rc.voided ? 'Void' : 'Issued', voidReason: rc.voidReason || '', sent: [], payments: pays.length ? pays : rc.payment ? [rc.payment] : [], raw: rc };
     }).sort(function (a, b) { return (a.issued || 0) - (b.issued || 0); });
 
     /* deposits: every booking waiting for or past its refund */
@@ -417,7 +417,7 @@
     d.tasks = (colls.tasks || []).map(function (t) {
       var wa = {}; Object.keys(t.wa || {}).forEach(function (k) { var v = String(t.wa[k] || ''); wa[k] = v.replace(/\b\w/g, function (c) { return c.toUpperCase(); }); });
       return { id: t.id, name: t.name || '', type: t.type || 'General', at: DT(t.at), status: t.status || 'Pending', agents: (t.staff || []).filter(function (a) { return staffBy[a]; }), wa: wa, booking: codeOf[t.booking] || null,
-        note: t.note || '', voice: (t.voice || []).map(fileObj), photos: (t.photos || []).map(function (p) { return fileObj(p); }), created: DT(t.created), by: nameOf(t.by) };
+        note: t.note || '', voice: (t.voice || []).map(function (x) { return fileObj(x); }), photos: (t.photos || []).map(function (p) { return fileObj(p); }), created: DT(t.created), by: nameOf(t.by) };
     });
     d.autoRules = (colls.autoRules || []).map(function (r) { return { id: r.id, kind: r.kind, car: r.car || null, loc: r.loc || null, on: r.on !== false, staff: r.staff || [] }; });
 
@@ -542,14 +542,30 @@
       a: function (x, r) { r.car = x.car; r.due = dayMY(x.due); r.amt = +x.amount || 0; r.paidAt = x.paid ? dayMY(x.paid.on) : null; r.paidAmt = x.paid ? +x.paid.amount || 0 : null; r.expenseId = x.paid ? x.paid.expense || null : null; return r; } },
     vendors: { v: function (x) { return JSON.stringify([x.name, x.kind, x.phone, x.wa, x.email, x.address, x.notes, x.active !== false]); },
       a: function (x, r) { r.name = x.name || ''; r.kind = x.kind || 'Other'; r.phone = x.phone || ''; r.wa = x.wa || ''; r.email = x.email || ''; r.address = x.address || ''; r.notes = x.notes || ''; r.active = x.active !== false; return r; } },
+    /* invoices and receipts keep one standard record (bill-doc.js draws it): a changed invoice is made again from the
+       booking, a receipt lists the booking's payments (one receipt per booking). A copied company (mirror) gets its receipts from its
+       own system: only voiding is saved here, the lines it made are never touched. */
     invoices: { v: function (x) { return JSON.stringify([x.no, x.booking, isoMY(x.issued), x.lines, +x.charges || 0, +x.deposit || 0, +x.tax || 0, x.note || '', x.status, x.voidReason || '']); },
-      a: function (x, r, c, old) { r.no = x.no; r.booking = c.idOfCode(x.booking) || r.booking || null; r.bookingRef = x.booking || r.bookingRef || ''; r.at = isoMY(x.issued) || r.at;
-        if (!old || JSON.stringify(old[3]) !== JSON.stringify(x.lines)) r.lines = (x.lines || []).map(function (l) { return { text: l.desc || '', qty: +l.qty || 1, unit: +l.unit || 0, amt: +l.amount || 0 }; }); r.charges = +x.charges || 0; r.deposit = +x.deposit || 0;
-        r.tax = x.tax ? Object.assign({}, r.tax || {}, { amt: +x.tax }) : null; r.notes = x.note || ''; r.voided = x.status === 'Void'; r.voidReason = x.voidReason || ''; return r; } },
+      a: function (x, r, c, old) { r.no = x.no; r.booking = c.idOfCode(x.booking) || r.booking || null; r.bookingRef = x.booking || r.bookingRef || ''; r.at = r.at || BillDoc.myIso(x.issued || new Date());
+        if (!old || JSON.stringify(old[3]) !== JSON.stringify(x.lines) || Math.abs((old[5] || 0) - (+x.deposit || 0)) >= 0.005) {
+          var rb = c.raw('bookings', r.booking) || {};
+          BillDoc.invoiceRecord(r, { id: r.booking, code: r.bookingRef, cust: c.raw('customers', rb.cust), car: c.raw('cars', rb.car), start: rb.start, end: rb.end, deposit: +x.deposit || 0 },
+            (x.lines || []).map(function (l) { var one = /^(Car rental|Damage cover)/.test(l.desc || ''); return { text: l.desc || '', qty: one || l.qty == null ? 1 : +l.qty, unit: one ? +l.amount || 0 : +l.unit || 0, amt: +l.amount || 0 }; }), c.settings());
+          if (old) r.updatedAt = BillDoc.myIso(new Date());
+        }
+        r.notes = x.note || ''; r.voided = x.status === 'Void'; r.voidReason = x.voidReason || ''; if (r.voided) { r.status = 'void'; r.voidedAt = r.voidedAt || BillDoc.myIso(new Date()); } return r; } },
     receipts: { v: function (x) { return JSON.stringify([x.no, x.booking, isoMY(x.issued), +x.amount || 0, x.kind || '', x.method || '', x.status, x.voidReason || '', (x.payments || []).slice().sort()]); },
-      a: function (x, r, c, old) { r.no = x.no; r.booking = c.idOfCode(x.booking) || r.booking || null; r.bookingRef = x.booking || r.bookingRef || ''; r.at = isoMY(x.issued) || r.at; r.amt = +x.amount || 0;
-        r.text = x.kind || ''; r.method = x.method || ''; r.voided = x.status === 'Void'; r.voidReason = x.voidReason || ''; r.payment = x.payment || (x.payments || [])[0] || null;
-        if (!old || JSON.stringify(old[8]) !== JSON.stringify((x.payments || []).slice().sort())) r.lines = (x.payments || []).map(function (pid) { return { payment_id: String(pid).replace(/^p(?=\d+$)/, '') }; }); return r; } },
+      a: function (x, r, c, old) {
+        r.voided = x.status === 'Void'; r.voidReason = x.voidReason || ''; if (r.voided) r.voidedAt = r.voidedAt || BillDoc.myIso(new Date());
+        if (c.mirror && r.lines && r.lines.length) return r;
+        r.no = x.no; r.booking = c.idOfCode(x.booking) || r.booking || null; r.bookingRef = x.booking || r.bookingRef || ''; r.at = r.at || BillDoc.myIso(x.issued || new Date());
+        if (!old || JSON.stringify(old[8]) !== JSON.stringify((x.payments || []).slice().sort()) || !(r.lines || []).length) {
+          var rb = c.raw('bookings', r.booking) || {}, ids = (x.payments || []).map(String);
+          BillDoc.fillReceipt(r, { id: r.booking, code: r.bookingRef, cust: c.raw('customers', rb.cust), car: c.raw('cars', rb.car), start: rb.start, end: rb.end,
+            pays: (rb.payments || []).filter(function (p) { return ids.indexOf(String(p.id)) >= 0; }) }, c.settings());
+          r.booking = rb.id || r.booking;
+        }
+        return r; } },
     downtime: { v: function (x) { return JSON.stringify([x.car, x.reason, isoMY(x.from), isoMY(x.to), x.job || null, x.note || '', !!x.back]); },
       a: function (x, r) { r.car = x.car; r.reason = x.reason || 'Other'; r.from = isoMY(x.from); r.to = isoMY(x.to); r.job = x.job || null; r.note = x.note || ''; r.back = !!x.back; return r; } }
   };
@@ -892,7 +908,7 @@
           ups.push({ coll: 'staff', rec: r, sid: sid, view: tv[sid], login: !!now[0] && (JSON.stringify(now[0]) !== JSON.stringify(was[0]) || !!PW[sid]) });
         });
       }
-      var ctx = { idOfCode: idOfCode, fileRef: fileRef, meId: meId };
+      var ctx = { idOfCode: idOfCode, fileRef: fileRef, meId: meId, mirror: !!(B.mirror), raw: function (c, id) { return id != null && RAW[c] ? RAW[c][id] || null : null; }, settings: function () { return blobs.settings || {}; } };
       FL_KINDS.forEach(function (k) {
         if (writable.indexOf(k) < 0) return;
         var seen = {};
@@ -1042,6 +1058,40 @@
     var B = makeBrand(org, colls, blobs, ws);
     var d = convert(B, colls, blobs);
     B.data = d; B.custom = true;
+    /* Settings > Brand colours: the owner's logo and colours are kept on the company (orgs.identity), so the phone app, the
+       computer app, invoices, receipts and the website all use them. The logo goes to the company's private files. */
+    var brandBusy = Promise.resolve();
+    window.fmsSaveBrand = function (o) {
+      if (B.memberRole !== 'owner') { UI.toast('Only the owner can change the logo and colours for everyone. This change shows on this screen only.', { tone: 'warn', ms: 6000 }); return Promise.resolve(false); }
+      var ok = function (c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c.toUpperCase() : null; };
+      brandBusy = brandBusy.then(function () {
+        var up = o.logo && /^data:image\//.test(o.logo) ? fetch(o.logo).then(function (x) { return x.blob(); }).then(function (b) {
+          return b.arrayBuffer().then(function (buf) { return crypto.subtle.digest('SHA-256', buf); }).then(function (h) {
+            var hex = Array.prototype.map.call(new Uint8Array(h), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 24);
+            var ext = (b.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg').replace(/[^a-z0-9]/gi, '').slice(0, 4), path = 'brand/logo-' + hex + '.' + ext;
+            return sb.storage.from('company-files').upload(org.id + '/' + path, b, { contentType: b.type, upsert: true }).then(function (r) {
+              if (r.error && !/exists/i.test(r.error.message)) throw r.error;
+              urlCache[path] = o.logo; return 'file:' + path;
+            });
+          });
+        }) : Promise.resolve(null);
+        return up.then(function (logoRef) {
+          return sb.from('orgs').select('identity').eq('id', org.id).single().then(function (r) {
+            if (r.error) throw r.error;
+            var idt = Object.assign({}, (r.data && r.data.identity) || org.identity || {});
+            if (ok(o.primary)) idt.primary = ok(o.primary); if (ok(o.dark)) idt.dark = ok(o.dark); if (ok(o.accent)) idt.accent = ok(o.accent);
+            if (o.label) idt.colours = o.label;
+            if (logoRef) idt.logo = logoRef;
+            return sb.from('orgs').update({ identity: idt }).eq('id', org.id).then(function (u) {
+              if (u.error) throw u.error;
+              org.identity = idt; if (logoRef) { B.brandRef = logoRef; B.logoRef = logoRef; }
+              return true;
+            });
+          });
+        });
+      }).catch(function (e) { console.error('brand', e); UI.toast('Could not save the logo and colours (' + (e.message || e) + '). Try again.', { tone: 'bad', ms: 6000 }); return false; });
+      return brandBusy;
+    };
     var logo = d.company.logo; d.company.logo = null;
     /* open the app straight away; photo and document links are fetched in the background and the screen redraws once they arrive */
     run(B, d, org, ws, ctx, colls, blobs);
