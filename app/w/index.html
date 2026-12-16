@@ -24383,8 +24383,12 @@ if (!window.FMS_REAL) fmsMain();
       return o;
     }
     function flush() {
+      timer = null;
       if (busy) { again = true; return; }
       busy = true;
+      try { flushNow(); } catch (e) { busy = false; console.error('FMS save', e); toast('err', 'Could not save that change (' + (e.message || e) + '). Reload the page and try again.', 'bad'); }
+    }
+    function flushNow() {
       var ups = [], seenP = {}, seenT = {};
       var cp = function (o) { return JSON.parse(JSON.stringify(o)); };
       if (writable.indexOf('bookings') >= 0) {
@@ -24555,17 +24559,33 @@ if (!window.FMS_REAL) fmsMain();
 
     /* other people's changes (phones, the other system's sync): keep the records and redraw when nothing is half-typed */
     var SELF = {}, pending = false, rtimer = null;
+    function keyOf(x) { return x && typeof x === 'object' ? (x.id != null ? 'i:' + x.id : x.code != null ? 'c:' + x.code : x.booking != null ? 'b:' + x.booking : null) : null; }
+    function keepSame(was, now) {
+      if (!Array.isArray(was) || !Array.isArray(now)) return now;
+      var by = {}; was.forEach(function (x) { var k = keyOf(x); if (k) by[k] = x; });
+      var out = now.map(function (x) {
+        var k = keyOf(x), o = k && by[k]; if (!o || o === x) return x;
+        Object.keys(o).forEach(function (f) { if (!(f in x)) delete o[f]; });
+        Object.keys(x).forEach(function (f) { o[f] = x[f]; });
+        return o;
+      });
+      was.length = 0; out.forEach(function (x) { was.push(x); });
+      return was;
+    }
     function refresh() {
-      if (busy || (window.UI && UI.isDirty && UI.isDirty())) { rtimer = setTimeout(refresh, 4000); return; }
+      if (busy || timer || (window.UI && UI.isDirty && UI.isDirty())) { rtimer = setTimeout(refresh, 4000); return; }
       pending = false;
       var all = {}; Object.keys(colls).forEach(function (c) { all[c] = colls[c]; });
-      ['bookings', 'customers', 'tasks'].forEach(function (c) { all[c] = Object.keys(RAW[c]).map(function (id) { return RAW[c][id]; }); });
-      ['staff', 'cars', 'expenses', 'audit', 'notes', 'receipts', 'invoices', 'refunds', 'deductions', 'papers', 'jobs', 'instalments'].forEach(function (c) { if (OTHER[c]) all[c] = Object.keys(OTHER[c]).map(function (id) { return OTHER[c][id]; }); });
+      /* every kind this screen saves is kept up to date in RAW; the rest in OTHER */
+      Object.keys(RAW).forEach(function (c) { all[c] = Object.keys(RAW[c]).map(function (id) { return RAW[c][id]; }); });
+      Object.keys(OTHER).forEach(function (c) { all[c] = Object.keys(OTHER[c]).map(function (id) { return OTHER[c][id]; }); });
       FILES = [];
       var nd = convert(B, all, blobs);
       signAll(function () {
+        if (busy || timer) { rtimer = setTimeout(refresh, 2000); pending = true; return; }
         quiet = true;
-        Object.keys(nd).forEach(function (k) { if (k !== 'company') d[k] = nd[k]; });
+        /* keep the same objects: an open page or drawer holds on to them, and its next change must still be seen */
+        Object.keys(nd).forEach(function (k) { if (k !== 'company') d[k] = keepSame(d[k], nd[k]); });
         takeSnap();
         emit('data', { coll: 'refresh', op: 'remote' });
         quiet = false;
