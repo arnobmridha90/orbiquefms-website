@@ -826,7 +826,7 @@ var DEFAULT_MENU = [
   { label: 'Bookings', items: ['bookings', 'customers', 'leads', 'signatures', 'damage-packages', 'reports', 'quotes', 'invoices', 'transactions', 'staff-reports', 'expenses', 'income', 'summons', 'deposits'] },
   { label: 'Operations', items: ['tasks', 'calendar'] },
   { label: 'Fleet Management', items: ['cars', 'availability', 'maintenance', 'schedules', 'instalments'] },
-  { label: 'System Settings', items: ['faqs', 'reviews', 'home-settings'] },
+  { label: 'System Settings', items: ['brand', 'faqs', 'reviews', 'home-settings'] },
   { label: 'Team & access', items: ['team', 'activity'] }
 ];
 

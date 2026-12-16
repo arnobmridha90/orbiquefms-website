@@ -361,6 +361,34 @@ var FMS_CLOUD = (function () {
     }
     return baseImg(x);
   }
+  /* Brand identity (brand.js): the owner's logo goes to the company's private files, the logo and colours to orgs.identity,
+     which every app and document reads. o = {primary, dark, accent, label, logo (data URL, optional)} -> Promise<boolean> */
+  window.FMS_SAVE_BRAND = function (o) {
+    if (!ws || ws.role !== 'owner') return Promise.reject(new Error('Only the owner can change the logo and colours'));
+    var ok = function (c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c.toUpperCase() : null; };
+    var up = o.logo && /^data:image\//.test(o.logo) ? dataToBlob(o.logo).then(function (b) {
+      return sha256(b).then(function (hex) {
+        var ext = (b.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg').replace(/[^a-z0-9]/gi, '').slice(0, 4), path = 'brand/logo-' + hex.slice(0, 24) + '.' + ext;
+        return sb.storage.from('company-files').upload(ws.id + '/' + path, b, { contentType: b.type, upsert: true }).then(function (r) {
+          if (r.error && !/exists/i.test(r.error.message)) throw r.error;
+          urls[path] = { u: o.logo, t: Date.now() + 42000e3 }; return 'file:' + path;
+        });
+      });
+    }) : Promise.resolve(null);
+    return up.then(function (logoRef) {
+      return sb.from('orgs').select('identity').eq('id', ws.id).single().then(function (r) {
+        if (r.error) throw r.error;
+        var idt = Object.assign({}, (r.data && r.data.identity) || {});
+        if (ok(o.primary)) idt.primary = ok(o.primary); if (ok(o.dark)) idt.dark = ok(o.dark); if (ok(o.accent)) idt.accent = ok(o.accent);
+        if (o.label) idt.colours = o.label; if (logoRef) idt.logo = logoRef;
+        return sb.from('orgs').update({ identity: idt }).eq('id', ws.id).then(function (u) {
+          if (u.error) throw u.error;
+          Object.assign(COMPANIES[CO], { primary: idt.primary, dark: idt.dark, accent: idt.accent, colours: idt.colours, logo: idt.logo });
+          logoMark(); return true;
+        });
+      });
+    });
+  };
   /* a private file ('file:<path>') as a link that works for a while, for code that needs the picture itself (invoice logos) */
   window.FMS_FILE_URL = function (x) {
     if (typeof x !== 'string' || x.indexOf('file:') !== 0) return Promise.resolve(x || null);
