@@ -1056,12 +1056,8 @@ function icFacts(ic) {
 function maskIC(ic) { var s = String(ic || ''); if (s.length < 8) return s; return s.slice(0, 3) + s.slice(3, -3).replace(/\d/g, 'X') + s.slice(-3); }
 
 /* ---------------- sharing and customer links ---------------- */
-/* the company's website, always as a full address: settings may hold just "www.example.my" */
-function siteBase() {
-  var s = String(B().site || '').trim().replace(/\/+$/, '');
-  if (!s) return 'https://' + (B().slug || CO || 'app') + '.orbiquefms.com';
-  return /^https?:\/\//i.test(s) ? s : 'https://' + s;
-}
+/* the customer pages (booking form, agreement PDF, inspections) are FMS's own, for every company at <slug>.orbiquefms.com/book/ */
+function siteBase() { return 'https://' + (B().slug || CO || 'app') + '.orbiquefms.com/book'; }
 var Links = {
   form: function (b) { return siteBase() + '/' + b.formId; },
   pdf: function (b) { return siteBase() + '/' + b.formId + '/download'; },
