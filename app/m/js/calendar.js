@@ -1,6 +1,6 @@
 /* ---------------- CALENDAR (M1 builder owns this file) ----------------
    #calendar?d=YYYY-MM-DD : one row per car, days across. Bars are bookings coloured by status, striped bars are workshop time.
-   Tap a bar to open the booking, tap an empty day to start a booking for that car at 10:00.
+   Tap a bar to open the booking, double-tap an empty day to start a booking for that car at 10:00 (Arnob 17 Dec).
    The days scroll left and right without end: more days are added as you near either edge (the oldest far side is let go
    so the page stays light). The arrows move a week, Today comes back, the date box jumps to any day.
    The car rows follow the company's car order (Car order: pick a number or drag a row), saved for everyone. */
@@ -119,7 +119,7 @@ function calGrid(s, e, N) {
     for (var i = 0; i < N; i++) {
       var d = calDay(s, i), past = d.getTime() < today, wk = d.getDay() === 0 || d.getDay() === 6, st = new Date(d); st.setHours(10, 0, 0, 0); if (d.getTime() === today && st.getTime() < Date.now()) { st = new Date(); st.setHours(st.getHours() + 1, 0, 0, 0); } /* today after 10 am: the next full hour */
       cells += '<button type="button" class="cal-cell' + (wk ? ' wk' : '') + (d.getTime() === today ? ' today' : '') + '" style="left:' + i * CAL_W + 'px;width:' + CAL_W + 'px"' +
-        (past || c.status !== 'active' ? ' disabled aria-hidden="true" tabindex="-1"' : ' aria-label="New booking for ' + esc(c.plate) + ' on ' + dLong(d) + '" onclick="location.hash=\'' + hashWith('new', { car: c.id, start: st.toISOString() }) + '\'"') + '></button>';
+        (past || c.status !== 'active' ? ' disabled aria-hidden="true" tabindex="-1"' : ' aria-label="New booking for ' + esc(c.plate) + ' on ' + dLong(d) + '" onclick="calCellTap(this,\'' + hashWith('new', { car: c.id, start: st.toISOString() }) + '\')"') + '></button>';
     }
     var px = function (t) { return Math.max(0, Math.min(N * CAL_W, (t - S0) / DAY * CAL_W)); };
     var bars = dts.map(function (d) {
@@ -203,4 +203,14 @@ function carOrderSheet() {
         function (err) { b.disabled = false; say('Could not save the car order: ' + ((err && err.message) || err)); });
     };
   });
+}
+
+/* Arnob 17 Dec: an empty day starts a New booking only on a double tap, like bookings in the list. The first tap marks the day. */
+var _calTap = { el: null, t: 0 };
+function calCellTap(el, hash) {
+  var now = Date.now();
+  if (_calTap.el === el && now - _calTap.t < 500) { _calTap = { el: null, t: 0 }; location.hash = hash; return; }
+  [].forEach.call(document.querySelectorAll('.cal-cell.tap1'), function (x) { x.classList.remove('tap1'); });
+  el.classList.add('tap1'); _calTap = { el: el, t: now };
+  try { if (!sessionStorage.getItem('fms.calTapHint')) { sessionStorage.setItem('fms.calTapHint', '1'); say('Double-tap an empty day to start a booking'); } } catch (x) {}
 }
