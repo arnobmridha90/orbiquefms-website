@@ -1,4 +1,4 @@
--- 0009: phone notification when a car's km reaches a service (every subscriber, settings-driven, add-only).
+-- 0011: phone notification when a car's km reaches a service (every subscriber, settings-driven, add-only).
 -- A car record's km goes up (a hand-over, a return, a typed reading or a finished service). For each service on the car's
 -- plan (data.servicePlan = [{type, km, days, lastKm, lastAt, on}]) the next service is due at
 --   (km at the last service) + (every so many km),
