@@ -472,12 +472,21 @@ VIEWS.booking = function (r) {
     (window.Summons && Summons.forBooking ? Summons.forBooking(b.id) || '' : '') +
     '<div class="sec"><h2>Staff</h2></div>' + bkStaff(b) +
     (b.note ? '<div class="sec"><h2>Note</h2></div><div class="card bk-note">' + esc(b.note) + '</div>' : '') +
-    '<div class="sec"><h2>History</h2></div><div class="list"><div class="log">' + ((b.log || []).length ? (b.log || []).slice().reverse().map(function (l) { return '<div>' + esc(l.text) + '<time>' + esc(who(l.by) || 'System') + ' · ' + esc(when(l.at)) + '</time></div>'; }).join('') : '<div>Nothing yet</div>') + '</div></div>' +
+    '<div class="sec"><h2>History</h2><span class="small muted">Who changed what</span></div><div class="list"><div id="bkhist" style="padding:4px 14px"></div></div>' +
     '<div class="bk-danger">' + (UPCOMING.indexOf(st) >= 0 && can('bookings.edit') ? '<button class="btn danger" onclick="cancelBk(\'' + b.id + '\')">Cancel booking</button>' : '') +
     (can('bookings.delete') ? '<button class="btn link red" onclick="deleteBk(\'' + b.id + '\')">' + I('trash') + 'Delete booking</button>' : '') + '</div>' +
     '</main>';
+  /* the history loads after the page is drawn, so opening a booking stays quick */
+  setTimeout(function () { bkHistMount(b, seeAmt); }, 0);
   return { html: html };
 };
+function bkHistMount(b, seeAmt) {
+  var el = document.getElementById('bkhist'); if (!el || !window.BkHist) return;
+  BkHist.mount(el, { id: b.id, log: b.log, ctx: {
+    car: function (id) { var c = car(id); return c ? c.plate : 'another car'; }, cust: function (id) { return cust(id).name; },
+    staff: function (id) { return who(id) || 'Someone'; }, place: function (id) { var l = loc(id) || place(id); return l ? l.name : 'another place'; },
+    when: function (d) { return dFull(d) + ', ' + hm(d); }, money: rm, seeAmounts: seeAmt, limit: 6 } });
+}
 
 /* ---------------- change status: two radio sheets ---------------- */
 function bkStatusSheet(id) {

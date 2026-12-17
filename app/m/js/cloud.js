@@ -161,6 +161,7 @@ var FMS_CLOUD = (function () {
   }
   function open(w, start) {
     ws = w; try { localStorage.setItem('fms.ws', w.slug); } catch (x) {}
+    if (window.BkHist) BkHist.useSupabase(sb, function () { return ws.id; });
     loadingScreen('Loading ' + w.name + '…');
     Promise.all([fetchAll('records', w.id), fetchAll('blobs', w.id), sb.from('orgs').select('next_no,identity,name').eq('id', w.id).single()]).then(function (res) {
       var d = { v: DATA_VERSION, co: w.slug, settings: {}, me: w.staffId, signedIn: w.staffId, prefsBy: {}, notifs: [], recentCars: [], recentBookings: [] };

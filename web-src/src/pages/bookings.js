@@ -634,7 +634,9 @@ function bkOpenBooking(code, prefill) {
     var hId = isNew && !ro ? sect('ID photos', 'id', '<p class="b2">Upload a photo of the IC, passport or licence, then move, turn and zoom it so the card fills the frame. The writing is read and fills in the customer.</p><div class="bkx-idslots">' +
       [['icFront', 'ic', 'IC or passport'], ['dl', 'licence', 'Driving licence']].map(function (z) { return '<label class="bkx-idslot" data-bkx-idslot="' + z[0] + '"><input type="file" accept="image/*" hidden data-bkx-idf="' + z[0] + '" data-kind="' + z[1] + '"><span class="bkx-idph">' + i('camera') + '<b>' + z[2] + '</b><small>Upload or take a photo</small></span></label>'; }).join('') + '</div><div id="bkx-idres"></div>', { id: 'bkx-s-id' }) : '';
     var hAgent = isNew && !ro ? sect('Agent', 'user-check', '<p class="b2">Who hands over and collects the car. They get a pick-up and a return task, and a notification.</p><div id="bkx-agents"></div>', { id: 'bkx-s-agent' }) : '';
-    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hId + hCust + hChk + hFiles) + pg(3, hPrice + hAgent + hPay) + pg(4, hHand) + pg(5, '<div id="bkx-summary"></div>') : hCar + hPrice + hHand + hCust + hPay + hFiles;
+    /* 8. history: who changed what (app/m/js/bkhist.js), loaded after the booking opens */
+    var hHist = x && window.BkHist ? sect('History', 'history', '<p class="b2">Who changed what on this booking, newest first: staff, the customer on the booking link and the sync.</p><div id="bkx-hist"></div>', { coll: true, shut: false, id: 'bkx-s-hist' }) : '';
+    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hId + hCust + hChk + hFiles) + pg(3, hPrice + hAgent + hPay) + pg(4, hHand) + pg(5, '<div id="bkx-summary"></div>') : hCar + hPrice + hHand + hCust + hPay + hFiles + hHist;
     return h + '</div>';
   }
   /* handover fees recorded on this booking (from expenses): who recorded which fee */
@@ -684,11 +686,12 @@ function bkOpenBooking(code, prefill) {
     body: function (el, ctl) {
       dr = ctl;
       /* phones and tablets: one row of jump chips that stays on top, so the car, the money and the files are one tap away */
-      var jump = x ? '<nav class="bkx-jump" data-srow aria-label="Go to a part of the booking">' + [['bkx-s-car', 'Car and dates', 'car'], [seeAmt ? 'bkx-s-price' : '', 'Money', 'calculator'], ['bkx-s-cust', 'Customer', 'user'], ['bkx-side', 'Status and papers', 'list-details'], [can('bookings.view_documents') ? 'bkx-s-docs' : '', 'Files', 'files']].filter(function (j) { return j[0]; }).map(function (j) { return '<button type="button" class="ui-fchip" data-bkx-jump="' + j[0] + '">' + i(j[2]) + j[1] + '</button>'; }).join('') + '</nav>' : '';
+      var jump = x ? '<nav class="bkx-jump" data-srow aria-label="Go to a part of the booking">' + [['bkx-s-car', 'Car and dates', 'car'], [seeAmt ? 'bkx-s-price' : '', 'Money', 'calculator'], ['bkx-s-cust', 'Customer', 'user'], ['bkx-side', 'Status and papers', 'list-details'], [can('bookings.view_documents') ? 'bkx-s-docs' : '', 'Files', 'files'], [window.BkHist ? 'bkx-s-hist' : '', 'History', 'history']].filter(function (j) { return j[0]; }).map(function (j) { return '<button type="button" class="ui-fchip" data-bkx-jump="' + j[0] + '">' + i(j[2]) + j[1] + '</button>'; }).join('') + '</nav>' : '';
       el.innerHTML = jump + '<div class="bkx-dl' + (x ? ' two hb' : '') + '"><div class="bkx-banner">' + (p && typeof cuBanner === 'function' ? cuBanner(p) : '') + '</div>' + (x ? '<aside class="bkx-side" id="bkx-side">' + sideHtml() + '</aside>' : '') + '<div class="bkx-main">' + formHtml() + '</div></div>';
       var n = el.querySelector('#bkx-notes'); if (n && typeof cuNotesMount === 'function') cuNotesMount(n, p, { booking: x ? x.code : null, onChange: function () { drawBanner(); } });
       var ic = el.querySelector('#bkx-ic'); if (ic && typeof cuIcMount === 'function') cuIcMount(ic, p, { bookingName: function () { var f = el.querySelector('[data-key="name"]'); return f ? f.value : p.name; } });
       mountDocs(isNew && pre ? pre.docs : null);
+      mountHist();
       var fe = el.querySelector('#bkx-fees'); if (fe) fe.innerHTML = feesHtml();
       carCtl = UI.carPicker(el.querySelector('#bkx-carpick'), { key: 'car', label: 'Car', required: true, value: v.car, start: v.start, end: v.end, exceptId: x ? x.code : undefined, disabled: ro,
         cars: d.cars.filter(function (c) { return c.fleet !== 'Sold' || (x && x.car === c); }), placeholder: 'Find the car by its plate',
@@ -710,8 +713,19 @@ function bkOpenBooking(code, prefill) {
   });
   BK_DR = dr;
   if (onPage) CUR.ctx.setParams(isNew ? { action: 'add' } : { booking: x.code, action: '' });
+  /* the booking's history: rows from the cloud (who, when, field before and after) and its older log lines */
+  function mountHist() {
+    var el = dr.body && dr.body.querySelector('#bkx-hist'); if (!el || !x || !window.BkHist) return;
+    var ref = window.FMS_BKREF ? FMS_BKREF(x.code) : null;
+    var fmtWhen = function (iso) { var t = new Date(iso); return isNaN(t) ? '' : UI.fmt.dateTime(t); };
+    BkHist.mount(el, { id: ref ? ref.id : x.code, log: ref ? ref.log : [], ctx: {
+      car: ref ? ref.car : function (c) { return c; }, cust: ref ? ref.cust : function (c) { return c; }, staff: ref ? ref.staff : function (c) { return c; }, place: ref ? ref.place : function (c) { return c; },
+      when: fmtWhen, money: function (n) { return UI.fmt.money(n); }, seeAmounts: seeAmt, limit: 8 } });
+  }
+  var histT = null;
   if (x) offData = on('data', function (ev) {
     if (dr.closed) return; if (ev && ev.coll === 'bookings' && ev.op === 'remove' && ev.rec === x) { dr.close(true); return; }
+    if (ev && (ev.coll === 'bookings' || ev.coll === 'payments') && (!ev.rec || ev.rec === x || ev.rec.code === x.code || ev.rec.booking === x.code)) { clearTimeout(histT); histT = setTimeout(mountHist, 2500); }
     var s = dr.body.querySelector('#bkx-side'); if (s) s.innerHTML = sideHtml();
     var fe = dr.body.querySelector('#bkx-fees'); if (fe && ev && ev.coll === 'expenses') fe.innerHTML = feesHtml();
   });
