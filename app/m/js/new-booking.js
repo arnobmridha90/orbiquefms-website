@@ -530,15 +530,26 @@ function nbIdSection() {
   return '<div class="formcard" id="nbs_id"><h3>ID photos</h3><p class="small muted nb-idlead">Take or upload a photo, then move, turn and zoom it so the card fills the frame. The details are read and filled in for you.</p>' +
     '<div class="nb-idslots">' + slot('icFront', 'IC or passport', d.passport && !d.icFront ? 'passport' : 'ic', one) + slot('licence', 'Driving licence', 'licence', d.licence) + '</div>' +
     (rd ? '<div class="banner ' + (rd.found && rd.found.length ? 'green' : 'amber') + ' nb-idread">' + I(rd.found && rd.found.length ? 'check' : 'warn') + '<div><b>' + esc(rd.note) + '.</b> ' + (rd.found && rd.found.length ? 'Check the filled fields above (marked) before you go on.' : 'Type the details above.') + '</div></div>' : '') +
+    nbIdMatchHtml(rd) +
     '<button type="button" class="btn ghost sm nb-morepapers" id="nb_papers2">' + I('file') + 'More papers and IC check</button></div>';
+}
+/* the card belongs to a customer we know: offer their record (or warn when another customer is chosen) */
+function nbIdMatchHtml(rd) {
+  var m = rd && rd.match; if (!m) return '';
+  var how = m.by === 'name' ? 'the name' : m.by === 'passport' ? 'the passport number' : m.by === 'licence' ? 'the licence number' : 'the IC number';
+  if (NB.cust === m.id) return '<div class="banner green nb-idread">' + I('check') + '<div><b>The card matches ' + esc(m.name) + '.</b> Same ' + how.replace('the ', '') + ' as on their record.</div></div>';
+  if (NB.cust) return '<div class="banner amber nb-idread">' + I('warn') + '<div><b>This card looks like ' + esc(m.name) + '\'s</b>, not ' + esc(cust(NB.cust).name) + '\'s (' + how + ' matches). <button type="button" class="btn link sm" data-idmatch="' + esc(m.id) + '">Use ' + esc(m.name) + ' instead</button></div></div>';
+  return '<div class="banner blue nb-idread">' + I('users') + '<div><b>' + esc(m.name) + ' is already a customer</b> (' + how + ' matches). <button type="button" class="btn link sm" data-idmatch="' + esc(m.id) + '">Use their details</button></div></div>';
 }
 function nbIdPick(key, kind) {
   var get = function () { return Media.photo({ capture: false, maxPx: 2600, quality: .9 }).then(function (r) { return r.dataUrl; }); };
   get().then(function (src) {
-    IdCrop.open({ src: src, kind: kind, title: key === 'licence' ? 'Driving licence' : 'IC or passport', retake: get,
+    IdCrop.open({ src: src, kind: kind, title: key === 'licence' ? 'Driving licence' : 'IC or passport', retake: get, known: nbKnownPeople,
       onDone: function (res) { nbIdDone(key, res); } });
   }, function () {});
 }
+/* the company's customers, for matching the card that was read with someone already known */
+function nbKnownPeople() { return (S.customers || []).map(function (c) { return { id: c.id, name: c.name, ic: c.ic, passport: c.passport, licenceNo: c.licenceNo }; }); }
 var NB_ID_LABEL = { name: 'name', ic: 'IC number', passport: 'passport number', nationality: 'nationality', licenceNo: 'licence number', licenceExp: 'licence expiry' };
 function nbIdDone(key, res) {
   if (!NB) return;
@@ -561,7 +572,8 @@ function nbIdDone(key, res) {
     keys.forEach(function (k) { NB.f[k] = patch[k]; });
   }
   NB.filled = keys;
-  NB.idRead = { at: new Date().toISOString(), found: keys, note: keys.length ? 'Filled from the photo: ' + keys.map(function (k) { return NB_ID_LABEL[k]; }).join(', ') : (res.found && res.found.length ? 'Read the photo: nothing new to fill in' : (res.note || 'Photo saved') + '. Nothing could be read') };
+  var m = res.match && byId(S.customers, res.match.id) ? res.match : null;
+  NB.idRead = { at: new Date().toISOString(), found: keys, match: m ? { id: m.id, name: m.name, by: m.by, same: NB.cust === m.id } : null, note: keys.length ? 'Filled from the photo: ' + keys.map(function (k) { return NB_ID_LABEL[k]; }).join(', ') : (res.found && res.found.length ? 'Read the photo: nothing new to fill in' : (res.note || 'Photo saved') + '. Nothing could be read') };
   nbSaveDraft(); nbRe();
   say(keys.length ? 'Filled ' + keys.length + ' field' + (keys.length > 1 ? 's' : '') + ' from the photo' : 'Photo saved');
 }
@@ -616,6 +628,7 @@ function nbWire() {
   $$('[data-step]').forEach(function (b) { b.onclick = function () { nbGoStep(+b.dataset.step); }; });
   $$('[data-idslot]').forEach(function (b) { b.onclick = function () { nbIdPick(b.dataset.idslot, b.dataset.kind); }; });
   on('#nb_papers2', 'click', nbOpenPapers);
+  $$('[data-idmatch]').forEach(function (b) { b.onclick = function () { var c = byId(S.customers, b.dataset.idmatch); if (c) { nbPickCust(c); say('Using ' + c.name + '\'s details'); } }; });
   /* fields just filled from a photo stay marked until they are changed */
   (NB.filled || []).forEach(function (k) { var el = $('[data-f="' + k + '"]'); if (el) { el.classList.add('nb-filled'); el.addEventListener('input', function () { el.classList.remove('nb-filled'); NB.filled = (NB.filled || []).filter(function (x) { return x !== k; }); }, { once: true }); } });
   $$('[data-agent]').forEach(function (b) { b.onclick = function () { var id = b.dataset.agent, a = NB.agents || []; NB.agents = a.indexOf(id) >= 0 ? a.filter(function (x) { return x !== id; }) : a.concat([id]); nbRe(); }; });

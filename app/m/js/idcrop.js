@@ -1,17 +1,27 @@
 /* ---------------- ID PHOTO: place it in the frame, then read it (shared by the phone app and the computer app) ----------------
-   IdCrop.open({src (data URL or URL), kind: 'ic' | 'passport' | 'licence', title, read: true, onDone(result), onCancel()})
+   IdCrop.open({src (data URL or URL), kind: 'ic' | 'passport' | 'licence', title, read: true, known: [people] or function, onDone(result), onCancel()})
      A full-screen editor: drag the photo with one finger (or the mouse), pinch to zoom and turn it with two fingers
      (mouse wheel zooms, Shift + wheel turns), buttons turn it 90 degrees, sliders zoom and straighten it. The card must
-     fill the frame so its writing can be read. Done crops it and (read: true) reads the writing in this browser.
+     fill the frame so its writing can be read. IC and licence frames lie flat (card shape); the passport frame stands up
+     (the open booklet, photo page at the bottom). Done crops it and (read: true) reads the writing in this browser.
      result = {dataUrl (the cropped JPEG), kind, fields: {name, ic, passport, nationality, licenceNo, licenceExp (YYYY-MM-DD),
-       dob, expiry, sex}, found: ['name', ...], text (everything read), note}
-   IdRead.read(canvasOrDataUrl, kind, onProgress(0..1)) -> Promise<{fields, found, text}>  (Tesseract, loaded on first use from
-     /m/js/vendor/tesseract/, nothing is sent anywhere)
-   IdRead.parse(text, kind) -> {fields, found}  (only the reading of the words, for tests)
+       dob, expiry, sex}, found: ['name', ...], match: {id, name, by: 'ic'|'passport'|'licence'|'name', score} or null, text, note}
+   IdRead.read(canvasOrDataUrl, kind, onProgress(0..1), {known}) -> Promise<{fields, found, match, text, confidence, checked, ms}>
+     (Tesseract, loaded on first use from /m/js/vendor/tesseract/, nothing is sent anywhere)
+   known: the company's people [{id, name, ic, passport, licenceNo}] (customers, names on bookings). The name and number read
+     are matched against them: a number that agrees, or a name close enough to one person only, gives result.match, and the
+     name is then spelt as it is on that person's record. Their name words also teach the reader how names are spelt.
+   IdRead.match(fields, known) -> match or null; IdRead.learn(names) adds name words; IdRead.parse(text, kind) for tests.
    No other file is needed: no globals of either app are used. */
 var IdRead = (function () {
   var BASE = (window.FMS_VENDOR || '/m/js/vendor/') + 'tesseract/';
-  var worker = null, loading = null, progressFn = null;
+  /* ---------- the readers: up to two plain ones (phones with little memory get one) and one for passport lines ---------- */
+  var pools = {}, progressFn = null;
+  function maxWorkers(lang) {
+    if (lang !== 'eng') return 1;
+    var cores = navigator.hardwareConcurrency || 2, mem = navigator.deviceMemory || 4;
+    return cores >= 4 && mem >= 3 ? 2 : 1;
+  }
   function loadScript(src) {
     return new Promise(function (res, rej) {
       if (window.Tesseract) { res(); return; }
@@ -19,170 +29,190 @@ var IdRead = (function () {
       document.head.appendChild(s);
     });
   }
-  function getWorker() {
-    if (worker) return Promise.resolve(worker);
-    if (loading) return loading;
-    loading = loadScript(BASE + 'tesseract.min.js').then(function () {
-      return window.Tesseract.createWorker('eng', 1, {
+  function newWorker(lang) {
+    return loadScript(BASE + 'tesseract.min.js').then(function () {
+      return window.Tesseract.createWorker(lang, 1, {
         workerPath: BASE + 'worker.min.js', corePath: BASE, langPath: BASE, gzip: true, cacheMethod: 'write',
-        logger: function (m) { if (progressFn && m && typeof m.progress === 'number') progressFn(m.status === 'recognizing text' ? .35 + m.progress * .65 : m.progress * .35, m.status); }
+        logger: function (m) { if (progressFn && m && typeof m.progress === 'number' && m.status !== 'recognizing text') progressFn(m.progress); }
       });
-    }).then(function (w) { worker = w; loading = null; return w; }, function (e) { loading = null; throw e; });
-    return loading;
+    });
+  }
+  function pool(lang) {
+    var p = pools[lang]; if (p) return p;
+    p = pools[lang] = { list: [], starting: 0, wait: [] };
+    return p;
+  }
+  /* a reader of that language that is free (started when needed); release() hands it to the next job */
+  function take(lang) {
+    var p = pool(lang);
+    for (var i = 0; i < p.list.length; i++) if (!p.list[i].busy) { p.list[i].busy = true; return Promise.resolve(p.list[i]); }
+    if (p.list.length + p.starting < maxWorkers(lang)) {
+      p.starting++;
+      return newWorker(lang).then(function (w) { p.starting--; var it = { w: w, busy: true }; p.list.push(it); return it; }, function (e) { p.starting--; throw e; });
+    }
+    return new Promise(function (res) { p.wait.push(res); });
+  }
+  function release(lang, it) { var p = pool(lang), next = p.wait.shift(); if (next) next(it); else it.busy = false; }
+  function getWorker() { return take('eng').then(function (it) { release('eng', it); return it.w; }); }
+  /* one pass of the reader. psm: 3 whole page, 4 one column, 6 one block, 7 one line. allow: the only characters it may see */
+  function pass(w, cv, psm, allow) {
+    return w.setParameters({ tessedit_pageseg_mode: String(psm || 3), tessedit_char_whitelist: allow || '', preserve_interword_spaces: '1' })
+      .then(function () { return w.recognize(cv); })
+      .then(function (r) { var d = r && r.data || {}; return { text: d.text || '', conf: d.confidence || 0, lines: (d.lines || []).map(function (l) { return { text: l.text || '', conf: l.confidence || 0, words: (l.words || []).map(function (w) { return { text: w.text || '', conf: w.confidence || 0 }; }) }; }) }; });
+  }
+  /* a pass on whichever reader of that language is free */
+  function job(lang, cv, psm, allow) {
+    return take(lang).then(function (it) {
+      return pass(it.w, cv, psm, allow).then(function (r) { release(lang, it); return r; }, function (e) { release(lang, it); throw e; });
+    });
   }
 
   var NAT = { MYS: 'Malaysian', SGP: 'Singaporean', IDN: 'Indonesian', BRN: 'Bruneian', THA: 'Thai', PHL: 'Filipino', VNM: 'Vietnamese', CHN: 'Chinese', IND: 'Indian', BGD: 'Bangladeshi', PAK: 'Pakistani',
     JPN: 'Japanese', KOR: 'South Korean', AUS: 'Australian', GBR: 'British', USA: 'American', NZL: 'New Zealander', CAN: 'Canadian', FRA: 'French', DEU: 'German', D: 'German', NLD: 'Dutch', ITA: 'Italian', ESP: 'Spanish',
     RUS: 'Russian', SAU: 'Saudi', ARE: 'Emirati', EGY: 'Egyptian', NPL: 'Nepalese', LKA: 'Sri Lankan', MMR: 'Burmese', KHM: 'Cambodian', LAO: 'Laotian', TWN: 'Taiwanese', HKG: 'Chinese', IRN: 'Iranian', IRQ: 'Iraqi',
     TUR: 'Turkish', YEM: 'Yemenite', JOR: 'Jordanian', NGA: 'Nigerian', KEN: 'Kenyan', ZAF: 'South African', BRA: 'Brazilian', MEX: 'Mexican', IRL: 'Irish', SWE: 'Swedish', NOR: 'Norwegian', DNK: 'Danish', FIN: 'Finnish',
-    CHE: 'Swiss', AUT: 'Austrian', BEL: 'Belgian', POL: 'Polish', PRT: 'Portuguese', UKR: 'Ukrainian', KAZ: 'Kazakhstani', UZB: 'Uzbekistani', AFG: 'Afghan', MDV: 'Maldivian', OMN: 'Omani', QAT: 'Qatari', KWT: 'Kuwaiti', BHR: 'Bahraini' };
-  var NOT_NAME = /\b(MALAYSIA|KAD|PENGENALAN|IDENTITY|IDENTITI|CARD|MYKAD|WARGANEGARA|WARGA|LELAKI|PEREMPUAN|ISLAM|BUDDHA|KRISTIAN|HINDU|JALAN|JLN|TAMAN|TMN|LORONG|LRG|KAMPUNG|KG|PERSIARAN|LEBUH|BANDAR|NO|BLOK|LOT|APARTMENT|KUALA|LUMPUR|SELANGOR|JOHOR|PERAK|PAHANG|KEDAH|SABAH|SARAWAK|MELAKA|PENANG|PULAU|PINANG|NEGERI|SEMBILAN|TERENGGANU|KELANTAN|PERLIS|PUTRAJAYA|LABUAN|LESEN|MEMANDU|DRIVING|LICEN[CS]E|KELAS|CLASS|TEMPOH|VALIDITY|NAMA|NAME|ALAMAT|ADDRESS|NEGARA|KEWARGANEGARAAN|NATIONALITY|JPJ|PASSPORT|PASPORT|REPUBLIC|ROAD|TRANSPORT|DEPARTMENT|JABATAN|PENGANGKUTAN|JALAN|GDL|PSV|CDL|TARIKH|DATE|SAH|HINGGA|KENDERAAN)\b/;
+    CHE: 'Swiss', AUT: 'Austrian', BEL: 'Belgian', POL: 'Polish', PRT: 'Portuguese', UKR: 'Ukrainian', KAZ: 'Kazakhstani', UZB: 'Uzbekistani', AFG: 'Afghan', MDV: 'Maldivian', OMN: 'Omani', QAT: 'Qatari', KWT: 'Kuwaiti', BHR: 'Bahraini',
+    ROU: 'Romanian', SYR: 'Syrian', SDN: 'Sudanese', MAR: 'Moroccan', DZA: 'Algerian', TUN: 'Tunisian', LBY: 'Libyan', LBN: 'Lebanese', PSE: 'Palestinian', KGZ: 'Kyrgyz', TJK: 'Tajikistani', TKM: 'Turkmen', AZE: 'Azerbaijani',
+    MUS: 'Mauritian', ETH: 'Ethiopian', SOM: 'Somali', GHA: 'Ghanaian', TZA: 'Tanzanian', UGA: 'Ugandan', CMR: 'Cameroonian', SEN: 'Senegalese', ZWE: 'Zimbabwean', ARG: 'Argentinian', CHL: 'Chilean', COL: 'Colombian', PER: 'Peruvian',
+    GRC: 'Greek', CZE: 'Czech', HUN: 'Hungarian', BGR: 'Bulgarian', SRB: 'Serbian', HRV: 'Croatian', ISR: 'Israeli', BTN: 'Bhutanese', TLS: 'Timorese', MNG: 'Mongolian', PNG: 'Papua New Guinean', FJI: 'Fijian' };
+  var LABELS = 'MALAYSIA KAD PENGENALAN IDENTITY IDENTITI CARD MYKAD WARGANEGARA KEWARGANEGARAAN NATIONALITY LELAKI PEREMPUAN ISLAM BUDDHA KRISTIAN HINDU LESEN MEMANDU DRIVING LICENCE LICENSE KELAS CLASS TEMPOH VALIDITY ' +
+    'NAMA NAME ALAMAT ADDRESS PASSPORT PASPORT REPUBLIC SURNAME GIVEN NAMES BIRTH EXPIRY ISSUE AUTHORITY PLACE DATE TARIKH LAHIR TAMAT JABATAN PENGANGKUTAN JALAN ROAD TRANSPORT DEPARTMENT HINGGA KENDERAAN ' +
+    'PENGENALAN SIGNATURE OBSERVATIONS HOLDER PEMEGANG JANTINA SEX TYPE JENIS CODE KOD PANGSAPURI KONDOMINIUM APARTMENT RESIDENSI TAMAN LORONG KAMPUNG PERSIARAN SEKSYEN';
+  var LABEL_WORDS = LABELS.split(' ');
+  var NOT_NAME = /\b(MALAYSIA|KAD|PENGENALAN|IDENTITY|IDENTITI|CARD|MYKAD|WARGANEGARA|WARGA|LELAKI|PEREMPUAN|ISLAM|BUDDHA|KRISTIAN|HINDU|JALAN|JLN|TAMAN|TMN|LORONG|LRG|KAMPUNG|KG|PERSIARAN|LEBUH|BANDAR|NO|BLOK|LOT|APARTMENT|KUALA|LUMPUR|SELANGOR|JOHOR|PERAK|PAHANG|KEDAH|SABAH|SARAWAK|MELAKA|PENANG|PULAU|PINANG|NEGERI|SEMBILAN|TERENGGANU|KELANTAN|PERLIS|PUTRAJAYA|LABUAN|LESEN|MEMANDU|DRIVING|LICEN[CS]E|KELAS|CLASS|TEMPOH|VALIDITY|NAMA|NAME|ALAMAT|ADDRESS|NEGARA|KEWARGANEGARAAN|NATIONALITY|JPJ|PASSPORT|PASPORT|REPUBLIC|ROAD|TRANSPORT|DEPARTMENT|JABATAN|PENGANGKUTAN|GDL|PSV|CDL|TARIKH|DATE|SAH|HINGGA|KENDERAAN|SURNAME|GIVEN|OBSERVATIONS|PANGSAPURI|KONDOMINIUM|CONDOMINIUM|RESIDENSI|FLAT|BATU|SEKSYEN|PEKAN)\b/;
   function cleanLine(l) { return String(l || '').replace(/[|_~`"“”‘’]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  /* the Malaysian name joiners, put right when misread: A/L, A/P (son / daughter of), BINTI, @ */
+  function fixJoiners(t) {
+    return String(t || '').replace(/\bA\s?[\/JIL1|\\]{1,2}\s?L\b/g, 'A/L').replace(/\bA\s?[\/JIL1|\\]{1,2}\s?P\b/g, 'A/P').replace(/\bAL\b(?=\s+[A-Z]{3,})/g, 'A/L')
+      .replace(/\bBINT[IL1|]?\b(?=\s+[A-Z])/g, 'BINTI').replace(/\bB[IL1]N\b(?=\s+[A-Z])/g, 'BIN');
+  }
+  /* label words (even misread by a letter or two) make a line not a name */
+  function labelish(l) {
+    var ws = String(l || '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 4; });
+    for (var i = 0; i < ws.length; i++) {
+      var w = ws[i], max = w.length >= 8 ? 2 : w.length >= 5 ? 1 : 0;
+      for (var j = 0; j < LABEL_WORDS.length; j++) { var x = LABEL_WORDS[j]; if (x.length >= 4 && (w === x || (max && Math.abs(x.length - w.length) <= max && lev(w, x, max) <= max))) return true; }
+    }
+    return /\s\/\s|\/\s?[A-Z][a-z]/.test(l) && !/A\/[LP]\b/.test(String(l).toUpperCase());
+  }
   function nameLike(l) {
-    var t = cleanLine(l).replace(/[^A-Za-z@\/' .-]/g, '').trim(); if (t.length < 4) return '';
-    if (/\d/.test(l)) return ''; if (l.replace(/[^A-Z]/g, '').length < l.replace(/[^A-Za-z]/g, '').length * .8) return '';
-    if (NOT_NAME.test(t.toUpperCase())) return ''; if (t.split(/\s+/).length < 2 && !/^(BIN|BINTI|A\/L|A\/P)\b/.test(t)) return t.length >= 5 ? t : '';
+    var u = fixJoiners(cleanLine(l).toUpperCase());
+    var t = u.replace(/[^A-Za-z@\/' .-]/g, '').replace(/\s+/g, ' ').trim(); if (t.length < 4) return '';
+    if (/\d/.test(l)) return ''; if (cleanLine(l).replace(/[^A-Z]/g, '').length < cleanLine(l).replace(/[^A-Za-z]/g, '').length * .8) return '';
+    if (NOT_NAME.test(t) || labelish(t)) return '';
+    /* each word needs a vowel or y, and at most one stray one-letter word */
+    var ws = t.split(' ').filter(function (w) { return w !== '@' && w !== '-'; });
+    var odd = ws.filter(function (w) { return w.replace(/[^A-Z]/g, '').length && !/[AEIOUY]/.test(w) && !/^(A\/L|A\/P|MD|MHD|MOHD|MUHD|SH|B|BT|K\.)$/.test(w); }).length;
+    if (odd > Math.max(0, ws.length / 3)) return '';
+    if (ws.filter(function (w) { return w.replace(/[^A-Z]/g, '').length === 1; }).length > 1) return '';
+    if (ws.length < 2 && !/^(BIN|BINTI|A\/L|A\/P)\b/.test(t)) return t.length >= 5 ? t : '';
     return t;
   }
-  function title(n) { return String(n || '').toLowerCase().split(/\s+/).filter(Boolean).map(function (w) { if (w === 'a/l' || w === 'a/p') return w.toUpperCase(); if (w === 'bin' || w === 'binti' || w === 'binte') return w; if (w === '@') return w; return w.charAt(0).toUpperCase() + w.slice(1); }).join(' '); }
+  function title(n) { return String(n || '').toLowerCase().split(/\s+/).filter(Boolean).map(function (w) { if (w === 'a/l' || w === 'a/p') return w.toUpperCase(); if (w === 'bin' || w === 'binti' || w === 'binte') return w; if (w === '@') return w; return w.replace(/(^|[-'.])([a-z])/g, function (x, a, b) { return a + b.toUpperCase(); }); }).join(' '); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function ymd(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }
+  var MON = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, MEI: 5, JUN: 6, JUL: 7, AUG: 8, OGO: 8, SEP: 9, OCT: 10, OKT: 10, NOV: 11, DEC: 12, DIS: 12 };
   function dates(text) {
-    var out = [], re = /\b(\d{1,2})\s?[\/.-]\s?(\d{1,2})\s?[\/.-]\s?(\d{4}|\d{2})\b/g, m;
-    while ((m = re.exec(text))) { var y = +m[3]; if (y < 100) y += 2000; var mo = +m[2], d = +m[1]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y > 1930 && y < 2100) out.push(ymd(y, mo, d)); }
-    var MON = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, MEI: 5, JUN: 6, JUL: 7, AUG: 8, OGO: 8, SEP: 9, OCT: 10, OKT: 10, NOV: 11, DEC: 12, DIS: 12 };
+    var out = [], t = String(text).replace(/(\d)[OQD]/g, '$10').replace(/[OQD](\d)/g, '0$1'), re = /\b(\d{1,2})\s?[\/.-]\s?(\d{1,2})\s?[\/.-]\s?(\d{4}|\d{2})\b/g, m;
+    while ((m = re.exec(t))) { var y = +m[3]; if (y < 100) y += 2000; var mo = +m[2], d = +m[1]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y > 1930 && y < 2100) out.push({ d: ymd(y, mo, d), at: m.index }); }
     var re2 = /\b(\d{1,2})\s?(JAN|FEB|MAR|APR|MAY|MEI|JUN|JUL|AUG|OGO|SEP|OCT|OKT|NOV|DEC|DIS)[A-Z]*\s?(\d{4})\b/gi;
-    while ((m = re2.exec(text))) out.push(ymd(+m[3], MON[m[2].toUpperCase()], +m[1]));
+    while ((m = re2.exec(t))) out.push({ d: ymd(+m[3], MON[m[2].toUpperCase()], +m[1]), at: m.index });
     return out;
   }
-  /* passport machine-readable lines (the two lines of <<<< at the bottom) */
-  function mrz(text) {
-    var lines = text.split(/\n/).map(function (l) { return l.toUpperCase().replace(/[«‹]/g, '<').replace(/\s+/g, '').replace(/[^A-Z0-9<]/g, ''); }).filter(function (l) { return l.length >= 30 && (l.match(/</g) || []).length >= 3; });
-    var l1 = null, l2 = null;
-    for (var i = 0; i < lines.length; i++) { if (/^P[A-Z<]/.test(lines[i]) && lines[i].indexOf('<<') > 0) { l1 = lines[i]; l2 = lines[i + 1] || null; break; } }
-    if (!l1) { l2 = lines.filter(function (l) { return /^[A-Z0-9<]{9}\d[A-Z<]{3}\d{6}/.test(l); })[0] || null; }
-    if (!l1 && !l2) return null;
-    var f = {};
-    if (l1) {
-      var nat1 = l1.slice(2, 5).replace(/</g, ''), names = l1.slice(5).split('<<'), sur = (names[0] || '').replace(/</g, ' ').trim(), giv = (names[1] || '').replace(/</g, ' ').replace(/\s+/g, ' ').trim();
-      giv = giv.replace(/\s*[KC]{3,}.*$/, '').trim(); /* a misread run of '<' */
-      if (sur || giv) f.name = title((giv ? giv + ' ' : '') + sur);
-      if (NAT[nat1]) f.nationality = NAT[nat1];
-    }
-    if (l2) {
-      var no = l2.slice(0, 9).replace(/</g, ''), nat2 = l2.slice(10, 13).replace(/</g, ''), dob = l2.slice(13, 19), sex = l2.charAt(20), exp = l2.slice(21, 27);
-      if (/^[A-Z0-9]{6,9}$/.test(no)) f.passport = no.replace(/O(?=\d)/g, '0');
-      if (NAT[nat2]) f.nationality = NAT[nat2];
-      var yy = function (s, future) { if (!/^\d{6}$/.test(s)) return ''; var y = +s.slice(0, 2), m = +s.slice(2, 4), d = +s.slice(4, 6); if (m < 1 || m > 12 || d < 1 || d > 31) return ''; var now = new Date().getFullYear() % 100; y += future ? 2000 : (y > now ? 1900 : 2000); return ymd(y, m, d); };
-      f.dob = yy(dob, false); f.expiry = yy(exp, true); if (sex === 'M' || sex === 'F') f.sex = sex;
-    }
-    return f;
-  }
-  function parse(text, kind) {
-    text = String(text || ''); var up = text.toUpperCase(), lines = up.split(/\n/).map(cleanLine).filter(Boolean), f = {};
-    var mz = mrz(text); if (mz && (mz.passport || mz.name)) { kind = 'passport'; Object.assign(f, mz); }
-    /* a Malaysian IC number: 900101-14-5521 (the dashes are often misread) */
-    var icm = up.replace(/[OQ](?=\d)/g, '0').match(/\b(\d{6})\s?[-–—~.]?\s?(\d{2})\s?[-–—~.]?\s?(\d{4})\b/);
-    if (icm && kind !== 'passport') { var mm = +icm[1].slice(2, 4), dd = +icm[1].slice(4, 6); if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) f.ic = icm[1] + '-' + icm[2] + '-' + icm[3]; }
-    if (kind === 'ic' && f.ic) f.nationality = 'Malaysian';
-    if (!f.name) {
-      /* the name: after a NAMA / NAME label, or the first name-like line after the IC number */
-      var at = -1;
-      lines.forEach(function (l, k) { if (at < 0 && /\b(NAMA|NAME)\b/.test(l)) at = k; });
-      var start = at >= 0 ? at : (function () { var k0 = -1; lines.forEach(function (l, k) { if (k0 < 0 && /\d{6}\s?[-–—~.]?\s?\d{2}\s?[-–—~.]?\s?\d{4}/.test(l)) k0 = k; }); return k0; })();
-      var labelRest = at >= 0 ? nameLike(lines[at].replace(/^.*\b(NAMA|NAME)\b\s*[\/:]?\s*(NAME\b)?\s*[:.]?/, '')) : '';
-      var nm = labelRest ? [labelRest] : [];
-      for (var k = Math.max(0, start + 1); k < lines.length && nm.length < 2; k++) {
-        var n1 = nameLike(lines[k]);
-        if (n1) { nm.push(n1); continue; }
-        if (nm.length) break;
-        if (k - start > 3) break;
-      }
-      if (!nm.length) { for (var j = 0; j < lines.length; j++) { var n2 = nameLike(lines[j]); if (n2 && n2.split(' ').length >= 2) { nm.push(n2); break; } } }
-      if (nm.length) f.name = title(fixName(nm.join(' ')));
-    }
-    if (kind === 'licence') {
-      var ds = dates(up).sort(); if (ds.length) f.licenceExp = ds[ds.length - 1];
-      var lm = up.match(/\b(?:NO\.?\s*LESEN|LICEN[CS]E\s*NO\.?|NO\.?\s*LICEN[CS]E)\s*[:.]?\s*([A-Z0-9-]{6,14})/);
-      if (lm) f.licenceNo = lm[1].replace(/-/g, '');
-      else if (f.ic) f.licenceNo = f.ic.replace(/-/g, ''); /* a Malaysian licence carries the IC number */
-      else { var any = up.match(/\b([A-Z]?\d{7,12})\b/); if (any) f.licenceNo = any[1]; }
-    }
-    if (kind === 'passport' && !f.expiry) { var pd = dates(up).sort(); if (pd.length) f.expiry = pd[pd.length - 1]; }
-    var found = []; ['name', 'ic', 'passport', 'nationality', 'licenceNo', 'licenceExp'].forEach(function (k) { if (f[k]) found.push(k); });
-    return { fields: f, found: found, kind: kind };
-  }
-  /* ---------- better pictures for the reader ---------- */
-  /* a part of the card (fractions of its width and height), made bigger, grey, with the contrast stretched;
-     bin: black and white (Otsu), which removes the patterned background of a MyKad */
-  function prep(src, box, outW, bin) {
-    box = box || [0, 0, 1, 1];
-    var sw = src.width * (box[2] - box[0]), sh = src.height * (box[3] - box[1]), w = Math.round(outW || Math.max(1600, sw)), h = Math.max(1, Math.round(w * sh / sw));
-    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    var cx = cv.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
-    cx.drawImage(src, src.width * box[0], src.height * box[1], sw, sh, 0, 0, w, h);
-    var im = cx.getImageData(0, 0, w, h), d = im.data, n = w * h, g = new Uint8ClampedArray(n), hist = new Array(256).fill(0), i;
-    for (i = 0; i < n; i++) { var v = Math.round(d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114); g[i] = v; hist[v]++; }
-    /* stretch: the darkest 1% to black, the lightest 1% to white */
-    var lo = 0, hi = 255, acc = 0; for (i = 0; i < 256; i++) { acc += hist[i]; if (acc > n * .01) { lo = i; break; } }
-    acc = 0; for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc > n * .01) { hi = i; break; } }
-    var span = Math.max(1, hi - lo), hist2 = new Array(256).fill(0);
-    for (i = 0; i < n; i++) { var s = Math.max(0, Math.min(255, Math.round((g[i] - lo) * 255 / span))); g[i] = s; hist2[s]++; }
-    var t = -1;
-    if (bin) { /* Otsu's threshold */
-      var sum = 0, sumB = 0, wB = 0, best = 0; for (i = 0; i < 256; i++) sum += i * hist2[i];
-      for (i = 0; i < 256; i++) { wB += hist2[i]; if (!wB) continue; var wF = n - wB; if (!wF) break; sumB += i * hist2[i]; var mB = sumB / wB, mF = (sum - sumB) / wF, between = wB * wF * (mB - mF) * (mB - mF); if (between > best) { best = between; t = i; } }
-    }
-    for (i = 0; i < n; i++) { var o = t >= 0 ? (g[i] > t ? 255 : 0) : g[i]; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = o; d[i * 4 + 3] = 255; }
-    cx.putImageData(im, 0, 0);
-    return cv;
-  }
-  function toCanvas(src) {
-    if (src && src.getContext) return Promise.resolve(src);
-    return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.onerror = function () { rej(new Error('The picture could not be opened')); }; im.src = src; });
-  }
-  /* one pass of the reader. psm: 3 whole page, 4 one column, 6 one block, 7 one line. allow: the only characters it may see */
-  function pass(w, cv, psm, allow) {
-    return w.setParameters({ tessedit_pageseg_mode: String(psm || 3), tessedit_char_whitelist: allow || '', preserve_interword_spaces: '1' })
-      .then(function () { return w.recognize(cv); })
-      .then(function (r) { var d = r && r.data || {}; return { text: d.text || '', conf: d.confidence || 0, lines: (d.lines || []).map(function (l) { return { text: l.text || '', conf: l.confidence || 0 }; }) }; });
-  }
 
-  /* ---------- passport lines, checked with their check digits ---------- */
+  /* ---------- passport lines, put right with their check digits ---------- */
   var MRZ_W = [7, 3, 1];
   function mrzVal(c) { return c === '<' ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55; }
-  function mrzCheck(s, d) { var t = 0; for (var i = 0; i < s.length; i++) t += mrzVal(s[i]) * MRZ_W[i % 3]; return String(t % 10) === d; }
-  function digitsOnly(s) { return s.replace(/O|Q|D/g, '0').replace(/[IL|]/g, '1').replace(/Z/g, '2').replace(/S/g, '5').replace(/B/g, '8').replace(/G/g, '6'); }
-  function lettersOnly(s) { return s.replace(/0/g, 'O').replace(/1/g, 'I').replace(/2/g, 'Z').replace(/5/g, 'S').replace(/8/g, 'B'); }
-  function mrzLines(text) {
-    return text.split(/\n/).map(function (l) { return l.toUpperCase().replace(/[«‹(\[{]/g, '<').replace(/\s+/g, '').replace(/[^A-Z0-9<]/g, ''); })
-      .filter(function (l) { return l.length >= 28 && (l.match(/</g) || []).length >= 2; });
+  function mrzSum(s) { var t = 0; for (var i = 0; i < s.length; i++) t += mrzVal(s[i]) * MRZ_W[i % 3]; return String(t % 10); }
+  function mrzCheck(s, d) { return mrzSum(s) === d; }
+  var TO_D = { O: '0', Q: '0', D: '0', U: '0', I: '1', L: '1', T: '1', Z: '2', S: '5', B: '8', G: '6', A: '4' }, TO_L = { '0': 'O', '1': 'I', '2': 'Z', '5': 'S', '8': 'B', '6': 'G', '4': 'A' };
+  function digitsOnly(s) { return String(s).replace(/[OQDUILTZSBGA|]/g, function (c) { return TO_D[c] || '1'; }); }
+  function lettersOnly(s) { return String(s).replace(/[0-9]/g, function (c) { return TO_L[c] || c; }); }
+  function mrzNorm(l) { return String(l).toUpperCase().replace(/[«‹(\[{]/g, '<').replace(/\s+/g, '').replace(/[^A-Z0-9<]/g, ''); }
+  function mrzLines(text) { return String(text || '').split(/\n/).map(mrzNorm).filter(function (l) { return l.length >= 20; }); }
+  /* where the second line's fields sit: the offset with the most sense (digits where digits go, check digits that agree) */
+  function line2At(s) {
+    var best = null;
+    s = '<<' + s;
+    for (var off = 0; off + 28 <= s.length; off++) {
+      var sc = 0, dob = digitsOnly(s.substr(off + 13, 6)), exp = digitsOnly(s.substr(off + 21, 6));
+      for (var k = 13; k <= 27; k++) if (k !== 20 && /\d/.test(s[off + k])) sc++;
+      if (/[MF<]/.test(s[off + 20])) sc += 2;
+      if (/^[A-Z<]{3}$/.test(lettersOnly(s.substr(off + 10, 3)))) sc++;
+      if (/^\d{6}$/.test(dob) && mrzCheck(dob, digitsOnly(s[off + 19]))) sc += 5;
+      if (/^\d{6}$/.test(exp) && mrzCheck(exp, digitsOnly(s[off + 27]))) sc += 5;
+      if (!best || sc > best.sc) best = { sc: sc, off: off };
+    }
+    return best ? { sc: best.sc, s: s.slice(best.off) } : null;
   }
-  /* -> {fields, ok: how many check digits passed} from the MRZ lines, fixing O/0, I/1 where a check digit says so */
+  var SWAP = { '0': 'OD', O: '0Q', D: '0', Q: '0O', '1': 'I', I: '1', L: '1', '2': 'Z', Z: '2', '5': 'S', S: '5', '8': 'B', B: '8', '6': 'G', G: '6', K: '<', C: '<', F: 'RE', R: 'F', E: 'F', P: 'R', '<': '' };
+  /* the passport number: the reading, or the fewest swaps of look-alike characters that make its check digit agree */
+  function mrzNumber(raw, chk) {
+    raw = raw.slice(0, 9); while (raw.length < 9) raw += '<';
+    var opts = raw.split('').map(function (c) { return [c].concat((SWAP[c] || '').split('').filter(Boolean)); });
+    var amb = 0; opts.forEach(function (o) { if (o.length > 1) amb++; });
+    var best = null;
+    if (amb <= 9) {
+      (function walk(i, cur, n) {
+        if (n > 2) return;
+        if (i === 9) {
+          if (!mrzCheck(cur, chk)) return;
+          var v = cur.replace(/<+$/, ''); if (v.indexOf('<') >= 0 || v.length < 6) return;
+          var shape = /^[A-Z]{0,3}\d{5,9}[A-Z]?$/.test(v) ? 0 : 1; if (shape && n) return;
+          if (!best || n + shape < best.n + best.shape) best = { v: v, n: n, shape: shape };
+          return;
+        }
+        for (var j = 0; j < opts[i].length; j++) walk(i + 1, cur + opts[i][j], n + (j ? 1 : 0));
+      })(0, '', 0);
+    }
+    return best ? { v: best.v, ok: true } : { v: raw.replace(/<+$/, '').replace(/</g, ''), ok: false };
+  }
+  function yy6(s, future) { if (!/^\d{6}$/.test(s)) return ''; var y = +s.slice(0, 2), m = +s.slice(2, 4), d = +s.slice(4, 6); if (m < 1 || m > 12 || d < 1 || d > 31) return ''; var now = new Date().getFullYear() % 100; y += future ? 2000 : (y > now ? 1900 : 2000); return ymd(y, m, d); }
+  /* the name field of the first line: SURNAME<<GIVEN<NAMES<<<<, where a run of < is often read as K, C, L, S or E */
+  function mrzName(field) {
+    var f = lettersOnly(field).replace(/<+$/, '');
+    var parts = f.split('<<'), surRaw = parts[0], givRaw = parts.slice(1).join('<');
+    var clean = function (s) {
+      var toks = s.split('<').filter(Boolean);
+      /* filler read as letters: one-letter words of look-alikes, and runs of one repeated look-alike */
+      while (toks.length > 1 && /^([KCLSEIZ]|[KCLSEIZ]{2}|([KCLSEIZ])\2+)$/.test(toks[toks.length - 1])) toks.pop();
+      return toks.filter(function (t) { return !/^([KCLSEIZ])\1{2,}$/.test(t); });
+    };
+    var sur = clean(surRaw), giv = clean(givRaw);
+    /* a filler run read into the end of the last name */
+    var lastFix = function (arr) { if (!arr.length) return arr; var l = arr[arr.length - 1], m = l.match(/^(.{2,}?)([KCLSE<])\2{2,}.*$/); if (m) arr[arr.length - 1] = m[1]; return arr; };
+    giv = lastFix(giv); if (!giv.length) sur = lastFix(sur);
+    return { sur: sur, giv: giv };
+  }
+  /* -> {fields, ok: how many check digits agreed (0-4)} */
   function mrzStrict(text) {
-    var ls = mrzLines(text), l1 = null, l2 = null, i;
-    for (i = 0; i < ls.length; i++) if (/^P[A-Z<]/.test(ls[i]) && ls[i].indexOf('<<') > 0) { l1 = ls[i]; if (ls[i + 1]) l2 = ls[i + 1]; break; }
-    if (!l2) for (i = ls.length - 1; i >= 0; i--) if (ls[i] !== l1 && /\d/.test(ls[i]) && /^[A-Z0-9<]{9}[0-9OIL<]/.test(ls[i])) { l2 = ls[i]; break; }
+    var ls = mrzLines(text), i, l2 = null, l2i = -1, best = -1;
+    for (i = 0; i < ls.length; i++) {
+      if ((ls[i].match(/\d/g) || []).length < 8) continue;
+      var a = line2At(ls[i]); if (a && a.sc > best && a.sc >= 9) { best = a.sc; l2 = a.s; l2i = i; }
+    }
+    var l1 = null;
+    for (i = 0; i < ls.length; i++) if (i !== l2i && /^P[A-Z0-9<]/.test(ls[i]) && ls[i].indexOf('<') > 0 && (ls[i].match(/[A-Z]/g) || []).length >= 6) { l1 = ls[i]; if (i === l2i - 1) break; }
+    if (!l1 && l2i > 0 && (ls[l2i - 1].match(/[A-Z]/g) || []).length >= 6) l1 = ls[l2i - 1];
     if (!l1 && !l2) return null;
     var f = {}, ok = 0;
     if (l1) {
-      var nat1 = lettersOnly(l1.slice(2, 5)).replace(/</g, ''), body = l1.slice(5).replace(/<+$/, ''), parts = body.split(/<<+/), sur = lettersOnly(parts[0] || '').replace(/</g, ' ').trim(), giv = lettersOnly(parts.slice(1).join(' ')).replace(/</g, ' ').replace(/\s+/g, ' ').trim();
-      giv = giv.replace(/(\s|^)[KCLE]{3,}.*$/, '').trim(); /* a misread run of '<' */
-      if (sur || giv) f.name = title((giv ? giv + ' ' : '') + sur);
+      var st = 5, n2 = l2 ? lettersOnly(l2.slice(10, 13)).replace(/</g, '') : '', at = n2.length === 3 ? lettersOnly(l1.slice(0, 8)).indexOf(n2) : -1;
+      if (at >= 0) st = at + 3; else if (/^[<K]/.test(l1) && !/^P/.test(l1)) st = 4;
+      var nat1 = lettersOnly(l1.slice(st - 3, st)).replace(/</g, ''), nm = mrzName(l1.slice(st)); f.l1ok = l1.indexOf('<<') > 0 && !!NAT[nat1];
+      if (nm.sur.length || nm.giv.length) { f.name = title(nm.giv.concat(nm.sur).join(' ')); f.nameParts = nm; }
       if (NAT[nat1]) f.nationality = NAT[nat1];
     }
     if (l2) {
       while (l2.length < 44) l2 += '<';
-      var no = l2.slice(0, 9), noC = digitsOnly(l2[9]), nat2 = lettersOnly(l2.slice(10, 13)), dob = digitsOnly(l2.slice(13, 19)), dobC = digitsOnly(l2[19]), sex = l2[20], exp = digitsOnly(l2.slice(21, 27)), expC = digitsOnly(l2[27]), opt = l2.slice(28, 42);
-      /* the number may hold letters and digits: try the usual mix-ups until its check digit agrees */
-      var tries = [no, no.replace(/O/g, '0'), no.replace(/0/g, 'O'), no.replace(/I/g, '1'), no.replace(/O/g, '0').replace(/I/g, '1'), no.slice(0, 1) + digitsOnly(no.slice(1)), no.slice(0, 2) + digitsOnly(no.slice(2))];
-      var good = tries.filter(function (x) { return mrzCheck(x, noC); })[0];
-      if (good) { ok++; f.passport = good.replace(/</g, ''); } else if (/^[A-Z0-9<]{6,9}$/.test(no)) f.passport = no.replace(/</g, '');
-      if (NAT[nat2.replace(/</g, '')]) f.nationality = NAT[nat2.replace(/</g, '')];
-      var yy = function (s, future) { if (!/^\d{6}$/.test(s)) return ''; var y = +s.slice(0, 2), m = +s.slice(2, 4), d = +s.slice(4, 6); if (m < 1 || m > 12 || d < 1 || d > 31) return ''; var now = new Date().getFullYear() % 100; y += future ? 2000 : (y > now ? 1900 : 2000); return ymd(y, m, d); };
-      if (mrzCheck(dob, dobC)) ok++; f.dob = yy(dob, false);
-      if (mrzCheck(exp, expC)) ok++; f.expiry = yy(exp, true);
+      var noC = digitsOnly(l2[9]), nat2 = lettersOnly(l2.slice(10, 13)).replace(/</g, ''), dob = digitsOnly(l2.slice(13, 19)), dobC = digitsOnly(l2[19]), sex = l2[20], exp = digitsOnly(l2.slice(21, 27)), expC = digitsOnly(l2[27]), opt = l2.slice(28, 42);
+      var no = mrzNumber(l2.slice(0, 9), noC); if (no.ok) ok++; if (/^[A-Z0-9]{6,9}$/.test(no.v)) f.passport = no.v; f.noOk = no.ok;
+      if (NAT[nat2]) f.nationality = NAT[nat2];
+      f.dobOk = mrzCheck(dob, dobC); if (f.dobOk) ok++; f.dob = yy6(dob, false);
+      f.expOk = mrzCheck(exp, expC); if (f.expOk) ok++; f.expiry = yy6(exp, true);
       if (sex === 'M' || sex === 'F') f.sex = sex;
+      /* the whole line's check digit */
+      if (no.ok && /^\d$/.test(digitsOnly(l2[43]))) { var comp = (no.v + '<<<<<<<<<').slice(0, 9) + noC + dob + dobC + exp + expC + opt + digitsOnly(l2[42]); if (mrzCheck(comp, digitsOnly(l2[43]))) ok++; }
       /* a Malaysian passport carries the IC number in its last part */
       var icd = digitsOnly(opt.replace(/</g, ''));
       if (nat2 === 'MYS' && /^\d{12}$/.test(icd)) f.ic = icd.slice(0, 6) + '-' + icd.slice(6, 8) + '-' + icd.slice(8);
@@ -205,77 +235,317 @@ var IdRead = (function () {
     }
     return best ? best.ic : '';
   }
-  /* the name on a MyKad: the first one or two name-like lines of the lower-left part (name, then address) */
-  /* common words in Malaysian names: a word read one letter off (two for long words) is put right */
-  var NAME_WORDS = ('MUHAMMAD MUHAMAD MOHAMMAD MOHAMAD MOHAMED MOHD AHMAD ABDUL ABDULLAH RAHMAN RAHIM RAHMAT HAFIZ HAFIZUDDIN HAKIM HASSAN HUSSAIN HUSIN ISMAIL IBRAHIM IDRIS ISKANDAR KAMAL KAMARUDDIN ' +
+  /* ---------- name words: common Malaysian ones plus the words in the company's own customer names ---------- */
+  var NAME_WORDS = ('MUHAMMAD MUHAMAD MOHAMMAD MOHAMAD MOHAMED MOHAMMED MOHD AHMAD ABDUL ABDULLAH RAHMAN RAHIM RAHMAT HAFIZ HAFIZUDDIN HAKIM HASSAN HUSSAIN HUSIN ISMAIL IBRAHIM IDRIS ISKANDAR KAMAL KAMARUDDIN ' +
     'KHAIRUL AZMAN AZIZ AZLAN AMIRUL AIMAN ARIFF ARIF FAIZ FAIZAL FARHAN FIRDAUS HAMZAH HARIS HAZIQ IRFAN IZZAT JAMAL KHALID MAHMUD MANSOR MUSTAFA NAJIB NASIR NAZRI OMAR OTHMAN RASHID RIDZUAN ROSLAN ' +
     'SAIFUL SALLEH SAMAD SHAHRUL SHAFIQ SULAIMAN SYAFIQ SYAHMI YUSOF YUSOFF YUSUF ZAINAL ZAKARIA ZULKIFLI ZAINUDDIN AISYAH AISHAH AMIRAH ATIQAH FARAH FARIDAH FATIMAH HALIMAH HANIS HAWA KHADIJAH MARIAM ' +
-    'NABILAH NADIA NAJWA NORAINI NORHAYATI NURUL NURHIDAYAH NURAIN ROSLINA ROSNAH SALMAH SARAH SITI SHAHIDA SUHAILA SYAZWANI ZAINAB ZALEHA ZURAIDAH BINTI ' +
+    'NABILAH NADIA NAJWA NORAINI NORHAYATI NURUL NURHIDAYAH NURAIN ROSLINA ROSNAH SALMAH SARAH SITI SHAHIDA SUHAILA SYAZWANI ZAINAB ZALEHA ZURAIDAH BINTI PUTERI SYED SHARIFAH ' +
     'CHONG CHUNG CHEONG CHEAH KHOO WONG YEOH LEONG LIANG CHAN CHEN CHIN CHUA GOH KOH LIEW LOW NGAN TEOH TIONG YAP SEOW ' +
     'KUMAR KRISHNAN MUNIANDY MUTHU RAJAN RAMASAMY SUBRAMANIAM GOVINDASAMY SELVARAJ SIVA SUPPIAH ARUMUGAM MURUGAN GANESAN PERUMAL').split(' ');
+  var learned = {};
+  function learn(names) {
+    (names || []).forEach(function (n) { String(n || '').toUpperCase().replace(/[^A-Z\s]/g, ' ').split(/\s+/).forEach(function (w) { if (w.length >= 3) learned[w] = (learned[w] || 0) + 1; }); });
+  }
   function lev(a, b, max) {
     if (Math.abs(a.length - b.length) > max) return max + 1;
     var p = [], c, i, j; for (j = 0; j <= b.length; j++) p[j] = j;
     for (i = 1; i <= a.length; i++) { c = [i]; var lo = i; for (j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (c[j] < lo) lo = c[j]; } if (lo > max) return max + 1; p = c; }
     return p[b.length];
   }
+  /* a word read a letter off (two for long words) is put right, only when one known word is that close */
   function fixName(n) {
     return String(n || '').split(' ').map(function (w) {
-      var W = w.toUpperCase(); if (W.length < 5 || NAME_WORDS.indexOf(W) >= 0) return w;
-      var max = W.length >= 8 ? 2 : 1, best = null, bd = max + 1, ties = 0;
-      NAME_WORDS.forEach(function (x) { var d = lev(W, x, max); if (d < bd) { bd = d; best = x; ties = 0; } else if (d === bd) ties++; });
+      var W = w.toUpperCase(); if (W.length < 6 || learned[W] || NAME_WORDS.indexOf(W) >= 0) return w;
+      var max = W.length >= 9 ? 2 : 1, best = null, bd = max + 1, ties = 0;
+      var tryW = function (x) { var d = lev(W, x, max); if (d < bd) { bd = d; best = x; ties = 0; } else if (d === bd && x !== best) ties++; };
+      Object.keys(learned).forEach(tryW); if (!best) NAME_WORDS.forEach(tryW);
       if (!best || bd > max || ties) return w;
       return w === W ? best : best.charAt(0) + best.slice(1).toLowerCase();
     }).join(' ');
   }
-  /* -> {name, conf}: conf is how sure the reader was of those lines (0-100) */
-  function nameFromBlock(p) {
-    var ls = (p.lines && p.lines.length ? p.lines : String(p.text || '').split(/\n/).map(function (t) { return { text: t, conf: p.conf || 0 }; }))
-      .map(function (l) { return { text: cleanLine(String(l.text).toUpperCase()), conf: l.conf }; }).filter(function (l) { return l.text.replace(/[^A-Z]/g, '').length >= 2; }), nm = [], cf = [];
-    for (var i = 0; i < ls.length && nm.length < 2; i++) { var n = nameLike(ls[i].text); if (n) { nm.push(n); cf.push(ls[i].conf); } else if (nm.length) break; else if (i > 2) break; }
-    return nm.length ? { name: title(fixName(nm.join(' '))), conf: cf.reduce(function (a, b) { return a + b; }, 0) / cf.length } : { name: '', conf: 0 };
-  }
-  var UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', DIG = '0123456789';
-  /* the passes for each kind of card, on the cropped card (the frame has the card's own shape) */
-  function readCard(w, cv, kind, step) {
-    var full = prep(cv, null, 2000, false), out = { text: '', conf: 0 }, f = {};
-    var all = [];
-    function add(p) { all.push(p.text); out.conf = Math.max(out.conf, p.conf); return p; }
-    var chain = pass(w, full, 3).then(add).then(function (p) { step(.55); return p; });
-    if (kind === 'passport') {
-      chain = chain.then(function () { return pass(w, prep(cv, [0, .66, 1, 1], 2200, false), 6, UPPER + DIG + '<').then(add); })
-        .then(function (p) { step(.8); var a = mrzStrict(p.text); if (a && a.ok >= 2) return a; return pass(w, prep(cv, [0, .66, 1, 1], 2200, true), 6, UPPER + DIG + '<').then(add).then(function (q) { var b = mrzStrict(q.text); return !a || (b && b.ok > a.ok) ? b : a; }); })
-        .then(function (best) { if (best) Object.assign(f, best.fields); f.mrzOk = best ? best.ok : 0; });
-    } else if (kind === 'ic') {
-      chain = chain.then(function () { return pass(w, prep(cv, [0, .1, .62, .42], 1600, true), 6, DIG + '-').then(add); })
-        .then(function (p) { step(.7); f.ic = icFrom(p.text) || ''; return pass(w, prep(cv, [0, .5, .66, 1], 1800, true), 6, UPPER + DIG + " /@'.-,").then(add); })
-        .then(function (p) { step(.82); var a = nameFromBlock(p); return pass(w, prep(cv, [0, .5, .66, 1], 1800, false), 6, UPPER + DIG + " /@'.-,").then(add).then(function (q) { var b2 = nameFromBlock(q); return b2.conf > a.conf ? b2 : a; }); })
-        .then(function (best) { f.name = best.name; f.nameConf = best.conf; });
-    } else {
-      chain = chain.then(function () { return pass(w, prep(cv, null, 2000, true), 3).then(add); });
+  /* -> {name, conf}: the first one or two name-like lines (conf: how sure the reader was of those lines, 0-100) */
+  function nameFromLines(ls, maxLines) {
+    var nm = [], cf = [];
+    for (var i = 0; i < ls.length && nm.length < (maxLines || 3); i++) {
+      /* stray marks read before the name: "NE . SITI HAWA" */
+      var tx = ls[i].text.replace(/^([A-Z]{1,2}\s?[.,:;'-]\s+)+(?=[A-Z]{2,}\s+[A-Z])/, '');
+      var n = nameLike(tx);
+      /* a name runs on to the next line only when it fills its line */
+      if (n && nm.length && nm[nm.length - 1].length + 1 + n.split(' ')[0].length < 21) break;
+      /* a doubtful line just before a sure one is a mark on the card, not the name */
+      if (n && !nm.length && ls[i].conf < 55 && n.split(' ').filter(function (w) { return w.length >= 3; }).length < 2 && ls[i + 1] && nameLike(ls[i + 1].text) && ls[i + 1].conf >= 70) continue;
+      if (n) { nm.push(n); cf.push(ls[i].conf); } else if (nm.length) break; else if (i > 3) break;
     }
-    return chain.then(function () { return pass(w, full, 3, '').catch(function () {}); }).then(function () { /* leave the reader in its plain setting */
-      var text = all.join('\n'), base = parse(text, kind).fields;
-      /* what the special passes found wins over the whole-card reading */
-      Object.keys(f).forEach(function (k) { if (f[k]) base[k] = f[k]; });
-      if (kind === 'passport') { var m2 = mrzStrict(all.slice(1).join('\n')); if (m2 && !f.mrzOk) Object.keys(m2.fields).forEach(function (k) { if (m2.fields[k] && !base[k]) base[k] = m2.fields[k]; }); }
-      if (kind === 'ic' && !base.ic) base.ic = icFrom(text);
-      if (kind === 'ic' && base.ic) base.nationality = 'Malaysian';
-      if (kind === 'licence' && !base.ic) { var i2 = icFrom(text); if (i2) base.ic = i2; }
-      delete base.mrzOk; delete base.nameConf;
-      var found = []; ['name', 'ic', 'passport', 'nationality', 'licenceNo', 'licenceExp'].forEach(function (k) { if (base[k]) found.push(k); });
-      return { fields: base, found: found, kind: kind, text: text, confidence: out.conf, checked: f.mrzOk || 0 };
+    return nm.length ? { name: title(fixName(fixJoiners(nm.join(' ')))), conf: cf.reduce(function (a, b) { return a + b; }, 0) / cf.length } : { name: '', conf: 0 };
+  }
+  function linesOf(p) {
+    return (p.lines && p.lines.length ? p.lines : String(p.text || '').split(/\n/).map(function (t) { return { text: t, conf: p.conf || 0 }; }))
+      .map(function (l) {
+        var ws = l.words && l.words.length > 2 ? l.words.slice() : null;
+        /* a doubtful short word at either end of a line is a mark on the card */
+        if (ws) { while (ws.length > 2 && ws[0].conf < 45 && ws[0].text.replace(/[^A-Za-z]/g, '').length <= 3) ws.shift(); while (ws.length > 2 && ws[ws.length - 1].conf < 45 && ws[ws.length - 1].text.replace(/[^A-Za-z]/g, '').length <= 3) ws.pop(); }
+        return { text: cleanLine(String(ws ? ws.map(function (w) { return w.text; }).join(' ') : l.text).toUpperCase()).replace(/^[-.,:;'\s]+/, ''), conf: l.conf };
+      }).filter(function (l) { return l.text.replace(/[^A-Z0-9]/g, '').length >= 2; });
+  }
+  /* the name under a NAMA / NAME label (licences, other cards), up to the next label */
+  function nameAfterLabel(ls) {
+    for (var i = 0; i < ls.length; i++) {
+      var l = ls[i].text;
+      if (!/\b(NAMA|NAME|NAMES|N[A4]M[A4])\b/.test(l) || /SURNAME|GIVEN/.test(l)) continue;
+      var rest = l.replace(/^.*\b(NAMA|NAME|N[A4]M[A4])\b\s*[\/:]?\s*(NAME\b)?\s*[:.]?/, '').trim();
+      var nm = [], cf = [];
+      if (rest && nameLike(rest)) { nm.push(nameLike(rest)); cf.push(ls[i].conf); }
+      for (var k = i + 1; k < ls.length && nm.length < 3; k++) { var n = nameLike(ls[k].text); if (n) { nm.push(n); cf.push(ls[k].conf); } else break; }
+      if (nm.length) return { name: title(fixName(fixJoiners(nm.join(' ')))), conf: cf.reduce(function (a, b) { return a + b; }, 0) / cf.length };
+    }
+    return { name: '', conf: 0 };
+  }
+
+  /* ---------- matching what was read with the company's people ---------- */
+  var JOIN = /^(BIN|BINTI|BINTE|BT|B|A\/L|A\/P|AL|AP|ANAK|AK|S\/O|D\/O|@|MD|MOHD|MUHD|MHD|SYED|SHARIFAH|HAJI|HJ|HAJAH|HJH)$/;
+  function nameToks(n) { return String(n || '').toUpperCase().replace(/[^A-Z\/@\s]/g, ' ').split(/\s+/).filter(function (w) { return w && !JOIN.test(w) && w.replace(/[^A-Z]/g, '').length >= 2; }).map(function (w) { return w.replace(/[^A-Z]/g, ''); }); }
+  function wsim(a, b) { if (a === b) return 1; var m = Math.max(a.length, b.length), d = lev(a, b, Math.ceil(m / 2)); var s = 1 - d / m; if (s < .7 && Math.min(a.length, b.length) >= 4 && (a.indexOf(b) === 0 || b.indexOf(a) === 0 || a.slice(-b.length) === b || b.slice(-a.length) === a)) s = .8; return s; }
+  /* 0..1: how much of both names agrees, word by word in any order */
+  function nameScore(a, b) {
+    var A = nameToks(a), B = nameToks(b); if (!A.length || !B.length) return 0;
+    var used = {}, hit = 0, totA = 0, totB = 0;
+    A.forEach(function (w) { totA += w.length; });
+    B.forEach(function (w) { totB += w.length; });
+    A.forEach(function (w) {
+      var bi = -1, bs = 0; B.forEach(function (x, j) { if (used[j]) return; var s = wsim(w, x); if (s > bs) { bs = s; bi = j; } });
+      if (bi >= 0 && bs >= .7) { used[bi] = 1; hit += bs * (w.length + B[bi].length) / 2; }
+    });
+    return hit / Math.max(totA, totB);
+  }
+  function alnum(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function people(known) { var k = typeof known === 'function' ? known() : known; return Array.isArray(k) ? k : []; }
+  function match(fields, known) {
+    var list = people(known); if (!list.length || !fields) return null;
+    var ic = alnum(fields.ic), pp = alnum(fields.passport), ln = alnum(fields.licenceNo), nm = fields.name || '';
+    var best = null, second = 0;
+    list.forEach(function (p) {
+      if (!p || !p.name) return;
+      var nums = [alnum(p.ic), alnum(p.passport), alnum(p.licenceNo)].filter(function (x) { return x.length >= 6; });
+      var by = '', s = 0, ns = nm ? nameScore(nm, p.name) : 0;
+      [[ic, 'ic'], [pp, 'passport'], [ln, 'licence']].forEach(function (r) {
+        if (r[0].length < 6) return;
+        nums.forEach(function (x) {
+          if (x === r[0]) { if (s < 1) { s = 1; by = r[1]; } }
+          else if (x.length === r[0].length && x.length >= 8 && lev(x, r[0], 1) <= 1 && ns >= .5 && s < .9) { s = .9; by = r[1]; }
+        });
+      });
+      if (!by) { s = ns; by = 'name'; }
+      if (!best || s > best.score) { if (best) second = Math.max(second, best.score); best = { id: p.id, name: p.name, by: by, score: s, nameScore: ns }; }
+      else if (s > second) second = s;
+    });
+    if (!best) return null;
+    if (best.by !== 'name') return best;
+    return best.score >= .8 && best.score - second >= .08 && nameToks(nm).length >= 2 ? best : null;
+  }
+
+  /* ---------- better pictures for the reader ---------- */
+  /* a part of the card (fractions of its width and height), resized, grey, with the contrast stretched;
+     bin: black and white (Otsu), which removes the patterned background of a MyKad */
+  function prep(src, box, outW, bin) {
+    box = box || [0, 0, 1, 1];
+    var sw = src.width * (box[2] - box[0]), sh = src.height * (box[3] - box[1]), w = Math.round(outW || Math.max(1600, sw)), h = Math.max(1, Math.round(w * sh / sw));
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var cx = cv.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
+    cx.drawImage(src, src.width * box[0], src.height * box[1], sw, sh, 0, 0, w, h);
+    var im = cx.getImageData(0, 0, w, h), d = im.data, n = w * h, g = new Uint8ClampedArray(n), hist = new Array(256).fill(0), i;
+    /* grey from the darkest channel: coloured patterns fade, black writing stays black */
+    for (i = 0; i < n; i++) { var r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2], v = Math.round((Math.min(r, gg, b) * 2 + (r * .299 + gg * .587 + b * .114)) / 3); g[i] = v; hist[v]++; }
+    var lo = 0, hi = 255, acc = 0; for (i = 0; i < 256; i++) { acc += hist[i]; if (acc > n * .01) { lo = i; break; } }
+    acc = 0; for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc > n * .01) { hi = i; break; } }
+    var span = Math.max(1, hi - lo);
+    for (i = 0; i < n; i++) g[i] = Math.max(0, Math.min(255, Math.round((g[i] - lo) * 255 / span)));
+    if (bin) {
+      /* local threshold (Bradley): each pixel against the mean of its neighbourhood, so shadows and glare do not black out parts */
+      var S = Math.max(8, Math.round(w / 16)), I2 = new Float64Array((w + 1) * (h + 1)), x, y;
+      for (y = 0; y < h; y++) { var row = 0; for (x = 0; x < w; x++) { row += g[y * w + x]; I2[(y + 1) * (w + 1) + x + 1] = I2[y * (w + 1) + x + 1] + row; } }
+      var out = new Uint8ClampedArray(n);
+      for (y = 0; y < h; y++) {
+        var y0 = Math.max(0, y - S), y1 = Math.min(h - 1, y + S);
+        for (x = 0; x < w; x++) {
+          var x0 = Math.max(0, x - S), x1 = Math.min(w - 1, x + S), cnt = (x1 - x0 + 1) * (y1 - y0 + 1);
+          var sum = I2[(y1 + 1) * (w + 1) + x1 + 1] - I2[y0 * (w + 1) + x1 + 1] - I2[(y1 + 1) * (w + 1) + x0] + I2[y0 * (w + 1) + x0];
+          out[y * w + x] = g[y * w + x] * cnt < sum * .82 ? 0 : 255;
+        }
+      }
+      g = out;
+    }
+    for (i = 0; i < n; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = g[i]; d[i * 4 + 3] = 255; }
+    cx.putImageData(im, 0, 0);
+    return cv;
+  }
+  function turn(src, deg) {
+    var q = ((deg % 360) + 360) % 360, cv = document.createElement('canvas'), sw = q === 90 || q === 270;
+    cv.width = sw ? src.height : src.width; cv.height = sw ? src.width : src.height;
+    var cx = cv.getContext('2d'); cx.translate(cv.width / 2, cv.height / 2); cx.rotate(q * Math.PI / 180); cx.drawImage(src, -src.width / 2, -src.height / 2);
+    return cv;
+  }
+  function toCanvas(src) {
+    if (src && src.getContext) return Promise.resolve(src);
+    return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.onerror = function () { rej(new Error('The picture could not be opened')); }; im.src = src; });
+  }
+  var UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', DIG = '0123456789', NAMECH = UPPER + " /@'.-";
+
+  /* ---------- MyKad: the number (top left), the name (lower left); the whole card only when those fail ---------- */
+  function readIC(cv, tick, all) {
+    var f = {};
+    var num = function (bin) { return job('eng', prep(cv, [0, .12, .62, .42], 1000, bin), 6, DIG + '-').then(function (p) { tick(); all.push(p.text); return icFrom(p.text); }); };
+    var nameP = function (bin) { return job('eng', prep(cv, [0, .5, .68, 1], 1100, bin), 6, NAMECH).then(function (p) { tick(); all.push(p.text); return nameFromLines(linesOf(p)); }); };
+    return Promise.all([num(true), nameP(true)]).then(function (a) {
+      f.ic = a[0]; var nm = a[1];
+      var more = [];
+      if (!f.ic) more.push(num(false).then(function (x) { if (x) f.ic = x; }));
+      if (!nm.name || nm.conf < 82) more.push(nameP(false).then(function (b) { if (b.name && b.conf > nm.conf) nm = b; }));
+      return Promise.all(more).then(function () {
+        f.name = nm.name; f.nameConf = nm.conf;
+        if (f.ic && f.name) return f;
+        return job('eng', prep(cv, null, 1400, false), 3).then(function (p) { tick(); all.push(p.text); if (!f.ic) f.ic = icFrom(p.text); if (!f.name) { var ls = linesOf(p), at = -1; ls.forEach(function (l, k) { if (at < 0 && icFrom(l.text)) at = k; }); f.name = nameFromLines(ls.slice(at + 1)).name; } return f; });
+      });
     });
   }
-  function read(src, kind, onProgress) {
-    progressFn = onProgress ? function (p) { onProgress(Math.min(.3, p * .3)); } : null;
-    var step = function (p) { if (onProgress) onProgress(p); };
-    return Promise.all([getWorker(), toCanvas(src)]).then(function (a) {
-      progressFn = null; step(.32);
-      return readCard(a[0], a[1], kind, step);
-    }).then(function (r) { step(1); return r; }, function (e) { progressFn = null; throw e; });
+  /* ---------- driving licence: the whole card, black-and-white and grey at the same time ---------- */
+  function readLicence(cv, tick, all) {
+    return Promise.all([job('eng', prep(cv, null, 1500, true), 3), job('eng', prep(cv, null, 1500, false), 3)]).then(function (ps) {
+      tick(); tick(); ps.forEach(function (p) { all.push(p.text); });
+      var f = {}, nm = { name: '', conf: 0 };
+      ps.forEach(function (p) { var ls = linesOf(p), a = nameAfterLabel(ls); if (!a.name) { var at = -1; ls.forEach(function (l, k) { if (at < 0 && icFrom(l.text)) at = k; }); a = { name: '', conf: 0 }; if (at > 0) { var k0 = at - 1; while (k0 >= 0 && !nameLike(ls[k0].text)) k0--; var k1 = k0; while (k1 > 0 && at - k1 < 3 && nameLike(ls[k1 - 1].text)) k1--; if (k0 >= 0) a = nameFromLines(ls.slice(k1, k0 + 1)); } if (!a.name) a = nameFromLines(at >= 0 ? ls.slice(at + 1) : ls); a.conf -= 10; } if (a.name && (a.conf > nm.conf || nameToks(a.name).length > nameToks(nm.name).length && a.conf > nm.conf - 15)) nm = a; });
+      f.name = nm.name;
+      var text = ps.map(function (p) { return p.text; }).join('\n').toUpperCase();
+      f.ic = icFrom(text);
+      /* the validity runs from - to: the later date; an expiry far in the past is the issue date */
+      var ds = dates(text).map(function (x) { return x.d; }).filter(function (d) { return d >= '1995'; }).sort();
+      if (ds.length) f.licenceExp = ds[ds.length - 1];
+      var lm = text.match(/\b(?:NO\.?\s*LESEN|LICEN[CS]E\s*NO\.?|NO\.?\s*LICEN[CS]E|D\.?L\.?\s*NO)\s*[:.]?\s*([A-Z0-9-]{6,16})/);
+      if (lm) f.licenceNo = lm[1].replace(/-/g, '');
+      else if (f.ic) f.licenceNo = f.ic.replace(/-/g, ''); /* a Malaysian licence carries the IC number */
+      if (f.ic && /MALAYSIA/.test(text)) f.nationality = 'Malaysian';
+      return f;
+    });
   }
-  return { read: read, parse: parse, mrz: mrzStrict, ic: icFrom, prep: prep, pass: pass, worker: getWorker, toCanvas: toCanvas, warm: function () { getWorker().catch(function () {}); } };
+  /* ---------- passport: the two lines of <<< (bottom of the open booklet) with a reader made for them, and the printed names ---------- */
+  function readPassport(cv, tick, all) {
+    var portrait = cv.height > cv.width * 1.1;
+    var mrzBox = portrait ? [0, .74, 1, 1] : [0, .6, 1, 1], visBox = portrait ? [.2, .5, 1, .86] : [.2, .08, 1, .72];
+    var vis = null, got = [];
+    var tryMrz = function (src, box, lang, bin) {
+      return job(lang, prep(src, box, 1500, bin), 6, UPPER + DIG + '<').then(function (p) { tick(); all.push(p.text); var m = mrzStrict(p.text); if (m) got.push(m); return m; }, function () { return null; });
+    };
+    /* each field from a reading whose check digit agreed */
+    var merged = function () {
+      var f = {}, by = got.slice().sort(function (a, b) { return b.ok - a.ok; }), pick = function (k, okKey) { for (var i = 0; i < by.length; i++) if (by[i].fields[k] && (!okKey || by[i].fields[okKey])) return by[i].fields[k]; return ''; };
+      f.passport = pick('passport', 'noOk'); f.noOk = !!f.passport; if (!f.passport) f.passport = pick('passport');
+      f.expiry = pick('expiry', 'expOk'); f.expOk = !!f.expiry; if (!f.expiry) f.expiry = pick('expiry');
+      f.dob = pick('dob', 'dobOk') || pick('dob'); f.nationality = pick('nationality'); f.sex = pick('sex'); f.ic = pick('ic');
+      /* the name most readings agree on, then the one with the fewest stray letters */
+      var cands = {}, best = null;
+      by.forEach(function (r) { var np = r.fields.nameParts; if (!np) return; var key = np.giv.join(' ') + '|' + np.sur.join(' '), c = cands[key] = cands[key] || { np: np, n: 0, l1: false, odd: np.giv.concat(np.sur).filter(function (t) { return t.length < 2; }).length }; c.n++; c.l1 = c.l1 || !!r.fields.l1ok; });
+      Object.keys(cands).forEach(function (k) { var c = cands[k]; if (!best || (c.l1 && !best.l1) || (c.l1 === best.l1 && (c.n > best.n || c.n === best.n && c.odd < best.odd))) best = c; });
+      if (best) { f.nameParts = best.np; f.l1ok = best.l1; }
+      return f;
+    };
+    var good = function () { var m = merged(); return m.noOk && m.expOk && m.l1ok; };
+    var visP = job('eng', prep(cv, visBox, 1300, false), 4).then(function (p) { tick(); all.push(p.text); vis = p; }, function () {});
+    var chain = Promise.all([tryMrz(cv, mrzBox, 'ocrb_int', false), tryMrz(cv, mrzBox, 'eng', false)])
+      .then(function () { if (!good()) return Promise.all([tryMrz(cv, mrzBox, 'ocrb_int', true), tryMrz(cv, mrzBox, 'eng', true)]); })
+      .then(function () {
+        var m = merged(); if (m.noOk || m.expOk) return;
+        /* the photo page put in sideways, or the lines outside the usual place: the whole picture, turned both ways */
+        return tryMrz(cv, null, 'ocrb_int', false).then(function () { if (!merged().noOk) return tryMrz(turn(cv, 90), null, 'ocrb_int', false); })
+          .then(function () { if (!merged().noOk) return tryMrz(turn(cv, -90), null, 'ocrb_int', false); });
+      });
+    return Promise.all([chain, visP]).then(function () {
+      var f = merged(), vt = vis ? vis.text.toUpperCase() : '', vn = vis ? visualName(linesOf(vis)) : '';
+      var mn = f.nameParts ? title(f.nameParts.giv.concat(f.nameParts.sur).join(' ')) : '';
+      var fixed = f.nameParts ? mrzWithVisual(f.nameParts, vt) : '';
+      if (vn && (!mn || (!f.l1ok && nameScore(mn, vn) < .6))) f.name = vn; else f.name = fixed || mn;
+      if (!f.expiry) { var ds = dates(vt).map(function (x) { return x.d; }).sort(); if (ds.length) f.expiry = ds[ds.length - 1]; }
+      if (!f.passport) { var pm = vt.match(/\b([A-Z]{1,2}\d{6,8}[A-Z]?)\b/); if (pm) f.passport = pm[1]; }
+      f.mrzOk = (f.noOk ? 1 : 0) + (f.expOk ? 1 : 0) + (f.l1ok ? 1 : 0);
+      delete f.nameParts; delete f.noOk; delete f.expOk; delete f.l1ok;
+      return f;
+    });
+  }
+  /* the printed SURNAME and GIVEN NAMES of a passport photo page */
+  function visualName(ls) {
+    var sur = '', giv = '';
+    for (var i = 0; i < ls.length - 1; i++) {
+      var l = ls[i].text, nx = nameLike(ls[i + 1].text) || (/^[A-Z' -]{2,}$/.test(ls[i + 1].text) && !labelish(ls[i + 1].text) ? ls[i + 1].text : '');
+      if (!nx) continue;
+      if (/SURNAME|NOM\b|APELLIDO/.test(l) && !sur) sur = nx; else if (/GIVEN|PRENOM|FORENAME|NOMBRE/.test(l) && !giv) giv = nx;
+    }
+    return sur || giv ? title(fixName([giv, sur].filter(Boolean).join(' '))) : '';
+  }
+  /* the passport lines cut long names short and misread a filler now and then: the printed names put them right */
+  function mrzWithVisual(parts, vt) {
+    var words = {}; String(vt || '').replace(/[^A-Z\s]/g, ' ').split(/\s+/).forEach(function (w) { if (w.length >= 2 && !NOT_NAME.test(w) && !labelish(w)) words[w] = 1; });
+    var vw = Object.keys(words);
+    var fix = function (t, last) {
+      if (words[t] || !vw.length) return [t];
+      var best = null, bs = 0;
+      vw.forEach(function (w) { var s = wsim(t, w); if (last && w.indexOf(t) === 0 && w.length > t.length) s = Math.max(s, .9); if (s > bs) { bs = s; best = w; } });
+      if (best && bs >= .75) return [best];
+      /* two names run together through a misread filler: DANKCRISTIAN */
+      for (var i = 2; i < t.length - 2; i++) { var a = t.slice(0, i), b = t.slice(i + 1); if (words[a] && words[b]) return [a, b]; if (words[a] && words[t.slice(i)]) return [a, t.slice(i)]; }
+      return [t];
+    };
+    var giv = [], sur = [];
+    parts.giv.forEach(function (t, i) { giv = giv.concat(fix(t, i === parts.giv.length - 1)); });
+    parts.sur.forEach(function (t, i) { sur = sur.concat(fix(t, i === parts.sur.length - 1 && !parts.giv.length)); });
+    /* the last given name cut short by the line's length, and printed in full */
+    if (giv.length && vw.length) { var lastG = giv[giv.length - 1]; vw.forEach(function (w) { if (w !== lastG && w.indexOf(lastG) === 0 && w.length > lastG.length && lastG.length >= 3) giv[giv.length - 1] = w; }); }
+    var all = giv.concat(sur); if (!all.length) return '';
+    return title(all.join(' '));
+  }
+
+  /* ---------- the plain reading of a text (kept for tests and other cards) ---------- */
+  function parse(text, kind) {
+    text = String(text || ''); var up = text.toUpperCase(), ls = linesOf({ text: up }), f = {};
+    var mz = mrzStrict(text); if (mz && mz.ok >= 1 && (mz.fields.passport || mz.fields.name)) { kind = 'passport'; Object.assign(f, mz.fields); ['nameParts', 'noOk', 'dobOk', 'expOk', 'l1ok'].forEach(function (k) { delete f[k]; }); }
+    var ic = icFrom(up); if (ic && kind !== 'passport') f.ic = ic;
+    if (kind === 'ic' && f.ic) f.nationality = 'Malaysian';
+    if (!f.name) { var a = nameAfterLabel(ls); if (!a.name) { var at = -1; ls.forEach(function (l, k) { if (at < 0 && icFrom(l.text)) at = k; }); a = nameFromLines(at >= 0 ? ls.slice(at + 1) : ls); } if (a.name) f.name = a.name; }
+    if (kind === 'licence') {
+      var ds = dates(up).map(function (x) { return x.d; }).sort(); if (ds.length) f.licenceExp = ds[ds.length - 1];
+      var lm = up.match(/\b(?:NO\.?\s*LESEN|LICEN[CS]E\s*NO\.?|NO\.?\s*LICEN[CS]E)\s*[:.]?\s*([A-Z0-9-]{6,14})/);
+      if (lm) f.licenceNo = lm[1].replace(/-/g, ''); else if (f.ic) f.licenceNo = f.ic.replace(/-/g, '');
+    }
+    if (kind === 'passport' && !f.expiry) { var pd = dates(up).map(function (x) { return x.d; }).sort(); if (pd.length) f.expiry = pd[pd.length - 1]; }
+    return { fields: f, found: foundOf(f), kind: kind };
+  }
+  function foundOf(f) { var found = []; ['name', 'ic', 'passport', 'nationality', 'licenceNo', 'licenceExp'].forEach(function (k) { if (f[k]) found.push(k); }); return found; }
+
+  function read(src, kind, onProgress, opts) {
+    opts = opts || {};
+    var t0 = Date.now(), steps = kind === 'passport' ? 3 : 3, done = 0;
+    var step = function (p) { if (onProgress) onProgress(Math.min(1, p)); };
+    progressFn = function (p) { step(Math.min(.3, p * .3)); };
+    var tick = function () { done++; step(.32 + .66 * Math.min(1, done / steps)); };
+    var list = people(opts.known); if (list.length) learn(list.map(function (p) { return p.name; }));
+    var langs = kind === 'passport' ? [take('ocrb_int').then(function (it) { release('ocrb_int', it); })] : [];
+    return Promise.all([getWorker(), toCanvas(src)].concat(langs)).then(function (a) {
+      progressFn = null; step(.32);
+      var cv = a[1], all = [];
+      var p = kind === 'passport' ? readPassport(cv, tick, all) : kind === 'licence' ? readLicence(cv, tick, all) : readIC(cv, tick, all);
+      return p.then(function (f) {
+        var text = all.join('\n');
+        /* a passport photo given as an IC (or the other way round) */
+        if (kind !== 'passport' && !f.ic && !f.name) { var mz = mrzStrict(text); if (mz && mz.ok >= 2) { f = mz.fields; if (f.nameParts) f.name = title(f.nameParts.giv.concat(f.nameParts.sur).join(' ')); ['nameParts', 'noOk', 'dobOk', 'expOk', 'l1ok'].forEach(function (k) { delete f[k]; }); kind = 'passport'; } }
+        if (kind === 'ic' && f.ic) f.nationality = 'Malaysian';
+        var checked = f.mrzOk || 0; delete f.mrzOk; delete f.nameConf;
+        Object.keys(f).forEach(function (k) { if (!f[k]) delete f[k]; });
+        var m = match(f, list);
+        if (m) { f.nameRead = f.name; f.name = m.name; }
+        step(1);
+        return { fields: f, found: foundOf(f), kind: kind, match: m, text: text, confidence: 0, checked: checked, ms: Date.now() - t0 };
+      });
+    }, function (e) { progressFn = null; throw e; });
+  }
+  return { read: read, parse: parse, match: match, learn: learn, nameScore: nameScore, mrz: mrzStrict, ic: icFrom, prep: prep, pass: pass, worker: getWorker, toCanvas: toCanvas,
+    warm: function (kind) { getWorker().catch(function () {}); if (kind === 'passport') take('ocrb_int').then(function (it) { release('ocrb_int', it); }, function () {}); } };
 })();
 
 /* ---------------- PAYMENT SLIPS: read the amount, day, time, reference and bank from a slip or a banking app screenshot ----------------
@@ -349,14 +619,16 @@ var SlipRead = (function () {
           ['amount', 'date', 'time', 'ref', 'bank', 'from'].forEach(function (k) { if ((r[k] == null || r[k] === '') && r2[k] != null && r2[k] !== '') { r[k] = r2[k]; if (r.found.indexOf(k) < 0 && k !== 'from') r.found.push(k); } });
           return r;
         });
-      }).then(function (r) { return IdRead.pass(w, cv, 3).catch(function () {}).then(function () { r.text = texts.join('\n'); r.confidence = Math.round(conf); step(1); return r; }); });
+      }).then(function (r) { r.text = texts.join('\n'); r.confidence = Math.round(conf); step(1); return r; });
     });
   }
   return { read: read, parse: parse };
 })();
 
 var IdCrop = (function () {
-  var RATIO = { ic: 85.6 / 54, licence: 85.6 / 54, passport: 125 / 88 };
+  /* cards lie flat; a passport stands up: the open booklet, its photo page (with the two lines of <<<) at the bottom */
+  var RATIO = { ic: 85.6 / 54, licence: 85.6 / 54, passport: 125 / 176 };
+  var TIP = { ic: 'Fill the frame with the card, writing the right way up', licence: 'Fill the frame with the licence, writing the right way up', passport: 'Photo page at the bottom, its <<< lines in the box' };
   var KINDS = [['ic', 'IC / MyKad'], ['passport', 'Passport'], ['licence', 'Driving licence']];
   var LABEL = { name: 'name', ic: 'IC number', passport: 'passport number', nationality: 'nationality', licenceNo: 'licence number', licenceExp: 'licence expiry' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -374,7 +646,7 @@ var IdCrop = (function () {
     root.innerHTML =
       '<div class="idc2-top"><button type="button" class="idc2-ib" data-a="cancel" aria-label="Close">' + IC.x + '</button><div class="idc2-tt"><b>' + esc(o.title || 'Place the card in the frame') + '</b><small>Drag to move, pinch or scroll to zoom, two fingers to turn</small></div></div>' +
       '<div class="idc2-kinds">' + KINDS.map(function (k) { return '<button type="button" class="idc2-kind' + (k[0] === kind ? ' on' : '') + '" data-kind="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="idc2-stage"><img class="idc2-img" alt="" draggable="false"><div class="idc2-frame"><i></i><i></i><i></i><i></i><span class="idc2-g1"></span><span class="idc2-g2"></span></div><div class="idc2-tip">Fill the frame with the card, writing the right way up</div></div>' +
+      '<div class="idc2-stage"><img class="idc2-img" alt="" draggable="false"><div class="idc2-frame' + (kind === 'passport' ? ' pp' : '') + '"><i></i><i></i><i></i><i></i><span class="idc2-g1"></span><span class="idc2-g2"></span><span class="idc2-mrz"></span></div><div class="idc2-tip">' + TIP[kind] + '</div></div>' +
       '<div class="idc2-tools">' +
         '<button type="button" class="idc2-tool" data-a="rl" aria-label="Turn left">' + IC.rl + '<span>Turn left</span></button>' +
         '<button type="button" class="idc2-tool" data-a="rr" aria-label="Turn right">' + IC.rr + '<span>Turn right</span></button>' +
@@ -387,6 +659,7 @@ var IdCrop = (function () {
       '<div class="idc2-foot"><button type="button" class="idc2-btn o" data-a="cancel">Cancel</button><button type="button" class="idc2-btn c" data-a="done">' + IC.ok + (o.read === false ? 'Use this' : 'Use and read it') + '</button></div>';
     document.body.appendChild(root);
     requestAnimationFrame(function () { root.classList.add('in'); });
+    var tipEl = root.querySelector('.idc2-tip');
     var stage = root.querySelector('.idc2-stage'), img = root.querySelector('.idc2-img'), frame = root.querySelector('.idc2-frame'), zoomSl = root.querySelector('[data-sl="zoom"]'), tiltSl = root.querySelector('[data-sl="tilt"]'), deg = root.querySelector('.idc2-deg');
     var st = { s: 1, rot: 0, tx: 0, ty: 0, iw: 1, ih: 1, W: 1, H: 1, fw: 1, fh: 1, minS: .05, maxS: 8, base: 0, fine: 0, busy: false };
     function layout() {
@@ -469,13 +742,13 @@ var IdCrop = (function () {
     function finish(res) { close(); if (o.onDone) o.onDone(res); }
     function done() {
       if (st.busy) return;
-      var cv = crop(2000), small = document.createElement('canvas'); small.width = 1400; small.height = Math.round(cv.height * 1400 / cv.width); small.getContext('2d').drawImage(cv, 0, 0, small.width, small.height); var dataUrl = small.toDataURL('image/jpeg', .86);
+      var cv = crop(kind === 'passport' ? 1500 : 2000), small = document.createElement('canvas'); small.width = kind === 'passport' ? 1100 : 1400; small.height = Math.round(cv.height * small.width / cv.width); small.getContext('2d').drawImage(cv, 0, 0, small.width, small.height); var dataUrl = small.toDataURL('image/jpeg', .86);
       if (o.read === false) { finish({ dataUrl: dataUrl, kind: kind, fields: {}, found: [], text: '' }); return; }
       st.busy = true; root.classList.add('busy'); doneBtn.disabled = true;
-      readBox.hidden = false; readBox.innerHTML = '<div class="idc2-bar"><i style="width:4%"></i></div><span>Reading the card… the first time takes a few seconds</span>';
+      readBox.hidden = false; readBox.innerHTML = '<div class="idc2-bar"><i style="width:4%"></i></div><span>Reading the ' + (kind === 'passport' ? 'passport' : kind === 'licence' ? 'licence' : 'card') + '… the first time takes a few seconds</span>';
       var bar = readBox.querySelector('i');
-      IdRead.read(cv, kind, function (p) { bar.style.width = Math.max(4, Math.round(p * 100)) + '%'; }).then(function (r) {
-        var res = { dataUrl: dataUrl, kind: r.kind || kind, fields: r.fields, found: r.found, text: r.text, confidence: r.confidence };
+      IdRead.read(cv, kind, function (p) { bar.style.width = Math.max(4, Math.round(p * 100)) + '%'; }, { known: o.known }).then(function (r) {
+        var res = { dataUrl: dataUrl, kind: r.kind || kind, fields: r.fields, found: r.found, match: r.match || null, text: r.text, confidence: r.confidence };
         if (!r.found.length) {
           st.busy = false; root.classList.remove('busy'); doneBtn.disabled = false;
           readBox.innerHTML = '<b>Nothing could be read.</b><span>Zoom in so the card fills the frame and the writing is sharp, then try again. Or keep the photo and type the details.</span><div class="idc2-ra"><button type="button" class="idc2-btn o sm" data-a="keep">Keep the photo only</button></div>';
@@ -494,7 +767,7 @@ var IdCrop = (function () {
     function cancel() { if (st.busy) return; close(); if (o.onCancel) o.onCancel(); }
     root.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a],[data-kind]'); if (!b || st.busy) return;
-      if (b.hasAttribute('data-kind')) { kind = b.getAttribute('data-kind'); [].forEach.call(root.querySelectorAll('[data-kind]'), function (x) { x.classList.toggle('on', x === b); }); layout(); fill(); return; }
+      if (b.hasAttribute('data-kind')) { kind = b.getAttribute('data-kind'); [].forEach.call(root.querySelectorAll('[data-kind]'), function (x) { x.classList.toggle('on', x === b); }); frame.classList.toggle('pp', kind === 'passport'); tipEl.textContent = TIP[kind]; if (o.read !== false) IdRead.warm(kind); layout(); fill(); return; }
       var a = b.getAttribute('data-a');
       if (a === 'cancel') cancel();
       else if (a === 'done') done();
@@ -504,7 +777,7 @@ var IdCrop = (function () {
     });
     root.tabIndex = -1; setTimeout(function () { try { root.focus({ preventScroll: true }); } catch (e) {} }, 50);
     /* start loading the reader while they line up the card */
-    if (o.read !== false) setTimeout(function () { IdRead.warm(); }, 400);
+    if (o.read !== false) setTimeout(function () { IdRead.warm(kind); }, 400);
     return { close: close };
   }
   return { open: open, RATIO: RATIO };

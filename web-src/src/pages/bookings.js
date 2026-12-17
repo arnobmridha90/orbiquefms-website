@@ -740,7 +740,8 @@ function bkOpenBooking(code, prefill) {
   /* page 2: a photo placed in the frame, read in the browser, fills the customer */
   function idPhoto(slot, kind, file) {
     UI.readImage(file, { max: 2600 }).then(function (rd) {
-      IdCrop.open({ src: rd.dataUrl, kind: kind, title: slot === 'dl' ? 'Driving licence' : 'IC or passport', onDone: function (res) {
+      IdCrop.open({ src: rd.dataUrl, kind: kind, title: slot === 'dl' ? 'Driving licence' : 'IC or passport',
+        known: function () { return (D().people || []).map(function (q) { return { id: q.id, name: q.name, ic: q.ic, passport: q.passport, licenceNo: q.licenceNo }; }); }, onDone: function (res) {
         if (dr.closed) return;
         docs[slot] = { name: (slot === 'dl' ? 'Driving licence' : res.kind === 'passport' ? 'Passport' : 'IC front') + '.jpg', size: Math.round(res.dataUrl.length * .75), dataUrl: res.dataUrl, added: NOW() };
         dirty = true; mountDocs();
@@ -753,6 +754,15 @@ function bkOpenBooking(code, prefill) {
         var out = dr.body.querySelector('#bkx-idres');
         if (Object.keys(pt).length) { setFold(false); applyPatch(pt); if (out) out.innerHTML = UI.alert('Filled from the photo: ' + (check.filled || 'details') + '. Check them before you go on.', 'ok'); }
         else if (out) out.innerHTML = UI.alert(res.found && res.found.length ? 'The photo was read, nothing new to fill in.' : 'The photo is saved, but nothing could be read. Type the details.', 'warn');
+        /* the card belongs to a customer we know: offer their record, or warn when another customer is chosen */
+        var mt = res.match && byId(D().people, res.match.id);
+        if (out && mt) {
+          var how = res.match.by === 'name' ? 'the name' : res.match.by === 'passport' ? 'the passport number' : res.match.by === 'licence' ? 'the licence number' : 'the IC number';
+          var mh = p && p.id === mt.id ? UI.alert('The card matches ' + esc(mt.name) + '\'s record (' + how + ').', 'ok', { html: true })
+            : UI.alert('<b>' + esc(mt.name) + (p ? '</b> owns this card, not ' + esc(p.name) + ' (' : ' is already a customer</b> (') + how + ' matches). <div class="row wrap gap6 bkx-cpb">' + UI.btn(p ? 'Use ' + mt.name + ' instead' : 'Use their details', { kind: 'tonal', size: 'sm', attrs: { 'data-bkx-idm': mt.id } }) + '</div>', p ? 'warn' : 'pri', { html: true, icon: 'users' });
+          out.insertAdjacentHTML('beforeend', mh);
+          var ub = out.querySelector('[data-bkx-idm]'); if (ub) ub.onclick = function () { if (custCtl) custCtl.set(mt.id); else pickCustomer(mt); ub.disabled = true; };
+        }
       } });
     }, function () { UI.toast('That picture could not be opened.', { tone: 'warn' }); });
   }
