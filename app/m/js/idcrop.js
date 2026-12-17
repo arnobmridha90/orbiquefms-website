@@ -7,7 +7,8 @@
      result = {dataUrl (the cropped JPEG), kind, fields: {name, ic, passport, nationality, licenceNo, licenceExp (YYYY-MM-DD),
        dob, expiry, sex}, found: ['name', ...], match: {id, name, by: 'ic'|'passport'|'licence'|'name', score} or null, text, note}
    IdRead.read(canvasOrDataUrl, kind, onProgress(0..1), {known}) -> Promise<{fields, found, match, text, confidence, checked, ms}>
-     (Tesseract, loaded on first use from /m/js/vendor/tesseract/, nothing is sent anywhere)
+     (PaddleOCR first (js/paddle.js, /m/js/vendor/paddle/), then Tesseract from /m/js/vendor/tesseract/ when needed; loaded on first use,
+     nothing is sent anywhere)
    known: the company's people [{id, name, ic, passport, licenceNo}] (customers, names on bookings). The name and number read
      are matched against them: a number that agrees, or a name close enough to one person only, gives result.match, and the
      name is then spelt as it is on that person's record. Their name words also teach the reader how names are spelt.
@@ -349,7 +350,27 @@ var IdRead = (function () {
         if (m && m.score >= .85 && (!best || m.score > best.score)) best = m;
       });
     });
-    return best;
+    if (best) return best;
+    /* names read with the spaces lost (PETHINAIDUAL GENGANAIDU): letters only, whole name or the customer's name inside the line */
+    var sq = []; ls.forEach(function (l, i) { var a = l.replace(/[^A-Z]/g, ''); if (a.length >= 6) sq.push(a); if (ls[i + 1]) { var b2 = a + ls[i + 1].replace(/[^A-Z]/g, ''); if (b2.length >= 8) sq.push(b2); } });
+    if (!sq.length) return null;
+    var hits = [];
+    list.forEach(function (p) {
+      if (!p || !p.name) return; var c = String(p.name).toUpperCase().replace(/[^A-Z]/g, ''); if (c.length < 8) return;
+      var bs = 0;
+      sq.forEach(function (x) {
+        var v = 0, mx = Math.max(x.length, c.length);
+        if (Math.abs(x.length - c.length) <= mx * .2) { var d = lev(x, c, Math.ceil(mx * .15)); if (d <= mx * .15) v = 1 - d / mx; }
+        if (!v && x.length > c.length && x.indexOf(c) >= 0) v = .88;
+        if (v > bs) bs = v;
+      });
+      if (bs >= .85) hits.push({ id: p.id, name: p.name, by: 'name', score: bs, nameScore: bs, key: nameKey(p.name) });
+    });
+    if (!hits.length) return null;
+    hits.sort(function (a, b) { return b.score - a.score; });
+    var top = hits[0], rival = hits.filter(function (h) { return h.key !== top.key; })[0];
+    if (rival && rival.score > top.score - .05) return null;
+    delete top.key; return top;
   }
   function ham(a, b) { if (a.length !== b.length) return 99; var d = 0; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; }
   function nameKey(n) { return nameToks(n).sort().join(' '); }
@@ -698,8 +719,17 @@ var IdRead = (function () {
           got.forEach(function (a) { got.forEach(function (b) { if (a !== b && (a.ic || a.passport) && b.name) tries.push({ ic: a.ic, passport: a.passport, licenceNo: a.licenceNo, name: b.name }); }); });
           tries.forEach(function (f, i) { var x = match(f, list); if (x && (!m || (x.by !== 'name') > (m.by !== 'name') || ((x.by !== 'name') === (m.by !== 'name') && x.score > m.score))) { m = x; pick = f; } });
         }
-        if (!m && list.length && texts.length) { m = textMatch(texts.join('\n'), list); if (m) m.by = m.by === 'name' ? 'text' : m.by; }
+        if (!m && list.length && texts.length) m = textMatch(texts.join('\n'), list);
         var top = null; got.forEach(function (f) { if (!top || worth(f, kind) > worth(top, kind)) top = f; });
+        /* a match by name only, while the card's own number (checked) is not that person's number: another person with a similar name */
+        if (m && m.by === 'name') {
+          var rec = list.filter(function (x) { return x && x.id === m.id; })[0] || {}, clash = false;
+          got.forEach(function (f) {
+            if (f.passport && f.mrzOk >= 1 && alnum(rec.passport).length >= 6 && ham(alnum(rec.passport), alnum(f.passport)) > 1) clash = true;
+            if (f.ic && alnum(rec.ic).length === 12 && ham(alnum(rec.ic), alnum(f.ic)) > 2) clash = true;
+          });
+          if (clash) m = null;
+        }
         if (!pick) pick = top; else if (got.indexOf(pick) < 0) pick = Object.assign({}, top, pick);
         return { f: pick || {}, m: m };
       };
@@ -714,7 +744,26 @@ var IdRead = (function () {
       };
       var run = function (c, alt) { var a2 = []; return readKind(c, kind, tick, a2, alt).then(function (f) { got.push(f); texts.push(a2.join('\n')); }, function () {}); };
       var located = null;
-      p = run(cv, false).then(function () {
+      /* first PaddleOCR on the whole picture (it finds the writing itself, turned or small); Tesseract only when that is not enough */
+      var paddle = function () {
+        if (!window.PaddleRead || opts.paddle === false) return Promise.resolve();
+        var go = function (c, turns) {
+          return window.PaddleRead.lines(c).then(function (ls) {
+            if (!ls) return;
+            if (ls.tall > ls.n && turns.length) return go(turn(c, turns[0]), turns.slice(1)).then(function (r) { return r || ls; });
+            return ls;
+          });
+        };
+        return go(cv, [90]).then(function (ls) {
+          if (!ls || !ls.length) return;
+          var text = ls.map(function (l) { return l.text; }).join('\n').replace(/[くく〈＜‹«]/g, '<').replace(/（/g, '(').replace(/）/g, ')').replace(/[：]/g, ':').replace(/[，]/g, ',');
+          tick(); texts.push(text);
+          var r = parse(text, kind), f = r.fields;
+          if (kind === 'passport') { var mz = mrzStrict(text); if (mz) { f.mrzOk = mz.ok; if (mz.fields.nameParts) f.name = title(mz.fields.nameParts.giv.concat(mz.fields.nameParts.sur).join(' ')); } }
+          got.push(f);
+        }, function () {});
+      };
+      p = paddle().then(function () { if (!got.length || !enough()) return run(cv, false); }).then(function () {
         if (enough() || opts.locate === false) return;
         return locate(cv, kind).then(function (L) { located = L; if (L) return run(L.cv, false); }, function () {});
       }).then(function () {
@@ -740,7 +789,7 @@ var IdRead = (function () {
     }, function (e) { progressFn = null; throw e; });
   }
   return { read: read, locate: locate, textMatch: textMatch, icRaw: icRaw, parse: parse, match: match, learn: learn, nameScore: nameScore, mrz: mrzStrict, ic: icFrom, prep: prep, pass: pass, setInk: function (v) { INK = v; }, opts: OPT, worker: getWorker, toCanvas: toCanvas,
-    warm: function (kind) { getWorker().catch(function () {}); if (kind === 'passport') take('ocrb_int').then(function (it) { release('ocrb_int', it); }, function () {}); } };
+    warm: function (kind) { if (window.PaddleRead) window.PaddleRead.ready(); getWorker().catch(function () {}); if (kind === 'passport') take('ocrb_int').then(function (it) { release('ocrb_int', it); }, function () {}); } };
 })();
 
 /* ---------------- PAYMENT SLIPS: read the amount, day, time, reference and bank from a slip or a banking app screenshot ----------------
