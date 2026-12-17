@@ -13,3 +13,9 @@
 .hub-back{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 2px;margin:0 0 6px;color:var(--primary);font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:32px}
 .hub-back:hover{text-decoration:underline}
 .hub-back i{font-size:18px}
+/* the tabs above a merged money page (Money in and out, Staff cash, Payments due) */
+.txg{margin:0 0 14px}
+.txg:empty{display:none}
+.txg-tabs{border-bottom:1px solid var(--divider);overflow-x:auto;scrollbar-width:none}
+.txg-tabs::-webkit-scrollbar{display:none}
+.txg-tabs .tab{white-space:nowrap}

@@ -9,16 +9,39 @@ function moreBadges() {
   return out;
 }
 /* Transactions (Arnob, 16 Dec 2026): cash and bank-ins, staff money, instalments, expenses and deposits in one place.
-   [href, icon, label, line under it, shown, badge, badge tone] */
+   17 Dec 2026: merged into three groups (TX_GROUPS); each screen of a group shows tabs for the others (txStrip).
+   [href, icon, label, line under it, shown, badge, badge tone, group, tab label] */
 var TX_ROWS = function (bd) {
+  var staffAll = can('expenses.staff_reports_all');
   return [
-    ['#cash', 'bank', 'Cash and bank-ins', 'Who holds cash, bank in cash', can('billing.manage_cash') || can('expenses.add') || can('expenses.staff_reports_all')],
-    ['#mymoney', 'cash', can('expenses.staff_reports_all') ? 'Staff money' : 'My money', 'Balance at hand, income and expenses', can('expenses.view') || can('expenses.add')],
-    ['#instalments', 'cal', 'Instalments', 'Car loans due and paid', can('cars.see_instalment')],
-    ['#expenses', 'tag', 'Expenses', can('expenses.view_all') ? 'Everything the business spent' : 'What you recorded', can('expenses.view') || can('expenses.add')],
-    ['#deposits', 'shield', 'Deposits', 'Adjustments and refunds', can('deposits.view'), bd.dep, 'amber'],
-    ['#summons', 'file', 'Summons', 'Traffic fines and who pays them', can('summons.view')]];
+    ['#expenses', 'tag', 'Expenses', can('expenses.view_all') ? 'Everything the business spent' : 'What you recorded', can('expenses.view') || can('expenses.add'), 0, '', 'inout', 'Expenses'],
+    ['#mymoney', 'cash', staffAll ? 'Staff money' : 'My money', 'Balance at hand, income and expenses', can('expenses.view') || can('expenses.add'), 0, '', 'staff', staffAll ? 'Staff money' : 'My money'],
+    ['#cash', 'bank', 'Cash and bank-ins', 'Who holds cash, bank in cash', can('billing.manage_cash') || can('expenses.add') || staffAll, 0, '', 'staff', 'Cash and bank-ins'],
+    ['#instalments', 'cal', 'Instalments', 'Car loans due and paid', can('cars.see_instalment'), 0, '', 'due', 'Instalments'],
+    ['#deposits', 'shield', 'Deposits', 'Adjustments and refunds', can('deposits.view'), bd.dep, 'amber', 'due', 'Deposits'],
+    ['#summons', 'file', 'Summons', 'Traffic fines and who pays them', can('summons.view'), 0, '', 'due', 'Summons']];
 };
+var TX_GROUPS = [['inout', 'swap', 'Money in and out', 'Record money in or out, and expenses'],
+  ['staff', 'cash', 'Staff cash', 'What each person holds, and banking it in'],
+  ['due', 'cal', 'Payments due', 'Car instalments, deposits and summons']];
+/* the groups this person can open: [{id, icon, label, line, rows, rec (may record money in or out), badge}] */
+function txGroups(bd) {
+  var rows = TX_ROWS(bd || { dep: 0 }).filter(function (x) { return x[4]; }), rec = typeof txKinds === 'function' && txKinds().length > 0;
+  return TX_GROUPS.map(function (g) {
+    var rs = rows.filter(function (x) { return x[7] === g[0]; });
+    return { id: g[0], icon: g[1], label: g[2], line: g[3], rows: rs, rec: g[0] === 'inout' && rec, badge: rs.reduce(function (a, x) { return a + (x[5] || 0); }, 0) };
+  }).filter(function (g) { return g.rows.length || g.rec; });
+}
+/* tabs under the top bar of a merged money screen; '' on any other screen */
+function txStrip(r) {
+  if (r.a) return '';
+  var g = txGroups(moreBadges()).filter(function (x) { return x.rows.some(function (y) { return y[0] === '#' + r.name; }); })[0];
+  if (!g || g.rows.length + (g.rec ? 1 : 0) < 2) return '';
+  return '<div class="txg" role="tablist" aria-label="' + esc(g.label) + '">' + (g.rec ? '<button type="button" class="txg-t" onclick="Transactions()">' + I('plus', 2.2) + 'Record</button>' : '') + g.rows.map(function (x) {
+    var on = x[0] === '#' + r.name;
+    return '<a class="txg-t' + (on ? ' on' : '') + '" role="tab" aria-selected="' + on + '" href="' + x[0] + '" onclick="history.replaceState(history.state,\'\',\'' + x[0] + '\');render(true);return false">' + esc(x[8]) + (x[5] ? '<i class="txg-n">' + (x[5] > 99 ? '99+' : x[5]) + '</i>' : '') + '</a>';
+  }).join('') + '</div>';
+}
 /* Documents (Arnob, 16 Dec 2026): quotations, reports and invoices in one place. Same shape as TX_ROWS. */
 var DOC_ROWS = function () {
   return [
@@ -35,7 +58,7 @@ var MORE_GROUPS = function (bd) {
       ['#calendar', 'grid', 'Calendar', can('bookings.view')]]],
     ['Money', [
       ['#money', 'chart', 'Money', can('bookings.see_revenue') || can('billing.view')],
-      ['#transactions', 'swap', 'Transactions', TX_ROWS(bd).some(function (x) { return x[4]; }) || (typeof txKinds === 'function' && txKinds().length > 0), bd.dep, 'amber'],
+      ['#transactions', 'swap', 'Transactions', txGroups(bd).length > 0, bd.dep, 'amber'],
       ['#documents', 'file', 'Documents', DOC_ROWS().some(function (x) { return x[4]; })]]],
     ['Fleet', [
       ['#cars', 'car', 'Cars', can('cars.view')],
@@ -56,10 +79,13 @@ function hubList(title, rows, empty, top) {
   return { html: html };
 }
 VIEWS.transactions = function () {
-  var rows = TX_ROWS(moreBadges()).filter(function (x) { return x[4]; });
-  /* Record money in or out: the same steps as the + button on this page */
-  var rec = typeof txKinds === 'function' && txKinds().length ? '<button class="row" type="button" onclick="Transactions()">' + I('swap') + '<div class="grow"><div class="t1">Record money in or out</div><div class="t2">Payment, staff income, expense, deposit refund or bank-in</div></div>' + CHEV + '</button>' : '';
-  return hubList('Transactions', rows, 'You have no access to money pages. Ask an owner to switch it on in Team.', rec);
+  /* three choices (17 Dec 2026): each opens its first screen, which has tabs for the rest; Money in and out with only
+     recording allowed opens the same steps as the + button */
+  var rows = txGroups(moreBadges()).map(function (g) {
+    var href = g.rows.length ? g.rows[0][0] : 'javascript:Transactions()';
+    return [href, g.icon, g.label, g.line, true, g.badge, 'amber'];
+  });
+  return hubList('Transactions', rows, 'You have no access to money pages. Ask an owner to switch it on in Team.');
 };
 VIEWS.documents = function () {
   return hubList('Documents', DOC_ROWS().filter(function (x) { return x[4]; }), 'You have no access to documents. Ask an owner to switch it on in Team.');
