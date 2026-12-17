@@ -6,7 +6,7 @@
    Everything goes through the 'book' function (supabase/functions/book), which finds the booking by the link only. */
 (function () {
   'use strict';
-  var CFG = window.FMS_CONFIG || {}, TZ = 'Asia/Kuala_Lumpur';
+  var CFG = window.FMS_CONFIG || {}, TZ = 'Asia/Kuala_Lumpur';   /* replaced by the company's time zone when the booking arrives */
   var app = document.getElementById('app');
   /* phones that open the link as a desktop site (some in-app browsers) lay the page out 980 px wide: scale it back up */
   (function () {
@@ -455,7 +455,7 @@
   if (!CFG.url) { center('<h1>Something went wrong</h1><p>Please try again in a minute.</p>'); return; }
   center('<div class="bk-spin"></div><p>Opening…</p>');
   api({ op: 'get' }).then(function (d) {
-    D = d; colours();
+    D = d; if (d.company && d.company.tz) { try { new Intl.DateTimeFormat('en-GB', { timeZone: d.company.tz }); TZ = d.company.tz; } catch (e) { } } colours();   /* times in the company's own time zone */
     if (KIND === 'form' && D.customer.nationality && !/malaysia/i.test(D.customer.nationality)) S.idType = 'pp';
     if (KIND === 'agent' && navigator.geolocation) navigator.geolocation.getCurrentPosition(function (p) { S.gps = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }; if (!S.busy) draw(); }, function () {}, { enableHighAccuracy: true, timeout: 15000 });
     draw();

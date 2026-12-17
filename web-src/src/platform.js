@@ -63,6 +63,7 @@ function pfModal(ops) {
     return '<div class="ov" role="dialog" aria-modal="true"><div class="dlg"><div class="dlg-h"><div class="grow"><h2>Add a company</h2><p>A new private company and its owner\'s sign-in</p></div><button type="button" class="ib" data-a="close" aria-label="Close">' + i('x') + '</button></div><div class="dlg-b">' +
       '<div class="pm-f"><label for="pa-co">Company name</label><input id="pa-co" value="' + esc(r.co || '') + '"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="pm-f"><label for="pa-on">Owner\'s name</label><input id="pa-on" value="' + esc(r.who || '') + '"></div><div class="pm-f"><label for="pa-oe">Owner\'s email</label><input id="pa-oe" type="email" value="' + esc(r.email || '') + '"></div></div>' +
       '<div class="pm-f"><label for="pa-pl">Plan</label><select id="pa-pl">' + PLANS.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('') + '</select></div>' +
+      (window.fmsTz ? (function () { var sg = fmsTz.suggest(); return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="pm-f"><label for="pa-cc">Location (country)</label><select id="pa-cc" onchange="document.getElementById(\'pa-tz\').innerHTML=fmsTz.zoneOptions(this.value,\'\')">' + fmsTz.countryOptions(sg.country) + '</select></div><div class="pm-f"><label for="pa-tz">Time zone</label><select id="pa-tz">' + fmsTz.zoneOptions(sg.country, sg.tz) + '</select></div></div><div style="font-size:12.5px;color:var(--o-muted);margin:-4px 0 10px">Every booking time of this company is in this time zone, wherever its staff are.</div>'; })() : '') +
       '<div style="font-size:12.5px;color:var(--o-muted);line-height:1.5">Orbique copies the template system for them: the same dashboard, booking form, agreement and website designs. They upload their logo and the colours are picked from it.</div></div>' +
       '<div class="dlg-f"><button type="button" class="pm-btn" data-a="close">Cancel</button><button type="button" class="pm-btn pri" data-a="pfcreate" data-v="' + esc(m.ref) + '">Create company</button></div></div></div>';
   }
@@ -78,11 +79,13 @@ A.pfplan = function (v) { var el = document.getElementById('pf-plan'); S.pf.plan
 A.pfpause = function (v) { var o = pfCompanies().filter(function (x) { return x.id === v; })[0]; var nx = o.status === 'paused' ? 'active' : 'paused'; S.pf.status[v] = nx; var ex = S.pf.extra.filter(function (x) { return x.id === v; })[0]; if (ex) ex.status = nx; S.modal = null; render(); toast(o.name + (nx === 'paused' ? ' is paused' : ' is active again')); };
 A.pfreq = function (v) { var p = v.split(':'); S.pf.reqs[+p[0]].status = p[1]; render(); };
 A.pfcreate = function (v) {
+  var tzEl = document.getElementById('pa-tz'), ccEl = document.getElementById('pa-cc'), tz = tzEl ? tzEl.value : '', cc = ccEl ? ccEl.value : '';
+  if (tzEl && !tz) { toast('Choose the company\'s time zone.'); return; }
   var co = (document.getElementById('pa-co').value || '').trim(), em = (document.getElementById('pa-oe').value || '').trim(), pl = document.getElementById('pa-pl').value;
   if (!co) { toast('Enter the company name.'); return; }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast('Enter a valid email address for the owner.'); return; }
   var hue = (co.length * 47) % 360, col = 'hsl(' + hue + ' 55% 38%)';
-  S.pf.extra.push({ id: 'x' + S.pf.extra.length, name: co, owner: em, plan: pl, status: 'active', cars: 0, bookings: 0, staff: 1, created: '2026-10-19', last: 'No activity yet', setup: 'demo', mark: initialMark(co[0].toUpperCase(), col, '#FFFFFF'), slug: co.toLowerCase().replace(/[^a-z]/g, '').slice(0, 12) });
+  S.pf.extra.push({ id: 'x' + S.pf.extra.length, name: co, owner: em, plan: pl, status: 'active', cars: 0, bookings: 0, staff: 1, created: '2026-10-19', last: 'No activity yet', setup: 'demo', timeZone: tz, locationCountry: cc, mark: initialMark(co[0].toUpperCase(), col, '#FFFFFF'), slug: co.toLowerCase().replace(/[^a-z]/g, '').slice(0, 12) });
   if (v !== '' && S.pf.reqs[+v]) S.pf.reqs[+v].status = 'handled';
   S.modal = null; S.pf.tab = 'companies'; render(); toast(co + ' is ready. The sign-in details are ready to send on WhatsApp.');
 };

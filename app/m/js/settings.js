@@ -19,6 +19,8 @@ VIEWS.settings = function () {
     (owner ? '' : '<div class="banner blue">' + I('lock') + '<div>Company settings are read only for you. The owner can change them. Your own start tab and PIN are at the bottom.</div></div>') +
 
     stSec('Company', 'company') + '<div class="card st-card">' + stRow('Name', esc(b.name)) + stRow('Phone', esc(b.phone || '')) + stRow('Registration no.', esc(b.regNo || '')) + stRow('Email', esc(b.email || '')) + stRow('Address', esc(b.address || '')) + '</div>' +
+    stSec('Location and time zone', 'tz') + '<div class="card st-card">' + stRow('Location', esc(stTzCountry() || 'Not chosen')) + stRow('Time zone', esc(stTzLabel())) + '</div>' +
+    '<p class="small muted st-lead">Every booking time is in this time zone, wherever staff open the app. A booking picked for 12:00 stays 12:00 here, also on a phone in another country.</p>' +
     stSec('Bank details', 'bank', 'billing') + '<div class="card st-card">' + stRow('Bank', esc(bank.name || '')) + stRow('Account name', esc(bank.accName || '')) + stRow('Account no.', '<span class="num">' + esc(bank.accNo || '') + '</span>') + '</div>' +
 
     stSec('Our locations', '', '', owner ? '<button type="button" class="st-edit" id="stAddLoc">' + I('plus') + 'Add</button>' : '') + '<div class="list">' + locs.map(function (l) {
@@ -55,7 +57,7 @@ VIEWS.settings = function () {
     '<div class="btnrow">' + (S.prefs.pin ? '<button type="button" class="btn ghost sm" id="stPin">Change PIN</button><button type="button" class="btn ghost sm" id="stPinOff">Remove PIN</button>' : '<button type="button" class="btn ghost sm" id="stPin">' + I('lock') + 'Set a PIN</button>') + '</div></div>' +
     '<p class="demo-note">Changes save on this phone and show across the app at once.</p></main>';
   return { html: html, keepScroll: true, after: function () {
-    $$('[data-st]').forEach(function (el) { el.onclick = function () { ({ company: stCompany, bank: stBank, fees: stFees })[el.dataset.st](); }; });
+    $$('[data-st]').forEach(function (el) { el.onclick = function () { ({ company: stCompany, tz: stTz, bank: stBank, fees: stFees })[el.dataset.st](); }; });
     $$('[data-loc]').forEach(function (el) { el.onclick = function () { stLocation(el.dataset.loc); }; });
     $$('[data-place]').forEach(function (el) { el.onclick = function () { stPlace(el.dataset.place); }; });
     $$('[data-pkg]').forEach(function (el) { el.onclick = function () { stPackage(el.dataset.pkg); }; });
@@ -105,6 +107,30 @@ function stCompany() {
   var s = S.settings;
   stForm('Company details', 'Shown on agreements, invoices and messages', [{ k: 'name', label: 'Company name', v: B().name, req: true }, { k: 'phone', label: 'Phone', v: s.phone, type: 'tel' }, { k: 'regNo', label: 'Registration no.', v: s.regNo }, { k: 'email', label: 'Email', v: s.email, type: 'email' }, { k: 'address', label: 'Address', v: s.address }],
     function (v) { var ch = stDiff({ name: B().name, phone: s.phone, regNo: s.regNo, email: s.email, address: s.address }, v, { regNo: 'registration no.' }); if (!Object.keys(ch).length) return; Object.assign(s, v); stSave('Company details changed', ch); say('Company details saved'); });
+}
+/* Location and time zone: every date and time in the app follows the company's zone (tz.js) */
+function stTzCountry() { var c = S.settings.locationCountry || (S.settings.timeZone && window.fmsTz ? fmsTz.countryOf(S.settings.timeZone) : ''); return c && window.fmsTz ? fmsTz.countryName(c) : ''; }
+function stTzLabel() { if (!window.fmsTz) return ''; return S.settings.timeZone ? fmsTz.label(S.settings.timeZone) : 'Not chosen (this phone’s ' + fmsTz.label(fmsTz.device()) + ')'; }
+function stTz() {
+  var s = S.settings, sg = fmsTz.suggest(), cc = s.locationCountry || (s.timeZone ? fmsTz.countryOf(s.timeZone) : sg.country), tz = s.timeZone || (cc === sg.country ? sg.tz : '');
+  sheet(sheetHead('Location and time zone', 'Every booking time is in this time zone, wherever staff are') +
+    '<label class="field"><span>Location (country)</span><select class="inp" id="sttzC">' + fmsTz.countryOptions(cc) + '</select></label>' +
+    '<label class="field"><span>Time zone</span><select class="inp" id="sttzZ">' + fmsTz.zoneOptions(cc, tz) + '</select><span class="hint" id="sttzH"></span><span class="err" id="sttzE"></span></label>' +
+    '<div class="sheet-foot"><button type="button" class="btn" id="sttzSave">Save</button></div>', function (sh) {
+      var cS = $('#sttzC', sh), zS = $('#sttzZ', sh), h = $('#sttzH', sh);
+      var hint = function () { var z = zS.value; if (!z) { h.textContent = ''; return; } var d = new Date(), o = fmsTz.offsetIn(z, d.getTime()), t = new Date(d.getTime() + o * 6e4); h.textContent = 'Time there now: ' + String(t.getUTCHours()).padStart(2, '0') + ':' + String(t.getUTCMinutes()).padStart(2, '0'); };
+      cS.onchange = function () { zS.innerHTML = fmsTz.zoneOptions(cS.value, ''); hint(); };
+      zS.onchange = hint; hint();
+      $('#sttzSave', sh).onclick = function () {
+        var c = cS.value, z = zS.value;
+        if (!c || !z) { $('#sttzE', sh).textContent = 'Choose the country and the time zone'; return; }
+        var ch = stDiff({ location: s.locationCountry ? fmsTz.countryName(s.locationCountry) : '', timeZone: s.timeZone ? fmsTz.label(s.timeZone) : '' }, { location: fmsTz.countryName(c), timeZone: fmsTz.label(z) }, { timeZone: 'time zone' });
+        closeSheet();
+        if (!Object.keys(ch).length) return;
+        s.locationCountry = c; s.timeZone = z; fmsTz.set(z);
+        stSave('Location and time zone changed', ch); say('Time zone saved: ' + fmsTz.label(z)); render(false, true);
+      };
+    });
 }
 function stBank() {
   var bk0 = S.settings.bank || {};
