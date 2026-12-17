@@ -17,6 +17,17 @@ document.addEventListener('click', function (e) {
   if (location.hash === '#bookings') setTimeout(function () { if (route().name === 'bookings') render(false); }, 0);
 }, true);
 
+/* Arnob 17 Dec: a booking in the list opens only on a double tap. The first tap marks the card, a second tap on the same card within 0.5 s opens it. */
+var _bkTap = { el: null, t: 0 };
+document.addEventListener('click', function (e) {
+  var a = e.target && e.target.closest && e.target.closest('#bklist a.bk2'); if (!a) return;
+  e.preventDefault();
+  var now = Date.now();
+  if (_bkTap.el === a && now - _bkTap.t < 500) { _bkTap = { el: null, t: 0 }; location.hash = a.getAttribute('href'); return; }
+  $$('#bklist a.bk2.tap1').forEach(function (x) { x.classList.remove('tap1'); });
+  a.classList.add('tap1'); _bkTap = { el: a, t: now };
+  try { if (!sessionStorage.getItem('fms.bkTapHint')) { sessionStorage.setItem('fms.bkTapHint', '1'); say('Double-tap a booking to open it'); } } catch (x) {}
+}, true);
 function bkWhen(d) { return dLong(d) + ' ' + hm(d); }
 function bkWhenNw(d) { return '<span class="nowrap">' + dLong(d) + '</span> <span class="nowrap">' + hm(d) + '</span>'; }
 var BK_CHIPS = [

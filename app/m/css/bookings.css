@@ -164,3 +164,7 @@
 .sc-body .bk-amts .bk-money { justify-content: flex-start; }
 .bk-amts .bk-parts { min-width: 0; }
 .bk-amts .bk-part { min-width: 0; flex: 0 1 auto; }
+
+/* double tap opens a booking: no double-tap zoom, first tap marks the card */
+#bklist a.bk2 { touch-action: manipulation; }
+#bklist a.bk2.tap1 { box-shadow: 0 0 0 2px var(--accent, #2563eb); }

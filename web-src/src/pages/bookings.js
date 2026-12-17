@@ -88,6 +88,7 @@ var BK_STEPS = [['car', 'Car and dates'], ['user', 'Customer'], ['calculator', '
 function bkStepsHtml(n) {
   return '<ol class="bkx-steps" aria-label="New booking pages">' + BK_STEPS.map(function (s, k) { var m = k + 1; return '<li class="' + (m === n ? 'on' : m < n ? 'done' : '') + '"><button type="button" data-bkx-step="' + m + '"' + (m === n ? ' aria-current="step"' : '') + '><span class="bkx-stn">' + (m < n ? i('check') : m) + '</span><span class="bkx-stl">' + s[1] + '</span></button></li>'; }).join('') + '</ol>';
 }
+var bkTap = { code: null, t: 0 };
 function bkIsPhone() { return !!(window.matchMedia && window.matchMedia('(max-width: 760px)').matches); }
 
 /* ---------------- invoices and receipts of a booking ---------------- */
@@ -1324,7 +1325,14 @@ PAGES['bookings'] = {
         return '<span class="bkx-tip" title="' + (one ? '' : 'Tick only one booking to ' + (ed ? 'edit' : 'view') + ' it.') + '">' + UI.btn(ed ? 'Edit' : 'View', { kind: 'o', size: 'sm', icon: ed ? 'pencil' : 'eye', disabled: !one, attrs: { 'data-act': 'edit' } }) + '</span>' +
           (can2('bookings.delete') ? UI.btn(keys.length > 1 ? 'Delete ' + keys.length : 'Delete', { kind: 'err', size: 'sm', icon: 'trash', attrs: { 'data-act': 'delete' } }) : '');
       },
-      onRowClick: function (x) { bkOpenBooking(x.code); }, /* one tap opens the booking, on the phone too (was a summary pop-up first) */
+      onRowClick: function (x, ev) { /* Arnob 17 Dec: a booking opens only on a double click / double tap (Enter on a focused row still opens it) */
+        if (ev && ev.type === 'keydown') { bkOpenBooking(x.code); return; }
+        var now = Date.now(), row = ev && ev.target && ev.target.closest ? ev.target.closest('tr[data-k],.ui-card[data-k]') : null;
+        if (bkTap.code === x.code && now - bkTap.t < 500) { bkTap = { code: null, t: 0 }; if (row) row.classList.remove('bkx-tap1'); bkOpenBooking(x.code); return; }
+        root.querySelectorAll('.bkx-tap1').forEach(function (r) { r.classList.remove('bkx-tap1'); }); if (row) row.classList.add('bkx-tap1');
+        bkTap = { code: x.code, t: now };
+        try { if (!sessionStorage.getItem('fms.bkTapHint')) { sessionStorage.setItem('fms.bkTapHint', '1'); UI.toast(bkIsPhone() ? 'Double-tap a booking to open it' : 'Double-click a booking to open it'); } } catch (e2) {}
+      },
       empty: { icon: 'calendar-off', title: 'No bookings match', text: 'Clear the search or the filters.' },
       card: function (x) {
         var m = bkMoney(x);
