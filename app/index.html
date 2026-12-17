@@ -2231,7 +2231,7 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 /* a bar too short for its text: the name runs past the bar as a pill of the same colour */
 .pg-calendar .cl-ev.narrow{overflow:visible;text-overflow:clip}
 .pg-calendar .cl-ev.narrow .cl-ex{display:none}
-.pg-calendar .cl-ev.narrow .cl-et{display:inline-block;background:inherit;border-radius:0 5px 5px 0;padding:0 8px 0 0;margin-right:-8px;line-height:26px;position:relative}
+.pg-calendar .cl-ev.narrow .cl-et{display:inline-block;width:max-content;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;box-sizing:border-box;background:inherit;border-radius:0 5px 5px 0;padding:0 8px 0 0;margin-right:-8px;line-height:26px;position:relative}
 .pg-calendar .cl-ev.narrow:hover,.pg-calendar .cl-ev.narrow:focus-visible{z-index:4}
 /* drag a car by its name to reorder */
 .pg-calendar .cl-car{user-select:none;-webkit-user-select:none}
@@ -14053,7 +14053,27 @@ function clSortCars(list) {
    same colour; a long bar that starts before the dates in view slides its name into view (clStick, on scroll) */
 function clFitLabels(wrap) {
   if (!wrap) return;
-  [].forEach.call(wrap.querySelectorAll('.cl-ev'), function (b) { if (b.scrollWidth > b.clientWidth + 1 && b.clientWidth < 170) b.classList.add('narrow'); });
+  [].forEach.call(wrap.querySelectorAll('.cl-track'), function (t) {
+    var bars = [].slice.call(t.querySelectorAll('.cl-ev'));
+    bars.forEach(function (b) {
+      if (!(b.scrollWidth > b.clientWidth + 1 && b.clientWidth < 170)) return;
+      /* the pill may only run into empty space: stop it before the next bar in the same lane (or the row's end) */
+      var L = b.offsetLeft, R = L + b.offsetWidth, T = b.offsetTop, B = T + b.offsetHeight, stop = t.scrollWidth;
+      bars.forEach(function (o) {
+        if (o === b) return;
+        var oT = o.offsetTop, oB = oT + o.offsetHeight;
+        if (oB <= T || oT >= B) return;
+        if (o.offsetLeft >= R - 1 && o.offsetLeft < stop) stop = o.offsetLeft;
+      });
+      var et = b.querySelector('.cl-et');
+      var room = stop - L - (et ? et.offsetLeft : 8) - 3;
+      if (L + (et ? et.offsetLeft : 8) + room <= R + 6) return;
+      b.classList.add('narrow');
+      if (et) et.style.maxWidth = room + 'px';
+      var nm = b.querySelector('.cl-et b');
+      if (nm && !b.title) b.title = nm.textContent;
+    });
+  });
 }
 function clStick(wrap) {
   if (!wrap) return;

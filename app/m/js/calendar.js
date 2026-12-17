@@ -125,13 +125,16 @@ function calGrid(s, e, N) {
     var bars = dts.map(function (d) {
       var a = px(new Date(d.from).getTime()), z = px(d.to ? new Date(d.to).getTime() : E0);
       return '<div class="cal-bar ws" style="left:' + a + 'px;width:' + Math.max(8, z - a - 2) + 'px" title="' + esc(d.reason || 'Workshop') + '"><span>' + esc(d.reason || 'Workshop') + '</span></div>';
-    }).join('') + bks.map(function (b) {
+    }).join('');
+    /* a short bar's name may run past it only into empty space: up to the next bar on the row */
+    var starts = dts.map(function (d) { return px(new Date(d.from).getTime()); }).concat(bks.map(function (b) { return px(new Date(b.start).getTime()); }));
+    bars += bks.map(function (b) {
       var a = px(new Date(b.start).getTime()), z = px(new Date(b.end).getTime()), w = Math.max(10, z - a - 2), late = isLate(b), tone = late ? 'red' : BK_TONE[b.bookingStatus] || 'grey';
       var cu = cust(b.cust), len = calLen(b.start, b.end);
       /* the tap area is at least 40 px wide, centred on the bar and kept inside the row */
       var hw = Math.max(40, w), hl = Math.max(0, Math.min(N * CAL_W - hw, a - (hw - w) / 2));
       return '<button type="button" class="cal-hit" style="left:' + hl + 'px;width:' + hw + 'px" onclick="location.hash=\'#booking/' + b.id + '\'" aria-label="' + esc(b.code + ', ' + cu.name + ', ' + liveStatus(b) + ', ' + durationText(b.start, b.end)) + '">' +
-        '<span class="cal-bar tone-' + tone + (w < 100 ? ' narrow' : ' long') + (late ? ' late' : '') + (b.bookingStatus === 'Completed' ? ' done' : '') + (new Date(b.start).getTime() < S0 ? ' cut-l' : '') + (new Date(b.end).getTime() > E0 ? ' cut-r' : '') + '" style="left:' + (a - hl) + 'px;width:' + w + 'px"><span>' + esc(firstName(cu.name)) + ' · ' + len + '</span></span></button>';
+        '<span class="cal-bar tone-' + tone + (w < 100 ? ' narrow' : ' long') + (late ? ' late' : '') + (b.bookingStatus === 'Completed' ? ' done' : '') + (new Date(b.start).getTime() < S0 ? ' cut-l' : '') + (new Date(b.end).getTime() > E0 ? ' cut-r' : '') + '" style="left:' + (a - hl) + 'px;width:' + w + 'px"><span' + (w < 100 ? ' style="max-width:' + Math.max(w - 8, starts.reduce(function (m, x) { return x > a + 1 && x < m ? x : m; }, N * CAL_W) - a - 8) + 'px"' : '') + '>' + esc(firstName(cu.name)) + ' · ' + len + '</span></span></button>';
     }).join('');
     rows += '<div class="cal-row"><a class="cal-car" href="#car/' + c.id + '"><span class="cal-pic">' + carPic(c) + '</span><b>' + esc(c.plate) + '</b><small>' + esc(c.model) + (c.status !== 'active' ? ' · ' + (c.status === 'sold' ? 'Sold' : 'Not in use') : '') + '</small></a><div class="cal-track" style="width:' + N * CAL_W + 'px">' + cells + bars + '</div></div>';
   });

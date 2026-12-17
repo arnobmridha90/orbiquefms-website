@@ -54,7 +54,27 @@ function clSortCars(list) {
    same colour; a long bar that starts before the dates in view slides its name into view (clStick, on scroll) */
 function clFitLabels(wrap) {
   if (!wrap) return;
-  [].forEach.call(wrap.querySelectorAll('.cl-ev'), function (b) { if (b.scrollWidth > b.clientWidth + 1 && b.clientWidth < 170) b.classList.add('narrow'); });
+  [].forEach.call(wrap.querySelectorAll('.cl-track'), function (t) {
+    var bars = [].slice.call(t.querySelectorAll('.cl-ev'));
+    bars.forEach(function (b) {
+      if (!(b.scrollWidth > b.clientWidth + 1 && b.clientWidth < 170)) return;
+      /* the pill may only run into empty space: stop it before the next bar in the same lane (or the row's end) */
+      var L = b.offsetLeft, R = L + b.offsetWidth, T = b.offsetTop, B = T + b.offsetHeight, stop = t.scrollWidth;
+      bars.forEach(function (o) {
+        if (o === b) return;
+        var oT = o.offsetTop, oB = oT + o.offsetHeight;
+        if (oB <= T || oT >= B) return;
+        if (o.offsetLeft >= R - 1 && o.offsetLeft < stop) stop = o.offsetLeft;
+      });
+      var et = b.querySelector('.cl-et');
+      var room = stop - L - (et ? et.offsetLeft : 8) - 3;
+      if (L + (et ? et.offsetLeft : 8) + room <= R + 6) return;
+      b.classList.add('narrow');
+      if (et) et.style.maxWidth = room + 'px';
+      var nm = b.querySelector('.cl-et b');
+      if (nm && !b.title) b.title = nm.textContent;
+    });
+  });
 }
 function clStick(wrap) {
   if (!wrap) return;

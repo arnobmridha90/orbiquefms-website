@@ -131,7 +131,7 @@
 /* a bar too short for its text: the name runs past the bar as a pill of the same colour */
 .pg-calendar .cl-ev.narrow{overflow:visible;text-overflow:clip}
 .pg-calendar .cl-ev.narrow .cl-ex{display:none}
-.pg-calendar .cl-ev.narrow .cl-et{display:inline-block;background:inherit;border-radius:0 5px 5px 0;padding:0 8px 0 0;margin-right:-8px;line-height:26px;position:relative}
+.pg-calendar .cl-ev.narrow .cl-et{display:inline-block;width:max-content;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;box-sizing:border-box;background:inherit;border-radius:0 5px 5px 0;padding:0 8px 0 0;margin-right:-8px;line-height:26px;position:relative}
 .pg-calendar .cl-ev.narrow:hover,.pg-calendar .cl-ev.narrow:focus-visible{z-index:4}
 /* drag a car by its name to reorder */
 .pg-calendar .cl-car{user-select:none;-webkit-user-select:none}
