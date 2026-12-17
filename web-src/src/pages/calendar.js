@@ -50,6 +50,21 @@ function clSortCars(list) {
     return String(a.plate).localeCompare(String(b.plate));
   });
 }
+/* booking names stay readable: a bar too short for its text shows the name only, running past the bar as a pill of the
+   same colour; a long bar that starts before the dates in view slides its name into view (clStick, on scroll) */
+function clFitLabels(wrap) {
+  if (!wrap) return;
+  [].forEach.call(wrap.querySelectorAll('.cl-ev'), function (b) { if (b.scrollWidth > b.clientWidth + 1 && b.clientWidth < 170) b.classList.add('narrow'); });
+}
+function clStick(wrap) {
+  if (!wrap) return;
+  var sl = wrap.scrollLeft;
+  [].forEach.call(wrap.querySelectorAll('.cl-ev'), function (b) {
+    if (b.classList.contains('narrow')) return;
+    var x = Math.max(0, Math.min(b.offsetWidth - 140, sl - b.offsetLeft));
+    b.style.paddingLeft = x > 0 ? (8 + x) + 'px' : '';
+  });
+}
 var CL_TW = 48, CL_ADD = 28, CL_MAX = 196;
 function clHour(h) { return (h % 12 || 12) + ' ' + (h < 12 ? 'AM' : 'PM'); }
 
@@ -123,12 +138,13 @@ PAGES['calendar'] = {
       }
       body.innerHTML = gridHtml(r, ev, cars);
       var wrap = body.querySelector('.cl-wrap');
+      clFitLabels(wrap);
       if (st.view === 'timeline' && wrap) {
         if (keep) { wrap.scrollLeft = keep.x; wrap.scrollTop = keep.y; }
         else wrap.scrollLeft = Math.max(0, Math.round((st.date - st.tlFrom) / DAY) - 2) * CL_TW;
         var busy = false;
-        wrap.addEventListener('scroll', function () { if (busy) return; busy = true; requestAnimationFrame(function () { busy = false; if (!wrap.isConnected) return; tlLabel(wrap); tlEdges(wrap); }); }, { passive: true });
-        tlLabel(wrap);
+        wrap.addEventListener('scroll', function () { if (busy) return; busy = true; requestAnimationFrame(function () { busy = false; if (!wrap.isConnected) return; tlLabel(wrap); clStick(wrap); tlEdges(wrap); }); }, { passive: true });
+        tlLabel(wrap); clStick(wrap);
         if (!keep) tlEdges(wrap);
         return;
       }
@@ -166,9 +182,9 @@ PAGES['calendar'] = {
         var bars = items.map(function (it) {
           var L = pct(it.s), R = pct(it.e), cut = it.s < r.from, cutR = it.e > r.to;
           var style = 'left:' + L + '%;width:calc(' + Math.max(R - L, 0) + '% - 3px);top:' + (8 + it.lane * 30) + 'px';
-          if (it.w) return '<button type="button" class="cl-ev shop' + (it.w.back ? ' past' : '') + (cut ? ' cl' : '') + (cutR ? ' cr' : '') + (clash[it.w.id] ? ' clash' : '') + '" style="' + style + '" data-shop="' + it.w.id + '" title="Workshop: ' + esc(it.w.reason) + (clash[it.w.id] ? '. Clashes with booking ' + clash[it.w.id].code : '') + '">' + clashI(it.w.id) + '<b>Workshop · ' + esc(it.w.reason === 'Accident' ? 'Accident repair' : it.w.reason) + '</b>' + (it.w.note ? ' · ' + esc(it.w.note) : '') + '</button>';
+          if (it.w) return '<button type="button" class="cl-ev shop' + (it.w.back ? ' past' : '') + (cut ? ' cl' : '') + (cutR ? ' cr' : '') + (clash[it.w.id] ? ' clash' : '') + '" style="' + style + '" data-shop="' + it.w.id + '" title="Workshop: ' + esc(it.w.reason) + (clash[it.w.id] ? '. Clashes with booking ' + clash[it.w.id].code : '') + '"><span class="cl-et">' + clashI(it.w.id) + '<b>Workshop · ' + esc(it.w.reason === 'Accident' ? 'Accident repair' : it.w.reason) + '</b><span class="cl-ex">' + (it.w.note ? ' · ' + esc(it.w.note) : '') + '</span></span></button>';
           var x = it.b;
-          return '<button type="button" class="cl-ev ' + clTone(x) + (cut ? ' cl' : '') + (cutR ? ' cr' : '') + (clash[x.code] ? ' clash' : '') + '" style="' + style + '" data-bk="' + x.code + '"' + (clash[x.code] ? ' title="Clashes with workshop time (' + esc(clash[x.code].reason.toLowerCase()) + ')"' : '') + ' aria-label="' + esc(x.code + ', ' + x.cust.name + ', ' + x.status + (clash[x.code] ? ', clashes with workshop time' : '')) + '">' + clashI(x.code) + '<b>' + esc(x.cust.name) + '</b> • ' + tm(x.start) + ' - ' + tm(x.end) + ' • ' + clDays(x) + '</button>';
+          return '<button type="button" class="cl-ev ' + clTone(x) + (cut ? ' cl' : '') + (cutR ? ' cr' : '') + (clash[x.code] ? ' clash' : '') + '" style="' + style + '" data-bk="' + x.code + '"' + (clash[x.code] ? ' title="Clashes with workshop time (' + esc(clash[x.code].reason.toLowerCase()) + ')"' : '') + ' aria-label="' + esc(x.code + ', ' + x.cust.name + ', ' + x.status + (clash[x.code] ? ', clashes with workshop time' : '')) + '"><span class="cl-et">' + clashI(x.code) + '<b>' + esc(x.cust.name) + '</b><span class="cl-ex"> • ' + tm(x.start) + ' - ' + tm(x.end) + ' • ' + clDays(x) + '</span></span></button>';
         }).join('');
         return '<div class="cl-car" data-car="' + c.id + '" role="button" tabindex="0" title="Open ' + esc(c.plate) + '">' + carsThumb(c, 'cl-ph') + '<div class="cl-ci"><b>' + esc(c.plate) + '</b><span>' + esc(carName(c)) + '</span><small>' + esc(c.color) + (c.fleet && c.fleet !== 'Active' ? ' · ' + esc(c.fleet) : '') + '</small></div></div>' +
           '<div class="cl-track' + (ctx.can('bookings.create') && (!c.fleet || c.fleet === 'Active') ? ' book' : '') + '" style="height:' + (16 + nl * 30) + 'px" data-row="' + c.id + '">' + bg + nowP + bars + '</div>';

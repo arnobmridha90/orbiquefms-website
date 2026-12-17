@@ -126,3 +126,10 @@
 .cl-or.drag{z-index:5;box-shadow:0 8px 24px rgba(15,20,30,.18);border-radius:8px;cursor:grabbing}
 .cl-or.hit{animation:clHit 1.2s ease}
 @keyframes clHit{from{background:rgb(var(--primary-rgb) / .14)}to{background:var(--paper)}}
+/* each car row keeps its bars inside it: nothing can draw over the car column */
+.pg-calendar .cl-track{isolation:isolate;overflow:hidden}
+/* a bar too short for its text: the name runs past the bar as a pill of the same colour */
+.pg-calendar .cl-ev.narrow{overflow:visible;text-overflow:clip}
+.pg-calendar .cl-ev.narrow .cl-ex{display:none}
+.pg-calendar .cl-ev.narrow .cl-et{display:inline-block;background:inherit;border-radius:0 5px 5px 0;padding:0 8px 0 0;margin-right:-8px;line-height:26px;position:relative}
+.pg-calendar .cl-ev.narrow:hover,.pg-calendar .cl-ev.narrow:focus-visible{z-index:4}
