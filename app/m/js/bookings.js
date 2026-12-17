@@ -20,6 +20,8 @@ document.addEventListener('click', function (e) {
 /* Arnob 17 Dec: a booking in the list opens only on a double tap. The first tap marks the card, a second tap on the same card within 0.5 s opens it. */
 var _bkTap = { el: null, t: 0 };
 document.addEventListener('click', function (e) {
+  var pb = e.target && e.target.closest && e.target.closest('#bklist [data-bkpay]');
+  if (pb) { e.preventDefault(); e.stopPropagation(); if (typeof Pay !== 'undefined') Pay.open(pb.getAttribute('data-bkpay')); return; }
   var a = e.target && e.target.closest && e.target.closest('#bklist a.bk2'); if (!a) return;
   e.preventDefault();
   var now = Date.now();
@@ -156,7 +158,12 @@ function bkCard(b) {
     '<div class="bk-chips">' + statusChip(b) + payChip(b) + '</div>' +
     '<div class="bk-l3"><span class="car">' + carPic(c) + '</span><span class="bk-plate"><b>' + esc(c.plate || '') + '</b><small>' + esc(c.model || '') + '</small></span>' +
     '<span class="bk-dates"><span>' + bkWhen(b.start) + '</span><span>→ ' + bkWhen(b.end) + '</span></span></div>' +
-    (b.bookingStatus !== 'Cancelled' ? amountsBlock(b) : '') + '</a>';
+    (b.bookingStatus !== 'Cancelled' ? amountsBlock(b) + bkListPay(b) : '') + '</a>';
+}
+/* Arnob 17 Dec: Record payment right on the card while money is due (one tap, the card itself still opens on a double tap) */
+function bkListPay(b) {
+  if (!can('billing.record_payment') || !(calcBooking(b).due > 0.004)) return '';
+  return '<span class="bk-lpay"><span class="btn sm" role="button" tabindex="0" data-bkpay="' + esc(b.id) + '">' + I('cash') + 'Record payment</span></span>';
 }
 /* Bookings list: tapping the money line shows each part (deposit, rental, ...) and what is still due, without opening the booking */
 function bkPartsToggle(ev, el, id) {
