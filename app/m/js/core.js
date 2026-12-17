@@ -795,7 +795,7 @@ function replaceHash(h) { history.replaceState(history.state, '', location.pathn
 var TAB_OF = { home: 'home', inbox: 'home', bookings: 'bookings', booking: 'bookings', availability: 'bookings', calendar: 'bookings', new: 'new', chat: 'chat',
   more: 'more', schedules: 'more', schedule: 'more', tasks: 'more', task: 'more', cars: 'more', car: 'more', carinfo: 'more', customers: 'more', customer: 'more',
   money: 'more', mymoney: 'more', deposits: 'more', deposit: 'more', cash: 'more', invoices: 'more', instalments: 'more', expenses: 'more', expense: 'more', reports: 'more',
-  maintenance: 'more', summons: 'more', tracking: 'more', team: 'more', person: 'more', settings: 'more', activity: 'more', leads: 'chat', notifs: 'more', company: 'more', install: 'more', slip: 'home' };
+  maintenance: 'more', summons: 'more', transactions: 'more', documents: 'more', tracking: 'more', team: 'more', person: 'more', settings: 'more', activity: 'more', leads: 'chat', notifs: 'more', company: 'more', install: 'more', slip: 'home' };
 window.addEventListener('hashchange', function () { closeAllSheets(); render(true); });
 window.addEventListener('scroll', function () { var t = $('.top'); if (t) t.classList.toggle('scrolled', window.scrollY > 4); }, { passive: true });
 

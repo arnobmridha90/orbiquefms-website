@@ -1146,6 +1146,22 @@
       }).catch(function (e) { console.error('brand', e); UI.toast('Could not save the logo and colours (' + (e.message || e) + '). Try again.', { tone: 'bad', ms: 6000 }); return false; });
       return brandBusy;
     };
+    /* the left menu in this person's own order (dragged in the menu, 17 Dec 2026): kept in their own preferences
+       (prefs:<staff id>, only they can read or change it), next to what the phone app keeps there */
+    var myPrefs = blobs['prefs:' + ws.staffId], menuBusy = Promise.resolve();
+    B.myMenu = myPrefs && myPrefs.v && Array.isArray(myPrefs.v.webMenu) ? myPrefs.v.webMenu : null;
+    window.fmsSaveMenu = function (groups) {
+      if (!ws.staffId) return;
+      var key = 'prefs:' + ws.staffId;
+      menuBusy = menuBusy.then(function () {
+        return sb.from('blobs').select('data').eq('org_id', org.id).eq('key', key).maybeSingle().then(function (r) {
+          if (r.error) throw r.error;
+          var v = Object.assign({}, (r.data && r.data.data && r.data.data.v) || {});
+          if (groups) v.webMenu = groups; else delete v.webMenu;
+          return sb.from('blobs').upsert({ org_id: org.id, key: key, data: { v: v } }).then(function (u) { if (u.error) throw u.error; });
+        });
+      }).catch(function (e) { console.error('menu', e); UI.toast('Could not save your menu order (' + (e.message || e) + '). It stays on this computer.', { tone: 'warn', ms: 6000 }); });
+    };
     var logo = d.company.logo; d.company.logo = null;
     /* open the app straight away; photo and document links are fetched in the background and the screen redraws once they arrive */
     run(B, d, org, ws, ctx, colls, blobs);

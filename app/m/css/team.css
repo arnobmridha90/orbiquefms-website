@@ -96,4 +96,4 @@
 .tm-roles { display: flex; flex-wrap: wrap; gap: 6px; }
 .hm-ho .ho .time { width: 60px; }
 .mo-grid .gtile { font-size: 11.5px; padding-left: 2px; padding-right: 2px; white-space: normal; overflow-wrap: anywhere; letter-spacing: -.01em; }
-.mo-set a.row .t1, .hm-ho .t1, .tm-person a.row .t1, .act-list a.row .act-t, .hm-needs-list .c2-t1 { color: var(--text); }
+.mo-set a.row .t1, .mo-hub a.row .t1, .hm-ho .t1, .tm-person a.row .t1, .act-list a.row .act-t, .hm-needs-list .c2-t1 { color: var(--text); }

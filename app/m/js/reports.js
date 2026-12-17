@@ -162,9 +162,9 @@ function rpCard(m, r) {
     '</section>';
 }
 VIEWS.reports = function () {
-  if (!can('reports.view')) return { html: topbar('Reports', { back: '#more' }) + '<main>' + noAccess('reports.view') + '</main>' };
+  if (!can('reports.view')) return { html: topbar('Reports', { back: '#documents' }) + '<main>' + noAccess('reports.view') + '</main>' };
   var r = rpRange(RPV), models = r.err ? [] : rpModels(r);
-  var html = topbar('Reports', { back: '#more', sub: r.err ? 'Choose a period' : r.label }) + '<main class="rp-main">' +
+  var html = topbar('Reports', { back: '#documents', sub: r.err ? 'Choose a period' : r.label }) + '<main class="rp-main">' +
     '<div class="rp-per"><div class="chiprow rp-chips">' + RP_PER.map(function (p) { return '<button type="button" class="fchip' + (RPV.per === p[0] ? ' on' : '') + '" data-per="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>' +
     (RPV.per === 'custom' ? '<div class="rp-dates"><label class="field"><span>From</span><input type="date" class="inp' + (r.err && RPV.from ? ' bad' : '') + '" id="rpFrom" value="' + esc(RPV.from) + '"></label><label class="field"><span>To</span><input type="date" class="inp' + (r.err && RPV.to ? ' bad' : '') + '" id="rpTo" value="' + esc(RPV.to) + '"></label></div>' : '') +
     (r.err ? '<p class="rp-err">' + I('warn', 2) + esc(r.err) + '</p>' : '') + '</div>' +

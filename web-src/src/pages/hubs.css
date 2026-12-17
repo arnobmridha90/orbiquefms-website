@@ -1,0 +1,15 @@
+/* Transactions and Documents choice pages, and the link back to them on the pages under them */
+.pg-tx-menu .hub-list,.pg-documents .hub-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;max-width:1100px}
+.pg-tx-menu .hub-row,.pg-documents .hub-row{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--divider);border-radius:10px;background:var(--paper);text-align:left;font:inherit;color:var(--text);cursor:pointer;min-height:76px;transition:border-color .15s,background .15s,transform .15s}
+.pg-tx-menu .hub-row:hover,.pg-documents .hub-row:hover{border-color:var(--primary);background:rgb(var(--primary-rgb) / .04)}
+.pg-tx-menu .hub-row:active,.pg-documents .hub-row:active{transform:scale(.99)}
+.pg-tx-menu .hub-row:focus-visible,.pg-documents .hub-row:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.pg-tx-menu .hub-ic,.pg-documents .hub-ic{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;flex:none;background:rgb(var(--primary-rgb) / .12);color:var(--primary);font-size:24px}
+.pg-tx-menu .hub-t,.pg-documents .hub-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.pg-tx-menu .hub-t b,.pg-documents .hub-t b{font-weight:600;font-size:16px;line-height:1.25}
+.pg-tx-menu .hub-t small,.pg-documents .hub-t small{font-size:13px;color:var(--text2);line-height:1.35}
+.pg-tx-menu .hub-chev,.pg-documents .hub-chev{font-size:20px;color:var(--text3);flex:none}
+@media (max-width:640px){.pg-tx-menu .hub-list,.pg-documents .hub-list{grid-template-columns:1fr}}
+.hub-back{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 2px;margin:0 0 6px;color:var(--primary);font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:32px}
+.hub-back:hover{text-decoration:underline}
+.hub-back i{font-size:18px}

@@ -447,11 +447,11 @@ function ivDrawList() {
   var m = $('#ivmore'); if (m) m.onclick = function () { IVL.n += 60; ivDrawList(); };
 }
 VIEWS.invoices = function () {
-  if (!can('billing.view')) return { html: topbar('Invoices and receipts', { back: '#more' }) + '<main>' + noAccess('billing.view') + '</main>' };
+  if (!can('billing.view')) return { html: topbar('Invoices and receipts', { back: '#documents' }) + '<main>' + noAccess('billing.view') + '</main>' };
   var tab = function (k, l) { return '<button type="button" class="' + (IVL.tab === k ? 'on' : '') + '" data-tab="' + k + '">' + l + '</button>'; };
   var fc = function (grp, v, l) { return '<button type="button" class="fchip' + (IVL[grp] === v ? ' on' : '') + '" data-f="' + grp + '" data-v="' + v + '">' + l + '</button>'; };
   var ph = { invoices: 'Number, customer, booking or plate', receipts: 'Number, customer, booking or plate', payments: 'Customer, booking, plate or reference' }[IVL.tab];
-  var html = topbar('Invoices and receipts', { back: '#more', right: can('billing.record_payment') ? '<button class="iconbtn" onclick="Pay.slip(null)" aria-label="Upload payment slip">' + I('camera') + '</button>' : '' }) + '<main class="ivl">' +
+  var html = topbar('Invoices and receipts', { back: '#documents', right: can('billing.record_payment') ? '<button class="iconbtn" onclick="Pay.slip(null)" aria-label="Upload payment slip">' + I('camera') + '</button>' : '' }) + '<main class="ivl">' +
     '<div class="iv-tabs">' + tab('invoices', 'Invoices') + tab('receipts', 'Receipts') + tab('payments', 'Payments') + '</div>' +
     '<label class="search">' + I('search') + '<input id="ivq" type="search" autocomplete="off" placeholder="' + ph + '" value="' + esc(IVL.q) + '" enterkeyhint="search"></label>' +
     '<div class="chiprow">' + fc('st', 'active', 'Active') + fc('st', 'void', 'Void') + fc('st', '', 'All') + (IVL.tab === 'payments' ? '<span class="iv-sep"></span>' + fc('slip', 'with', 'With slip') + fc('slip', 'without', 'Without slip') : '') + '</div>' +

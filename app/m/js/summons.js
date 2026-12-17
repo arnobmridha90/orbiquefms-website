@@ -45,11 +45,11 @@ var Summons = (function () {
 
   /* ---------- the list ---------- */
   function view(r) {
-    if (!can('summons.view')) return { html: topbar('Summons', { back: '#more' }) + '<main>' + noAccess('summons.view') + '</main>' };
+    if (!can('summons.view')) return { html: topbar('Summons', { back: '#transactions' }) + '<main>' + noAccess('summons.view') + '</main>' };
     if (freshVisit('summons') && SMS.deep && !(r.q && (r.q.q != null || r.q.f))) { SMS.q = ''; SMS.f = 'all'; SMS.deep = false; }
     if (r.q && (r.q.q != null || r.q.f)) { SMS.q = r.q.q || ''; SMS.f = r.q.f || 'all'; SMS.deep = true; try { history.replaceState(history.state, '', location.pathname + location.search + '#summons'); } catch (e) {} }
     var all = S.summons || [], open = all.filter(isOpen).length;
-    var html = topbar('Summons', { back: '#more', sub: open + ' open' }) + '<main class="sm-main">' +
+    var html = topbar('Summons', { back: '#transactions', sub: open + ' open' }) + '<main class="sm-main">' +
       '<div class="cr-sticky"><label class="search">' + I('search') + '<input id="smq" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Notice, plate, customer or booking" value="' + esc(SMS.q) + '">' + searchClearBtn('smq', SMS.q) + '</label>' +
       '<div class="chiprow" id="smchips"></div></div>' +
       (can('summons.upload') ? '<button type="button" class="btn sm-snapbtn" onclick="Summons.snap()">' + I('camera') + 'Snap a summons</button>' : '') +

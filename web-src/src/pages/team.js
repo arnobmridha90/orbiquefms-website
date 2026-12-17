@@ -32,7 +32,7 @@ function teamBreaksFull(u, newSet, newActive) { return u.active && teamFull(u) &
 function teamMoreThanMe(u) { var m = me(); if (!u || !m || m.superAdmin || u.id === m.id) return false; if (u.superAdmin) return true; var mine = teamUserSet(m), theirs = teamUserSet(u); return PERM_CODES.some(function (c) { return theirs[c] && !mine[c]; }); }
 function teamCodeLabel(c) { var x = TEAM_CODE[c]; if (!x) return c; return x.sec.codes[0][0] === c ? x.sec.name : x.sec.name + ': ' + x.name; }
 function teamPages(set) {
-  var ok = function (id) { var m = PAGE_META[id]; if (!m) return false; var need = m[2]; if (!need) return true; return [].concat(need).every(function (c) { return set[c]; }); };
+  var ok = function (id) { var m = PAGE_META[id]; if (!m || HUBS[id] || id === 'tx-menu') return false; var need = m[2]; if (!need) return true; return [].concat(need).every(function (c) { return set[c]; }); };
   var out = [];
   if (ok('dashboard')) out.push({ label: 'Dashboard', items: ['dashboard'] });
   ((D().settings && D().settings.menu) || DEFAULT_MENU).forEach(function (g) { var it = g.items.filter(ok); if (it.length) out.push({ label: g.label, items: it }); });

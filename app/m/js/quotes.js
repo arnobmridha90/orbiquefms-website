@@ -294,13 +294,13 @@ var Quotes = (function () {
     return wordsMatch(t, [q.no, q.name, q.company, q.vehicle, (car(q.car) || {}).plate].join(' ')) || normPlate(q.no).indexOf(normPlate(t)) >= 0;
   }
   function listView() {
-    if (!canSee()) return { html: topbar('Quotations', { back: '#more' }) + '<main>' + noAccess('bookings.create') + '</main>' };
+    if (!canSee()) return { html: topbar('Quotations', { back: '#documents' }) + '<main>' + noAccess('bookings.create') + '</main>' };
     var rows = all().filter(function (q) { return matches(q, V.q.trim()); });
     var inF = function (q, f) { return f === 'all' || (f === 'open' ? q.status === 'Draft' || q.status === 'Sent' : q.status === f); };
     var cnt = function (f) { return rows.filter(function (q) { return inF(q, f); }).length; };
     var list = rows.filter(function (q) { return inF(q, V.f); }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
     var right = canSetUp() ? '<button type="button" class="iconbtn" id="qtSet" aria-label="Quotation set-up">' + I('gear') + '</button>' : '';
-    var html = topbar('Quotations', { back: '#more', sub: all().filter(function (q) { return q.status === 'Draft' || q.status === 'Sent'; }).length + ' open', right: right }) + '<main class="qt-main">' +
+    var html = topbar('Quotations', { back: '#documents', sub: all().filter(function (q) { return q.status === 'Draft' || q.status === 'Sent'; }).length + ' open', right: right }) + '<main class="qt-main">' +
       '<label class="search">' + I('search') + '<input id="qtq" type="search" placeholder="Name, phone, number or car" value="' + esc(V.q) + '" autocomplete="off" enterkeyhint="search"></label>' +
       '<div class="chiprow">' + [['open', 'Open'], ['Booked', 'Booked'], ['Cancelled', 'Cancelled'], ['all', 'All']].map(function (f) { return '<button type="button" class="fchip' + (V.f === f[0] ? ' on' : '') + '" data-qf="' + f[0] + '">' + f[1] + ' <small>' + cnt(f[0]) + '</small></button>'; }).join('') + '</div>' +
       '<div class="list">' + (list.length ? list.map(function (q) {

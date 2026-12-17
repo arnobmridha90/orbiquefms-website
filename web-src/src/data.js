@@ -823,7 +823,8 @@ function extendData(B, d, seed) {
 
 /* ---------------- the default menu (reference sidebar, section 0) ---------------- */
 var DEFAULT_MENU = [
-  { label: 'Bookings', items: ['bookings', 'customers', 'leads', 'signatures', 'damage-packages', 'reports', 'quotes', 'invoices', 'transactions', 'staff-reports', 'expenses', 'income', 'summons', 'deposits'] },
+  /* Transactions and Documents open a page of choices (Arnob, 16 Dec 2026); the pages under them stay listed so older saved menus keep working */
+  { label: 'Bookings', items: ['bookings', 'customers', 'leads', 'signatures', 'damage-packages', 'transactions', 'documents', 'quotes', 'reports', 'invoices', 'staff-reports', 'expenses', 'income', 'summons', 'deposits'] },
   { label: 'Operations', items: ['tasks', 'calendar'] },
   { label: 'Fleet Management', items: ['cars', 'availability', 'maintenance', 'schedules', 'instalments'] },
   { label: 'System Settings', items: ['brand', 'faqs', 'reviews', 'home-settings'] },
