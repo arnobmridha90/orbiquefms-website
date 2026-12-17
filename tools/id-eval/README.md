@@ -45,3 +45,31 @@ passport, licenceNo, licenceExp) — that is the answer key.
 4. Run `run.js r1` with `KNOWN` = all the company's customers. The photos are not placed in the frame the way staff
    would: cards that fill most of the photo give the fairest result. Look at `fails.txt` and tune `idcrop.js`, then
    re-run the practice cards to check nothing got worse.
+
+### Results on 17 Dec 2026 (150 real photos picked at random: 50 IC, 50 passport, 50 licence; photos as customers sent them, not cropped)
+
+`real.js` with `KNOWN` = all customers. "Right customer" counts a match to the booking's customer (or a duplicate record with the same name).
+
+| | before | after |
+|---|---|---|
+| IC: right customer | 38% | 70-82% |
+| Passport: right customer | 64% | 74% |
+| Licence: right customer | 36% | 72% |
+| Wrong customer (normal run, and with each person left out: `NEW=1`) | 0-1 | 0 of 150 |
+| Practice cards: right customer / seconds a card | 100% / 0.7-0.9 s | 100% / 0.45-0.85 s |
+| Real uncropped photos, seconds a photo (one at a time) | ~3 s | ~4 s matched, up to ~8 s for a new person |
+
+About a fifth of the "passport" uploads are not passport pages (licences, other countries' ID cards, screenshots, a passport cover).
+
+What changed in `idcrop.js`:
+- "ink" picture: only the dark printing is kept (Otsu's split x 0.6), so the fine lines of a MyKad or licence background vanish; tried first.
+- Card finder (`locate`): when a reading is poor, a quick reading of a small copy (turned until the writing reads) finds the card
+  (from the IC number, the <<< lines or the writing) and the card is cut out and read again.
+- Every reading is kept, and the customer is searched for in all of them: an IC number one or two digits off (only when no other
+  person is as near), a known customer's passport / licence / IC number anywhere in the text, or a known customer's whole name on
+  any line. A clear, whole reading of a new person stops early.
+
+Tried next: PaddleOCR models (PP-OCRv3, Apache-2.0) through RapidOCR on the same photos, offline: the exact IC number was in the
+text for 45 of 50 IC photos (Tesseract: 16-23), the full name for 38/50 IC, 44/50 passports, 42/50 licences, about 0.7-1.5 s a
+photo on the server's processor; matching on that text alone found the right customer for 47/50 IC, 40/50 passports, 34/50
+licences, 0 wrong. Running it in the browser needs onnxruntime-web (MIT) and ~13 MB of models.

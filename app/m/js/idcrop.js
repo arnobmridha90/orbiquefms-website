@@ -319,28 +319,80 @@ var IdRead = (function () {
   }
   function alnum(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
   function people(known) { var k = typeof known === 'function' ? known() : known; return Array.isArray(k) ? k : []; }
+  /* every run of 12 digits in a text (dashes and spaces between them allowed), the date in it right or not: misread numbers
+     still find a customer whose number is one or two digits away */
+  function icRaw(text) {
+    var out = {};
+    String(text || '').toUpperCase().replace(/[OQD]/g, '0').replace(/[IL|]/g, '1').split(/\n/).forEach(function (l) {
+      (l.match(/\d[\d\- ]{10,20}\d/g) || []).forEach(function (r) { var d = r.replace(/\D/g, ''); for (var i = 0; i + 12 <= d.length && i < 3; i++) out[d.slice(i, i + 12)] = 1; });
+    });
+    return Object.keys(out);
+  }
+  /* the customer whose number is written anywhere in the texts, or whose whole name is one of the lines (or two lines together):
+     for cards of other countries, screenshots and pictures where the usual places hold nothing */
+  function textMatch(text, known) {
+    var list = people(known); if (!list.length || !text) return null;
+    var flat = alnum(text), hit = null, n = 0;
+    list.forEach(function (p) {
+      if (!p || !p.name) return;
+      [alnum(p.passport), alnum(p.licenceNo), alnum(p.ic)].forEach(function (x, i) {
+        if (x.length >= 7 && /\d/.test(x) && flat.indexOf(x) >= 0 && (!hit || hit.id !== p.id)) { if (!hit || nameKey(hit.name) !== nameKey(p.name)) n++; hit = { id: p.id, name: p.name, by: ['passport', 'licence', 'ic'][i], score: 1, nameScore: 0 }; }
+      });
+    });
+    if (hit && n === 1) return hit;
+    var ls = String(text).toUpperCase().split(/\n/).map(function (l) { return l.replace(/[^A-Z\/@' -]/g, ' ').replace(/\s+/g, ' ').trim(); }).map(function (l) { return l.replace(/^.*\b(NAME|NAMA|NOM)\b[^A-Z]*/, ''); }).filter(function (l) { return l.length >= 5; });
+    var best = null;
+    ls.forEach(function (l, i) {
+      [l, ls[i + 1] && !labelish(ls[i + 1]) ? l + ' ' + ls[i + 1] : ''].forEach(function (c) {
+        if (!c || nameToks(c).length < 2) return;
+        var m = match({ name: c }, list);
+        if (m && m.score >= .85 && (!best || m.score > best.score)) best = m;
+      });
+    });
+    return best;
+  }
+  function ham(a, b) { if (a.length !== b.length) return 99; var d = 0; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; }
+  function nameKey(n) { return nameToks(n).sort().join(' '); }
+  /* the known customer this card belongs to: a number first (one or two misread digits of a 12-digit IC are forgiven,
+     with the name agreeing for two), then the name alone when it is clearly one person (the same name twice is one person) */
   function match(fields, known) {
     var list = people(known); if (!list.length || !fields) return null;
     var ic = alnum(fields.ic), pp = alnum(fields.passport), ln = alnum(fields.licenceNo), nm = fields.name || '';
-    var best = null, second = 0;
+    var byNum = null, byName = null, nh = [];
     list.forEach(function (p) {
       if (!p || !p.name) return;
       var nums = [alnum(p.ic), alnum(p.passport), alnum(p.licenceNo)].filter(function (x) { return x.length >= 6; });
-      var by = '', s = 0, ns = nm ? nameScore(nm, p.name) : 0;
+      var ns = nm ? nameScore(nm, p.name) : 0, s = 0, by = '';
+      (fields.icAlt || []).forEach(function (r) {
+        if (!p.ic) return; var x = alnum(p.ic); if (!/^\d{12}$/.test(x)) return;
+        var d = ham(x, r), v = d === 0 ? .95 : d === 1 ? .85 : d === 2 ? .8 : 0;
+        if (v > s) { s = v; by = 'ic'; }
+      });
       [[ic, 'ic'], [pp, 'passport'], [ln, 'licence']].forEach(function (r) {
         if (r[0].length < 6) return;
         nums.forEach(function (x) {
-          if (x === r[0]) { if (s < 1) { s = 1; by = r[1]; } }
-          else if (x.length === r[0].length && x.length >= 8 && lev(x, r[0], 1) <= 1 && ns >= .5 && s < .9) { s = .9; by = r[1]; }
+          var d = x === r[0] ? 0 : ham(x, r[0]), v = 0;
+          if (d === 0) v = 1;
+          else if (d === 1 && x.length >= 8 && (/^\d{12}$/.test(x) || ns >= .5)) v = .9;
+          else if (d === 2 && /^\d{12}$/.test(x) && ns >= .4) v = .8;
+          if (v > s) { s = v; by = r[1]; }
         });
       });
-      if (!by) { s = ns; by = 'name'; }
-      if (!best || s > best.score) { if (best) second = Math.max(second, best.score); best = { id: p.id, name: p.name, by: by, score: s, nameScore: ns }; }
-      else if (s > second) second = s;
+      if (s) nh.push({ id: p.id, name: p.name, by: by, score: s, nameScore: ns, key: nameKey(p.name) });
+      if (s && (!byNum || s + ns * .05 > byNum.score + byNum.nameScore * .05)) byNum = { id: p.id, name: p.name, by: by, score: s, nameScore: ns };
+      if (ns && (!byName || ns > byName.score || ns === byName.score && nums.length > byName.n)) byName = { id: p.id, name: p.name, by: 'name', score: ns, nameScore: ns, n: nums.length, key: nameKey(p.name) };
     });
-    if (!best) return null;
-    if (best.by !== 'name') return best;
-    return best.score >= .8 && best.score - second >= .08 && nameToks(nm).length >= 2 ? best : null;
+    if (byNum && byNum.score < 1) {
+      /* a near number: only when no other person (another name) is as near, unless the name decides */
+      var k = nameKey(byNum.name), rival = nh.filter(function (h) { return h.key !== k && h.score >= byNum.score - .05; })[0];
+      if (rival && !(byNum.nameScore >= .5 && byNum.nameScore > rival.nameScore + .2)) byNum = null;
+    }
+    if (byNum) return byNum;
+    if (!byName) return null;
+    var second = 0;
+    list.forEach(function (p) { if (p && p.name && nameKey(p.name) !== byName.key) { var x = nameScore(nm, p.name); if (x > second) second = x; } });
+    delete byName.n; delete byName.key;
+    return byName.score >= .8 && byName.score - second >= .08 && nameToks(nm).length >= 2 ? byName : null;
   }
 
   /* ---------- better pictures for the reader ---------- */
@@ -359,7 +411,15 @@ var IdRead = (function () {
     acc = 0; for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc > n * .01) { hi = i; break; } }
     var span = Math.max(1, hi - lo);
     for (i = 0; i < n; i++) g[i] = Math.max(0, Math.min(255, Math.round((g[i] - lo) * 255 / span)));
-    if (bin) {
+    if (bin === 'ink') {
+      /* only the dark printing: the card's fine background lines (lighter than the ink) go white. Otsu's split, then well below it */
+      var h2 = new Array(256).fill(0), tot = 0, sB = 0, wB = 0, best = 0, T = 128;
+      for (i = 0; i < n; i++) h2[g[i]]++;
+      for (i = 0; i < 256; i++) tot += i * h2[i];
+      for (i = 0; i < 256; i++) { wB += h2[i]; if (!wB) continue; var wF = n - wB; if (!wF) break; sB += i * h2[i]; var mB = sB / wB, mF = (tot - sB) / wF, v2 = wB * wF * (mB - mF) * (mB - mF); if (v2 > best) { best = v2; T = i; } }
+      T = T * (INK || .6);
+      for (i = 0; i < n; i++) g[i] = g[i] < T ? 0 : 255;
+    } else if (bin) {
       /* local threshold (Bradley): each pixel against the mean of its neighbourhood, so shadows and glare do not black out parts */
       var S = Math.max(8, Math.round(w / 16)), I2 = new Float64Array((w + 1) * (h + 1)), x, y;
       for (y = 0; y < h; y++) { var row = 0; for (x = 0; x < w; x++) { row += g[y * w + x]; I2[(y + 1) * (w + 1) + x + 1] = I2[y * (w + 1) + x + 1] + row; } }
@@ -388,28 +448,31 @@ var IdRead = (function () {
     if (src && src.getContext) return Promise.resolve(src);
     return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.onerror = function () { rej(new Error('The picture could not be opened')); }; im.src = src; });
   }
+  var INK = .6, OPT = { first: 'ink', lic: ['ink', true], loc: 'ink' };
   var UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', DIG = '0123456789', NAMECH = UPPER + " /@'.-";
 
   /* ---------- MyKad: the number (top left), the name (lower left); the whole card only when those fail ---------- */
-  function readIC(cv, tick, all) {
+  function readIC(cv, tick, all, alt) {
     var f = {};
     var num = function (bin) { return job('eng', prep(cv, [0, .12, .62, .42], 1000, bin), 6, DIG + '-').then(function (p) { tick(); all.push(p.text); return icFrom(p.text); }); };
     var nameP = function (bin) { return job('eng', prep(cv, [0, .5, .68, 1], 1100, bin), 6, NAMECH).then(function (p) { tick(); all.push(p.text); return nameFromLines(linesOf(p)); }); };
-    return Promise.all([num(true), nameP(true)]).then(function (a) {
+    var A = alt ? (OPT.first === 'ink' ? false : 'ink') : OPT.first, B = alt ? true : A === 'ink' ? true : 'ink';
+    return Promise.all([num(A), nameP(A)]).then(function (a) {
       f.ic = a[0]; var nm = a[1];
       var more = [];
-      if (!f.ic) more.push(num(false).then(function (x) { if (x) f.ic = x; }));
-      if (!nm.name || nm.conf < 82) more.push(nameP(false).then(function (b) { if (b.name && b.conf > nm.conf) nm = b; }));
+      if (!f.ic) more.push(num(B).then(function (x) { if (x) f.ic = x; }));
+      if (!nm.name || nm.conf < 82) more.push(nameP(B).then(function (b) { if (b.name && b.conf > nm.conf) nm = b; }));
       return Promise.all(more).then(function () {
         f.name = nm.name; f.nameConf = nm.conf;
         if (f.ic && f.name) return f;
-        return job('eng', prep(cv, null, 1400, false), 3).then(function (p) { tick(); all.push(p.text); if (!f.ic) f.ic = icFrom(p.text); if (!f.name) { var ls = linesOf(p), at = -1; ls.forEach(function (l, k) { if (at < 0 && icFrom(l.text)) at = k; }); f.name = nameFromLines(ls.slice(at + 1)).name; } return f; });
+        return job('eng', prep(cv, null, 1400, 'ink'), 3).then(function (p) { tick(); all.push(p.text); if (!f.ic) f.ic = icFrom(p.text); if (!f.name) { var ls = linesOf(p), at = -1; ls.forEach(function (l, k) { if (at < 0 && icFrom(l.text)) at = k; }); f.name = nameFromLines(ls.slice(at + 1)).name; } return f; });
       });
     });
   }
   /* ---------- driving licence: the whole card, black-and-white and grey at the same time ---------- */
-  function readLicence(cv, tick, all) {
-    return Promise.all([job('eng', prep(cv, null, 1500, true), 3), job('eng', prep(cv, null, 1500, false), 3)]).then(function (ps) {
+  function readLicence(cv, tick, all, alt) {
+    var V = alt ? [false, 'ink'] : OPT.lic, PS = alt ? 11 : 3;
+    return Promise.all([job('eng', prep(cv, null, 1500, V[0]), PS), job('eng', prep(cv, null, 1500, V[1]), PS)]).then(function (ps) {
       tick(); tick(); ps.forEach(function (p) { all.push(p.text); });
       var f = {}, nm = { name: '', conf: 0 };
       ps.forEach(function (p) { var ls = linesOf(p), a = nameAfterLabel(ls); if (!a.name) { var at = -1; ls.forEach(function (l, k) { if (at < 0 && icFrom(l.text)) at = k; }); a = { name: '', conf: 0 }; if (at > 0) { var k0 = at - 1; while (k0 >= 0 && !nameLike(ls[k0].text)) k0--; var k1 = k0; while (k1 > 0 && at - k1 < 3 && nameLike(ls[k1 - 1].text)) k1--; if (k0 >= 0) a = nameFromLines(ls.slice(k1, k0 + 1)); } if (!a.name) a = nameFromLines(at >= 0 ? ls.slice(at + 1) : ls); a.conf -= 10; } if (a.name && (a.conf > nm.conf || nameToks(a.name).length > nameToks(nm.name).length && a.conf > nm.conf - 15)) nm = a; });
@@ -518,6 +581,70 @@ var IdRead = (function () {
   }
   function foundOf(f) { var found = []; ['name', 'ic', 'passport', 'nationality', 'licenceNo', 'licenceExp'].forEach(function (k) { if (f[k]) found.push(k); }); return found; }
 
+  /* ---------- find the card in a photo that was not put in the frame: small on a table, held in a hand, turned on its side,
+     a screenshot of an app ---------- one quick reading of a small copy, turned until the writing reads; the card is placed
+     from what is written on it (the IC number of a MyKad, the <<< lines of a passport, the writing of a licence) */
+  function wordsOf(cv, psm) {
+    return take('eng').then(function (it) {
+      return it.w.setParameters({ tessedit_pageseg_mode: String(psm || 11), tessedit_char_whitelist: '', preserve_interword_spaces: '1' })
+        .then(function () { return it.w.recognize(cv); })
+        .then(function (r) { release('eng', it); var d = r && r.data || {}; return (d.words || []).map(function (w) { return { t: String(w.text || '').toUpperCase(), c: w.confidence || 0, b: w.bbox }; }); },
+          function (e) { release('eng', it); throw e; });
+    });
+  }
+  var CARD_WORDS = /^(MALAYSIA|KAD|PENGENALAN|IDENTITY|CARD|MYKAD|WARGANEGARA|LELAKI|PEREMPUAN|LESEN|MEMANDU|DRIVING|LICEN[CS]E|PASSPORT|PASPORT|NATIONALITY|SURNAME|GIVEN|NAMES?|BIRTH|EXPIRY|REPUBLIC|KINGDOM|VALIDITY|TEMPOH|ADDRESS|ALAMAT|ISLAM|NO)$/;
+  function goodWord(w) { var t = w.t.replace(/[^A-Z0-9<-]/g, ''); return w.c >= 70 && t.length >= 3 && /[A-Z0-9]/.test(t) && (/[AEIOU]/.test(t) || /\d{3}/.test(t) || /<{3}/.test(t)); }
+  function scoreWords(ws) { var s = 0; ws.forEach(function (w) { if (goodWord(w)) s += CARD_WORDS.test(w.t.replace(/[^A-Z]/g, '')) ? 3 : 1; }); return s; }
+  function locate(cv, kind) {
+    var k = Math.min(1, 1100 / Math.max(cv.width, cv.height)), sw = Math.round(cv.width * k);
+    var small = prep(cv, null, sw, OPT.loc), best = null;
+    var tryDeg = function (deg) {
+      var im = deg ? turn(small, deg) : small;
+      return wordsOf(im, 11).then(function (ws) { var s = scoreWords(ws); if (!best || s > best.s) best = { deg: deg, s: s, ws: ws, w: im.width, h: im.height }; return s; });
+    };
+    var order = cv.height > cv.width * 1.15 && kind !== 'passport' ? [90, 270, 0, 180] : [0, 90, 270, 180];
+    var i = 0;
+    var next = function () {
+      if (i >= order.length || (best && best.s >= 14)) return Promise.resolve(best);
+      return tryDeg(order[i++]).then(next);
+    };
+    return next().then(function (b) {
+      if (!b || b.s < 3) return null;
+      var ws = b.ws, W = b.w, H = b.h, box = null;
+      var mrz = ws.filter(function (w) { var t = w.t.replace(/\s/g, ''); return t.length >= 18 && (t.match(/</g) || []).length >= 3; });
+      var icw = ws.filter(function (w) { return /^\d{6}-?\d{2}-?\d{4}$/.test(w.t.replace(/[^0-9-]/g, '')) && w.t.replace(/\D/g, '').length === 12; })[0];
+      if (kind === 'passport' && mrz.length) {
+        var x0 = Math.min.apply(null, mrz.map(function (w) { return w.b.x0; })), x1 = Math.max.apply(null, mrz.map(function (w) { return w.b.x1; })), y1 = Math.max.apply(null, mrz.map(function (w) { return w.b.y1; }));
+        var pw = (x1 - x0) / .9, ph = pw * 176 / 125, bottom = y1 + pw * .05;
+        box = [x0 - pw * .05, bottom - ph, x0 - pw * .05 + pw, bottom];
+      } else if (kind === 'ic' && icw) {
+        var nw = icw.b.x1 - icw.b.x0, cw = nw / .33, ch = cw / 1.585;
+        box = [icw.b.x0 - cw * .05, icw.b.y0 - ch * .26, icw.b.x0 - cw * .05 + cw, icw.b.y0 - ch * .26 + ch];
+      } else {
+        /* the writing that reads well, the outliers left out, with a margin */
+        var g = ws.filter(goodWord); if (g.length < 3) return null;
+        var xs = g.map(function (w) { return (w.b.x0 + w.b.x1) / 2; }).sort(function (a, b) { return a - b; }), ys = g.map(function (w) { return (w.b.y0 + w.b.y1) / 2; }).sort(function (a, b) { return a - b; });
+        var q = function (a, p) { return a[Math.min(a.length - 1, Math.max(0, Math.round((a.length - 1) * p)))]; };
+        var mx = q(xs, .5), my = q(ys, .5), spanX = (q(xs, .9) - q(xs, .1)) * 1.25, spanY = (q(ys, .9) - q(ys, .1)) * 1.25;
+        var near = g.filter(function (w) { var cx = (w.b.x0 + w.b.x1) / 2, cy = (w.b.y0 + w.b.y1) / 2; return Math.abs(cx - mx) <= spanX && Math.abs(cy - my) <= spanY; });
+        var bx0 = Math.min.apply(null, near.map(function (w) { return w.b.x0; })), bx1 = Math.max.apply(null, near.map(function (w) { return w.b.x1; })), by0 = Math.min.apply(null, near.map(function (w) { return w.b.y0; })), by1 = Math.max.apply(null, near.map(function (w) { return w.b.y1; }));
+        var m = Math.max(bx1 - bx0, by1 - by0) * .12;
+        box = [bx0 - m, by0 - m, bx1 + m, by1 + m];
+      }
+      /* back to the full picture: turned the same way, the box cut out at full size */
+      var big = b.deg ? turn(cv, b.deg) : cv, f = big.width / W;
+      var bx = box.map(function (v) { return v * f; });
+      var area = ((bx[2] - bx[0]) * (bx[3] - bx[1])) / (big.width * big.height);
+      if (!b.deg && area > .7) return null; /* already a card filling the picture: leave it as it is */
+      var out = document.createElement('canvas'); out.width = Math.max(1, Math.round(bx[2] - bx[0])); out.height = Math.max(1, Math.round(bx[3] - bx[1]));
+      var cx = out.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, out.width, out.height); cx.drawImage(big, -bx[0], -bx[1]);
+      return { cv: out, deg: b.deg, score: b.s };
+    });
+  }
+  function readKind(cv, kind, tick, all, alt) { return kind === 'passport' ? readPassport(cv, tick, all) : kind === 'licence' ? readLicence(cv, tick, all, alt) : readIC(cv, tick, all, alt); }
+  /* how good a reading is: the checked passport lines, the numbers, a name with two or more words */
+  function worth(f, kind) { return (f.ic ? 2 : 0) + (f.passport ? 2 : 0) + (f.mrzOk || 0) + (f.name ? Math.min(2, nameToks(f.name).length) : 0) + (f.licenceExp ? 1 : 0); }
+
   function read(src, kind, onProgress, opts) {
     opts = opts || {};
     var t0 = Date.now(), steps = kind === 'passport' ? 3 : 3, done = 0;
@@ -529,22 +656,61 @@ var IdRead = (function () {
     return Promise.all([getWorker(), toCanvas(src)].concat(langs)).then(function (a) {
       progressFn = null; step(.32);
       var cv = a[1], all = [];
-      var p = kind === 'passport' ? readPassport(cv, tick, all) : kind === 'licence' ? readLicence(cv, tick, all) : readIC(cv, tick, all);
-      return p.then(function (f) {
+      var p;
+      /* a poor reading (no number, no whole name, nobody matched): find the card in the picture and read that, then read again
+         another way; every reading is kept, and the customer is looked for in all of them (the number of one, the name of another) */
+      var got = [], texts = [];
+      var best = function () {
+        var m = null, pick = null;
+        if (list.length) {
+          var alt = kind === 'passport' ? [] : icRaw(texts.join('\n')), names = got.map(function (f) { return f.name; }).filter(Boolean);
+          var tries = got.slice();
+          if (alt.length) { tries.push({ icAlt: alt }); names.forEach(function (n) { tries.push({ icAlt: alt, name: n }); }); }
+          got.forEach(function (a) { got.forEach(function (b) { if (a !== b && (a.ic || a.passport) && b.name) tries.push({ ic: a.ic, passport: a.passport, licenceNo: a.licenceNo, name: b.name }); }); });
+          tries.forEach(function (f, i) { var x = match(f, list); if (x && (!m || (x.by !== 'name') > (m.by !== 'name') || ((x.by !== 'name') === (m.by !== 'name') && x.score > m.score))) { m = x; pick = f; } });
+        }
+        if (!m && list.length && texts.length) { m = textMatch(texts.join('\n'), list); if (m) m.by = m.by === 'name' ? 'text' : m.by; }
+        var top = null; got.forEach(function (f) { if (!top || worth(f, kind) > worth(top, kind)) top = f; });
+        if (!pick) pick = top; else if (got.indexOf(pick) < 0) pick = Object.assign({}, top, pick);
+        return { f: pick || {}, m: m };
+      };
+      var enough = function () {
+        var b = best(), f = b.f;
+        if (list.length && b.m && b.m.by !== 'name') return true;
+        if (kind === 'passport') return f.mrzOk >= 2 || !!(f.passport && b.m);
+        /* a new customer: a clear, whole reading is enough, no need to look further */
+        var whole = kind === 'ic' ? !!(f.ic && nameToks(f.name).length >= 2 && (f.nameConf || 0) >= 75) : !!(f.name && nameToks(f.name).length >= 2 && f.ic && f.licenceExp);
+        if (list.length) return !!b.m || whole;
+        return kind === 'ic' ? !!(f.ic && f.name) : !!(f.name && (f.ic || f.licenceExp));
+      };
+      var run = function (c, alt) { var a2 = []; return readKind(c, kind, tick, a2, alt).then(function (f) { got.push(f); texts.push(a2.join('\n')); }, function () {}); };
+      var located = null;
+      p = run(cv, false).then(function () {
+        if (enough() || opts.locate === false) return;
+        return locate(cv, kind).then(function (L) { located = L; if (L) return run(L.cv, false); }, function () {});
+      }).then(function () {
+        if (enough() || opts.more === false) return;
+        if (kind === 'passport') { var a3 = []; return readLicence(located ? located.cv : cv, tick, a3, false).then(function (g) { texts.push(a3.join('\n')); if (!got.some(function (f) { return f.name; }) && g.name) got.push({ name: g.name }); }, function () {}); }
+        return run(located ? located.cv : cv, true);
+      }).then(function () {
+        var b = best(); all.length = 0; Array.prototype.push.apply(all, texts); return b;
+      });
+      return p.then(function (b) {
+        var f = Object.assign({}, b.f); delete f.icAlt;
         var text = all.join('\n');
         /* a passport photo given as an IC (or the other way round) */
         if (kind !== 'passport' && !f.ic && !f.name) { var mz = mrzStrict(text); if (mz && mz.ok >= 2) { f = mz.fields; if (f.nameParts) f.name = title(f.nameParts.giv.concat(f.nameParts.sur).join(' ')); ['nameParts', 'noOk', 'dobOk', 'expOk', 'l1ok'].forEach(function (k) { delete f[k]; }); kind = 'passport'; } }
         if (kind === 'ic' && f.ic) f.nationality = 'Malaysian';
         var checked = f.mrzOk || 0; delete f.mrzOk; delete f.nameConf;
         Object.keys(f).forEach(function (k) { if (!f[k]) delete f[k]; });
-        var m = match(f, list);
+        var m = b.m || match(f, list);
         if (m) { f.nameRead = f.name; f.name = m.name; }
         step(1);
         return { fields: f, found: foundOf(f), kind: kind, match: m, text: text, confidence: 0, checked: checked, ms: Date.now() - t0 };
       });
     }, function (e) { progressFn = null; throw e; });
   }
-  return { read: read, parse: parse, match: match, learn: learn, nameScore: nameScore, mrz: mrzStrict, ic: icFrom, prep: prep, pass: pass, worker: getWorker, toCanvas: toCanvas,
+  return { read: read, locate: locate, textMatch: textMatch, icRaw: icRaw, parse: parse, match: match, learn: learn, nameScore: nameScore, mrz: mrzStrict, ic: icFrom, prep: prep, pass: pass, setInk: function (v) { INK = v; }, opts: OPT, worker: getWorker, toCanvas: toCanvas,
     warm: function (kind) { getWorker().catch(function () {}); if (kind === 'passport') take('ocrb_int').then(function (it) { release('ocrb_int', it); }, function () {}); } };
 })();
 
