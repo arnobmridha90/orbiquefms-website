@@ -582,7 +582,7 @@ function bkOpenBooking(code, prefill) {
   }
   function formHtml() {
     var h = '<div class="bkx-form">';
-    var hChk = isNew && can('customers.check_ic') ? sect('Read IC or licence', 'shield-search', checkerHtml(), { id: 'bkx-s-chk', coll: true, shut: bkIsPhone() }) : '';
+    var hChk = '';
     /* 1. customer */
     /* a customer picked on a new booking shows as one short card (their details are already on file); "Edit details"
        opens the full fields. A new customer gets the fields straight away. */
@@ -627,7 +627,7 @@ function bkOpenBooking(code, prefill) {
         ro2('pk', 'Damage Package', pk ? pk.name : x.cov ? x.cov.name : '-') + ro2('pd', 'Damage Daily Rate', pk ? UI.fmt.money(pk.daily) : x.cov ? UI.fmt.money(x.cov.daily) : '-') + ro2('pm', 'Max Coverage', pk ? UI.fmt.money(pk.max) : x.cov ? UI.fmt.money(x.cov.max) : '-') + ro2('pt', 'Total Coverage', UI.fmt.money(x.dmg || 0)) + '</div>', { coll: true, shut: true });
     }
     /* 7. documents */
-    var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', '<div id="bkx-docs"></div>', { coll: true, shut: isNew, id: 'bkx-s-docs' });
+    var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', (isNew ? '<p class="b2">IC back, proof of address and any other papers go here.</p>' : '') + '<div id="bkx-docs"></div>', { coll: true, shut: false, id: 'bkx-s-docs' });
     /* a new booking starts with the customer; an existing one with the car, the dates and the money (the usual edits) */
     /* a new booking comes in five short pages (Car and dates, Customer, Rental and cost, Delivery and pick-up, Summary); an existing one stays one page */
     var pg = function (n, inner) { return '<div class="bkx-page" data-bkx-page="' + n + '"' + (n === 1 ? '' : ' hidden') + '>' + inner + '</div>'; };
@@ -740,7 +740,8 @@ function bkOpenBooking(code, prefill) {
   /* page 2: a photo placed in the frame, read in the browser, fills the customer */
   function idPhoto(slot, kind, file) {
     UI.readImage(file, { max: 2600 }).then(function (rd) {
-      IdCrop.open({ src: rd.dataUrl, kind: kind, title: slot === 'dl' ? 'Driving licence' : 'IC or passport', onDone: function (res) {
+      IdCrop.open({ src: rd.dataUrl, kind: kind, title: slot === 'dl' ? 'Driving licence' : 'IC or passport',
+        known: function () { return (D().people || []).map(function (q) { return { id: q.id, name: q.name, ic: q.ic, passport: q.passport, licenceNo: q.licenceNo }; }); }, onDone: function (res) {
         if (dr.closed) return;
         docs[slot] = { name: (slot === 'dl' ? 'Driving licence' : res.kind === 'passport' ? 'Passport' : 'IC front') + '.jpg', size: Math.round(res.dataUrl.length * .75), dataUrl: res.dataUrl, added: NOW() };
         dirty = true; mountDocs();
@@ -753,6 +754,16 @@ function bkOpenBooking(code, prefill) {
         var out = dr.body.querySelector('#bkx-idres');
         if (Object.keys(pt).length) { setFold(false); applyPatch(pt); if (out) out.innerHTML = UI.alert('Filled from the photo: ' + (check.filled || 'details') + '. Check them before you go on.', 'ok'); }
         else if (out) out.innerHTML = UI.alert(res.found && res.found.length ? 'The photo was read, nothing new to fill in.' : 'The photo is saved, but nothing could be read. Type the details.', 'warn');
+        /* the card belongs to a customer we know: offer their record, or warn when another customer is chosen */
+        var mt = res.match && byId(D().people, res.match.id);
+        if (out && mt) {
+          var how = res.match.by === 'name' ? 'the name' : res.match.by === 'passport' ? 'the passport number' : res.match.by === 'licence' ? 'the licence number' : 'the IC number';
+          var mh = p && p.id === mt.id ? UI.alert('The card matches ' + esc(mt.name) + '\'s record (' + how + ').', 'ok', { html: true })
+            : UI.alert('<b>' + esc(mt.name) + (p ? '</b> owns this card, not ' + esc(p.name) + ' (' : ' is already a customer</b> (') + how + ' matches). <div class="row wrap gap6 bkx-cpb">' + UI.btn(p ? 'Use ' + mt.name + ' instead' : 'Use their details', { kind: 'tonal', size: 'sm', attrs: { 'data-bkx-idm': mt.id } }) + '</div>', p ? 'warn' : 'pri', { html: true, icon: 'users' });
+          if (mt.blacklist) mh = UI.alert('<b>' + esc(mt.name) + ' is blacklisted</b>: ' + esc(mt.blacklist.reason || 'no reason given') + '.', 'bad', { html: true, icon: 'ban' }) + mh;
+          out.insertAdjacentHTML('beforeend', mh);
+          var ub = out.querySelector('[data-bkx-idm]'); if (ub) ub.onclick = function () { if (custCtl) custCtl.set(mt.id); else pickCustomer(mt); ub.disabled = true; };
+        }
       } });
     }, function () { UI.toast('That picture could not be opened.', { tone: 'warn' }); });
   }
