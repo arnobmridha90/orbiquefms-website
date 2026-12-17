@@ -163,7 +163,8 @@
       if (res[0].error) throw res[0].error;
       var org = res[0].data, colls = {}, blobs = {};
       res[1].forEach(function (r) { (colls[r.coll] = colls[r.coll] || []).push(r.data); });
-      res[2].forEach(function (b) { blobs[b.key] = b.data; });
+      /* a blob is saved as { v: value } (the phone app reads it the same way) */
+      res[2].forEach(function (b) { blobs[b.key] = b.data && typeof b.data === 'object' && 'v' in b.data ? b.data.v : b.data; });
       start(org, colls, blobs, ws, ctx);
     }).catch(function (e) { console.error(e); signIn('Could not load the company: ' + (e.message || e), true); });
   }
@@ -246,7 +247,8 @@
   };
 
   /* ---------- the bridge: phone-app records -> web-app data ---------- */
-  var DT = function (v) { if (!v) return null; var d = new Date(v.length === 10 ? v + 'T00:00:00+08:00' : v); return isNaN(d) ? null : d; };
+  /* a day with no time is midnight in the company's time zone (tz.js reads 'T00:00:00' as company time) */
+  var DT = function (v) { if (!v) return null; var d = new Date(v.length === 10 ? v + 'T00:00:00' : v); return isNaN(d) ? null : d; };
   var NUM = function (v) { return +v || 0; };
   var PAY_FIX = { 'deposit due': 'Deposit due', 'deposit received': 'Deposit Received', 'full payment received': 'Full Payment Received', 'extension due': 'Extension due', 'extension paid': 'Extension paid', 'refund pending': 'Refund Pending', 'deposit refunded': 'Deposit Refunded' };
   var ROLE = { owner: 'role-owner', manager: 'role-manager', frontdesk: 'role-front', accountant: 'role-accountant', fleet: 'role-fleet', readonly: 'role-readonly', agent: 'role-none' };
@@ -281,13 +283,14 @@
 
     /* company settings */
     var co = d.company;
-    co.legal = B.legal; co.trading = B.name; co.reg = B.reg; co.phone = B.phone; co.address = B.address; co.email = B.email; co.website = st.site || '';
+    co.legal = B.legal; co.trading = st.name || B.name; co.reg = B.reg; co.phone = B.phone; co.address = B.address; co.email = B.email; co.website = st.site || '';
     co.logo = B.logoRef ? fileObj(B.logoRef) : null;
     co.bank = { bank: (st.bank || {}).name || '', name: (st.bank || {}).name || '', accNo: (st.bank || {}).accNo || '', accName: (st.bank || {}).accName || '', duitnow: '', note: st.paymentNote || '' };
     co.numbering = { invPrefix: (st.invoicePrefix || 'INV') + '-', rcpPrefix: (st.receiptPrefix || 'RCP') + '-', digits: st.numberPadding || 5, resetYearly: st.resetYearly !== false };
     co.tax = { on: !!(st.tax && st.tax.on), name: (st.tax && st.tax.name) || 'SST', rate: (st.tax && st.tax.rate) || 0, regNo: st.taxId || '' };
     co.footers = { invoice: st.invoiceFooter || '', receipt: st.receiptFooter || '' };
     co.countryCode = '+' + (st.country || '60');
+    co.timeZone = st.timeZone || ''; co.locationCountry = st.locationCountry || '';
     co.cardFee = { localPct: (st.cardFee || {}).pct || 0, foreignPct: (st.cardFee || {}).pct || 0, fixed: (st.cardFee || {}).fixed || 0 };
     co.fleet.overspeed = st.speedLimit || co.fleet.overspeed;
     co.expenseEditDays = st.expenseEditHours ? Math.max(1, Math.round(st.expenseEditHours / 24)) : null;
@@ -531,6 +534,7 @@
   var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
   function isoMY(v) {
     if (!v) return null; var d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return null;
+    if (window.fmsTz) return fmsTz.iso(d);   /* the company's wall clock with its zone (the name is older than time zones) */
     var t = new Date(d.getTime() + 8 * 3600e3);
     return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + 'T' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes()) + ':' + p2(t.getUTCSeconds()) + '+08:00';
   }
@@ -550,7 +554,7 @@
     return JSON.stringify({ name: co.trading || B.name || '', legal: co.legal || '', reg: co.reg || '', phone: co.phone || '', address: co.address || '', email: co.email || '', site: co.website || '',
       bank: [bk.bank || bk.name || '', bk.accName || '', bk.accNo || '', bk.note || ''], num: [nb.invPrefix || '', nb.rcpPrefix || '', nb.digits || 5, nb.resetYearly !== false],
       tax: [!!tx.on, tx.name || '', +tx.rate || 0, tx.regNo || ''], foot: [ft.invoice || '', ft.receipt || ''], cc: co.countryCode || '',
-      quote: [co.quotePrefix || '', co.quoteNotes || ''],
+      quote: [co.quotePrefix || '', co.quoteNotes || ''], tz: [co.timeZone || '', co.locationCountry || ''],
       packages: (d.damagePackages || []).map(function (p) { return [p.id, p.name || '', +p.daily || 0, +p.max || 0]; }),
       locations: (B.locations || []).map(function (l) { return [l.id, l.n || '', l.p !== false, l.d !== false, (l.agents || []).join(',')]; }) });
   }
@@ -874,6 +878,7 @@
       o.tax = { on: v.tax[0], name: v.tax[1], rate: v.tax[2] }; o.taxId = v.tax[3]; o.invoiceFooter = v.foot[0]; o.receiptFooter = v.foot[1];
       if (v.cc) o.country = String(v.cc).replace(/^\+/, '');
       o.quotePrefix = v.quote[0]; o.quoteNotes = v.quote[1];
+      if (v.tz[0]) { o.timeZone = v.tz[0]; o.locationCountry = v.tz[1]; }
       var oldPk = {}; (o.packages || []).forEach(function (p) { oldPk[p.id] = p; });
       o.packages = v.packages.map(function (p, k) { return Object.assign({}, oldPk[p[0]] || {}, { id: p[0], name: p[1], daily: p[2], max: p[3], default: oldPk[p[0]] ? !!oldPk[p[0]].default : k === 0 }); });
       var oldL = {}; (o.locations || []).forEach(function (l) { oldL[l.id] = l; });
@@ -1103,11 +1108,16 @@
       }
       if (!pending) { pending = true; clearTimeout(rtimer); rtimer = setTimeout(refresh, 1500); }
     }).subscribe();
-    window.FMS_SAVE = { flush: flush, snap: function () { return snap; }, raw: RAW, refresh: refresh };
+    /* the company's time zone changed: times are written with the new zone's offset, but nothing moved, so the bookings,
+       payments and the rest are not saved again; only the settings change is (the snapshot keeps the old settings) */
+    var retz = function () { var keep = snap.set; takeSnap(); snap.set = keep; };
+    window.FMS_SAVE = { flush: flush, snap: function () { return snap; }, raw: RAW, refresh: refresh, retz: retz };
   }
 
   function start(org, colls, blobs, ws, ctx) {
     ORG = org.id;
+    /* the company's time zone first: every date and time below follows it, wherever this computer is (tz.js) */
+    if (window.fmsTz) fmsTz.set((blobs.settings || {}).timeZone || null);
     TODAY = new Date(); T0 = Date.now();
     var B = makeBrand(org, colls, blobs, ws);
     var d = convert(B, colls, blobs);

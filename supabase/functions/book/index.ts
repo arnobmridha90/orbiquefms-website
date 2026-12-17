@@ -106,7 +106,7 @@ async function view(org: Rec, b: Rec, kind: string) {
       phone: st.phone || '', email: st.email || '', address: String(st.address || '').replace(/\r/g, ''), site: st.site || '',
       primary: idt.primary || '#0F4C81', dark: idt.dark || '#0B1F33', accent: idt.accent || '#C8A444',
       logo, logoSm, terms: st.terms || null, fines: st.fines || null, refundHours: st.refundHours || 24, extendHours: st.extendHours || 12,
-      country: st.country || '60'
+      country: st.country || '60', tz: st.timeZone || 'Asia/Kuala_Lumpur'
     },
     booking: {
       code: b.code, start: b.start, end: b.end, status: b.bookingStatus, payStatus: b.paymentStatus || '', cancelled: b.bookingStatus === 'Cancelled',

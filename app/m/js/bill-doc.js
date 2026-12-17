@@ -89,10 +89,10 @@ var BillDoc = (function () {
   function fmtQty(v) { var n = Number(v) || 0; return String(+n.toFixed(6)); }
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  /* the wall-clock parts in Malaysia: a time with a zone is moved to +08:00, a time without one is already Malaysia time */
+  /* the wall-clock parts in the company's time zone (tz.js; Malaysia when there is none): a time with a zone is moved there, a time without one is already company time */
   function my(v) {
     if (!v) return null;
-    if (v instanceof Date) { if (isNaN(v)) return null; var t = new Date(v.getTime() + 8 * 36e5); return { y: t.getUTCFullYear(), mo: t.getUTCMonth(), d: t.getUTCDate(), h: t.getUTCHours(), mi: t.getUTCMinutes(), wd: t.getUTCDay() }; }
+    if (v instanceof Date) { if (isNaN(v)) return null; var t = new Date(v.getTime() + (window.fmsTz ? fmsTz.wall(v).off : 480) * 6e4); return { y: t.getUTCFullYear(), mo: t.getUTCMonth(), d: t.getUTCDate(), h: t.getUTCHours(), mi: t.getUTCMinutes(), wd: t.getUTCDay() }; }
     var s = String(v).trim(), m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?)?(Z|[+-]\d\d:?\d\d)?$/.exec(s);
     if (!m) return my(new Date(s));
     if (m[7]) return my(new Date(s.replace(' ', 'T')));
@@ -733,8 +733,8 @@ var BillDoc = (function () {
   var DESCR = { 'Security deposit': 'Security deposit (refundable)', 'Rental payment': 'Rental payment', 'Extension payment': 'Extension payment', 'Delivery charge': 'Delivery charge', 'Return charge': 'Return charge', 'Damage coverage': 'Damage coverage' };
   var KIND = { 'Security deposit': 'deposit', 'Rental payment': 'rent', 'Extension payment': 'extension', 'Delivery charge': 'delivery', 'Return charge': 'return', 'Damage coverage': 'coverage' };
   var TOTAL_KINDS = ['Security deposit', 'Rental payment', 'Delivery charge', 'Return charge', 'Damage coverage'];
-  /* a time as Malaysia wall clock with its zone: 2026-12-16T05:47:50+08:00 */
-  function myIso(v) { var t = my(v || new Date()); if (!t) return null; var d = v instanceof Date ? v : new Date(v), s = isNaN(d) ? 0 : new Date(d.getTime() + 8 * 36e5).getUTCSeconds(); return t.y + '-' + p2(t.mo + 1) + '-' + p2(t.d) + 'T' + p2(t.h) + ':' + p2(t.mi) + ':' + p2(s) + '+08:00'; }
+  /* a time as the company's wall clock with its zone: 2026-12-16T05:47:50+08:00 */
+  function myIso(v) { if (window.fmsTz) { var z = fmsTz.iso(v || new Date()); if (z) return z; } var t = my(v || new Date()); if (!t) return null; var d = v instanceof Date ? v : new Date(v), s = isNaN(d) ? 0 : new Date(d.getTime() + 8 * 36e5).getUTCSeconds(); return t.y + '-' + p2(t.mo + 1) + '-' + p2(t.d) + 'T' + p2(t.h) + ':' + p2(t.mi) + ':' + p2(s) + '+08:00'; }
   /* the company details a document keeps, from the company settings (the settings record of the phone app) */
   function snapshot(st) {
     st = st || {}; var bank = st.bank || {};

@@ -9,6 +9,7 @@ var SET_SECTIONS = [
   { id: 'start', label: 'Getting started', icon: 'rocket', group: 'Set up', need: 'billing.settings' },
   { id: 'startpage', label: 'Start page', icon: 'home', group: 'Just for you', need: null },
   { id: 'company', label: 'Company profile', icon: 'building', group: 'For everyone', need: 'billing.settings' },
+  { id: 'tz', label: 'Location and time zone', icon: 'world', group: 'For everyone', need: 'billing.settings' },
   { id: 'brand', label: 'Brand identity', icon: 'palette', group: 'For everyone', need: 'billing.settings' },
   { id: 'rules', label: 'Rules and amounts', icon: 'list-check', group: 'For everyone', need: 'billing.settings' },
   { id: 'locations', label: 'Our locations', icon: 'map-pin', group: 'For everyone', need: 'bookings.manage_locations' },
@@ -35,6 +36,7 @@ function setGuide(b, d) {
   var done = (d.settings.gsDone = d.settings.gsDone || {}), pub = S.ws.published[b.id];
   var list = [
     { id: 'company', t: 'Fill in your company details', d: 'Name, registration number, address, phone and email. They print on invoices, receipts and the agreement.', ok: !!(b.legal && b.reg && b.address && b.phone && b.email), act: ['Company profile', function (ctx) { setGoSec(ctx, 'company'); }] },
+    { id: 'tz', t: 'Choose your location and time zone', d: 'Every booking time is in this time zone, wherever your staff are.', ok: !!(d.company && d.company.timeZone), act: ['Location and time zone', function (ctx) { setGoSec(ctx, 'tz'); }] },
     { id: 'logo', t: 'Add your logo and colours', d: 'Every page, the booking form, the documents and the website use them.', ok: !!(b.logoImg || b.mark), act: ['Brand identity', function (ctx) { ctx.go('brand'); }] },
     { id: 'bank', t: 'Add your bank details', d: 'Customers see them on invoices so they can pay by transfer.', ok: !!(d.company && d.company.bank && d.company.bank.accNo), act: ['Bank details', function (ctx) { setGoSec(ctx, 'bank'); }] },
     { id: 'rules', t: 'Check the rules and amounts', d: 'Fines, the usual deposit and the hours in the rental terms the customer signs.', ok: !!d.settings.rulesChecked, act: ['Rules and amounts', function (ctx) { setGoSec(ctx, 'rules'); }] },
@@ -57,7 +59,7 @@ function setGoSec(ctx, id) {
   if (st.secDirty && st.secDirty()) { UI.confirm({ title: 'Leave without saving?', text: 'The changes on this section are not saved yet. If you leave now, they are lost.', ok: 'Discard', cancel: 'Keep editing', danger: true }).then(function (y) { if (y) go2(); }); return; }
   go2();
 }
-function setDropDrafts(st) { st.rDraft = null; st.drafts = {}; st.secDirty = null; }
+function setDropDrafts(st) { st.tzDraft = null; st.rDraft = null; st.drafts = {}; st.secDirty = null; }
 
 PAGES['settings'] = {
   title: 'Settings',
@@ -159,7 +161,45 @@ SET_DRAW.company = function (el, ctx, redraw) {
     var changes = []; SET_CO_FIELDS.forEach(function (x) { if (String(b[x[0]] || '') !== String(f[x[0]])) changes.push({ f: x[1], from: b[x[0]] || '', to: f[x[0]] }); b[x[0]] = String(f[x[0]]).trim(); });
     var co = ctx.data.company; if (co) { co.legal = b.legal; co.trading = b.name; co.reg = b.reg; co.phone = b.phone; co.address = b.address; co.email = b.email; }
     setLog(me().name + ' changed the company profile', changes); st.coDraft = null;
+    if (co) emit('data', { coll: 'company', op: 'update', rec: co });
     render(); UI.toast('Company profile saved. The menu, documents and website now use it.');
+  });
+};
+/* ---------- Location and time zone ----------
+   Every date and time in the app follows the company's zone (app/m/js/tz.js): a booking picked for 12:00 is 12:00 there,
+   also on a computer in another country. Kept in the company settings (timeZone, locationCountry). */
+SET_DRAW.tz = function (el, ctx, redraw) {
+  var co = ctx.data.company || {}, st = ctx.state, T = window.fmsTz;
+  if (!T) { el.innerHTML = setCard('Location and time zone', '', '<p class="b2">Not available here.</p>'); return; }
+  var sg = T.suggest(), cur = { c: co.locationCountry || (co.timeZone ? T.countryOf(co.timeZone) : ''), z: co.timeZone || '' };
+  if (st.tzBrand !== ctx.brand.id) st.tzDraft = null; st.tzBrand = ctx.brand.id;
+  st.tzDraft = st.tzDraft || { c: cur.c || sg.country, z: cur.z || ((cur.c || sg.country) === sg.country ? sg.tz : '') };
+  var f = st.tzDraft, dirty = f.c !== cur.c || f.z !== cur.z;
+  var now = function (z) { if (!z) return ''; var t = new Date(Date.now() + T.offsetIn(z) * 6e4); return String(t.getUTCHours()).padStart(2, '0') + ':' + String(t.getUTCMinutes()).padStart(2, '0'); };
+  el.innerHTML = setCard('Location and time zone', 'Every booking time is in this time zone, wherever your staff open the app. A booking picked for 12:00 stays 12:00 here, also on a phone or computer in another country. Schedules, tasks, reminders, invoices, receipts and the agreement follow it.',
+    (cur.z ? '' : UI.alert('No time zone chosen yet: each phone and computer uses its own clock. Choose one so everyone sees the same times.', 'warn')) +
+    '<div class="grid g2 set-form">' +
+      '<div class="inp"><label for="set-tz-c">Location (country)</label><select id="set-tz-c" data-tz="c">' + T.countryOptions(f.c) + '</select></div>' +
+      '<div class="inp"><label for="set-tz-z">Time zone</label><select id="set-tz-z" data-tz="z">' + T.zoneOptions(f.c, f.z) + '</select>' + (f.z ? '<div class="hint">Time there now: ' + now(f.z) + '</div>' : '') + '</div>' +
+    '</div><p class="ui-err set-err" hidden></p>',
+    '<span class="b2 grow">' + (cur.z ? 'Now: ' + esc(T.label(cur.z)) : 'This device: ' + esc(T.label(T.device()))) + '</span>' +
+      UI.btn('Discard', { kind: 'o', disabled: !dirty, attrs: { 'data-tz-disc': '1' } }) + UI.btn('Save changes', { icon: 'device-floppy', disabled: !dirty, attrs: { 'data-tz-save': '1' } }));
+  st.secDirty = function () { return !!st.tzDraft && (st.tzDraft.c !== cur.c || st.tzDraft.z !== cur.z); };
+  el.querySelector('[data-tz="c"]').addEventListener('change', function (ev) { f.c = ev.target.value; f.z = ''; var z = T.zones(f.c); if (z.length === 1) f.z = z[0].id; redraw(); });
+  el.querySelector('[data-tz="z"]').addEventListener('change', function (ev) { f.z = ev.target.value; redraw(); });
+  el.querySelector('[data-tz-disc]').addEventListener('click', function () { st.tzDraft = null; redraw(); });
+  el.querySelector('[data-tz-save]').addEventListener('click', function () {
+    var er = el.querySelector('.set-err');
+    if (!f.c || !f.z) { er.textContent = 'Choose the country and the time zone.'; er.hidden = false; return; }
+    var changes = [];
+    if (f.c !== cur.c) changes.push({ f: 'Location', from: cur.c ? T.countryName(cur.c) : '', to: T.countryName(f.c) });
+    if (f.z !== cur.z) changes.push({ f: 'Time zone', from: cur.z ? T.label(cur.z) : '', to: T.label(f.z) });
+    co.locationCountry = f.c; co.timeZone = f.z; st.tzDraft = null; st.secDirty = null;
+    T.set(f.z);
+    if (window.FMS_SAVE && FMS_SAVE.retz) FMS_SAVE.retz();   /* nothing else moved: only the settings are saved */
+    setLog(me().name + ' changed the location and time zone', changes);
+    emit('data', { coll: 'company', op: 'update', rec: co });   /* saved with the company settings */
+    render(); UI.toast('Time zone saved: ' + T.label(f.z) + '. Every date and time now follows it.');
   });
 };
 /* ---------- Brand identity (its own page) ---------- */

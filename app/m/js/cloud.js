@@ -169,6 +169,8 @@ var FMS_CLOUD = (function () {
       /* the company's car order (calendar rows): readable by everyone, changed by the owner or a manager */
       var co0 = res[1].filter(function (b) { return b.key === 'carOrder'; })[0];
       window.FMS_CAR_ORDER = { ids: co0 && Array.isArray(co0.data.v) ? co0.data.v : [], canEdit: w.role === 'owner' || w.role === 'manager', save: saveCarOrderCloud };
+      /* the company's time zone: every date and time follows it, wherever this phone is (tz.js) */
+      if (window.fmsTz) fmsTz.set(d.settings.timeZone || null);
       sortLists(d);
       var org = res[2].data || {}, idt = Object.assign({}, org.identity || w.identity || {});
       d.nextNo = org.next_no || 1;
@@ -470,6 +472,7 @@ var FMS_CLOUD = (function () {
         FMS_CAR_ORDER.ids = m.new.data.v;
         if (typeof route === 'function' && route().name === 'calendar' && typeof calDraw === 'function') { var w0 = document.getElementById('calwrap'), x0 = w0 ? w0.scrollLeft : 0; calDraw(); if (w0) w0.scrollLeft = x0; }
       }
+      if (m.new && m.new.key === 'settings' && window.fmsTz && fmsTz.set(((m.new.data || {}).v || {}).timeZone || null)) dirtyRemote = true;   /* time zone changed on another device */
     }).subscribe();
     sb.channel('org-' + org).on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: 'org_id=eq.' + org }, function (m) {
       var row = m.new; if (!row || !row.coll || !S[row.coll]) return;
