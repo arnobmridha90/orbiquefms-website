@@ -81,3 +81,12 @@ a.card2 { color: inherit; }
 .cr-distrust { min-height: 40px; flex-shrink: 0; padding: 0 8px; color: var(--t-amber); }
 .cr-nogo { margin: 0 0 12px; }
 .cr-nogo .btn.sm { margin-top: 8px; display: inline-flex; }
+/* service reminders button and Money and use (per car) */
+.cr-plan { width: 100%; text-align: left; margin-top: 10px; }
+.cr-usechips { margin: 0 0 10px; }
+.cr-use { padding: 14px 16px; margin-bottom: 10px; }
+.cr-usebar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin-bottom: 10px; }
+.cr-usebar span { display: block; height: 100%; background: var(--brand, #005C58); border-radius: 5px; }
+.cr-usebig { font-size: 15px; }
+.cr-usebig b { font-size: 22px; }
+.cr-usekv { margin-bottom: 10px; }

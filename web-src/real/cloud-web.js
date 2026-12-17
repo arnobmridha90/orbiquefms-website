@@ -460,8 +460,18 @@
     });
     d.downtime = (colls.downtime || []).map(function (x) { return { id: x.id, car: x.car, reason: x.reason || 'Other', from: DT(x.from), to: DT(x.to), job: x.job || null, note: x.note || '', back: !!x.back }; });
     d.vendors = (colls.vendors || []).map(function (v) { return { id: v.id, name: v.name || '', kind: v.kind || 'Other', phone: v.phone || '', wa: v.wa || '', email: v.email || '', address: v.address || '', notes: v.notes || '', active: v.active !== false }; });
-    d.odometer = (colls.odometer || []).map(function (o) { return { car: o.car, km: NUM(o.km), at: DT(o.at), by: nameOf(o.by), source: o.source || '', doubt: o.doubt || '' }; });
-    d.reminders = []; d.trackerAccounts = []; d.trackers = []; d.alarms = [];
+    d.odometer = (colls.odometer || []).map(function (o) { return { id: o.id, car: o.car, km: NUM(o.km), at: DT(o.at), by: nameOf(o.by), source: o.source === 'typed' ? 'manual' : o.source || '', doubt: o.doubt || (o.trusted === false ? o.note || 'Not trusted' : '') }; });
+    /* service reminders: each car's service plan (the phone app keeps the same list on the car). An older car that only has
+       'service every so many km' from before the plan shows it as its Oil change reminder. */
+    d.reminders = [];
+    (colls.cars || []).forEach(function (c) {
+      var plan = Array.isArray(c.servicePlan) ? c.servicePlan : [];
+      plan.forEach(function (p) { if (p && p.type) d.reminders.push({ id: 'svc:' + c.id + ':' + p.type, car: c.id, service: p.type, km: NUM(p.km), days: NUM(p.days), lastKm: p.lastKm == null || p.lastKm === '' ? null : NUM(p.lastKm), lastAt: DT(p.lastAt), on: p.on !== false, snoozedUntil: null }); });
+      if (!plan.length && (c.lastServiceKm || c.lastServiceAt) && (+c.serviceEveryKm || +c.serviceEveryDays))
+        d.reminders.push({ id: 'svc:' + c.id + ':Oil change', car: c.id, service: 'Oil change', km: NUM(c.serviceEveryKm), days: NUM(c.serviceEveryDays), lastKm: c.lastServiceKm == null ? null : NUM(c.lastServiceKm), lastAt: DT(c.lastServiceAt), on: true, snoozedUntil: null, legacy: true });
+    });
+    co.serviceSoonKm = +st.serviceSoonKm > 0 ? +st.serviceSoonKm : 1000;
+    d.trackerAccounts = []; d.trackers = []; d.alarms = [];
 
     /* summons */
     d.summons = (colls.summons || []).map(function (x) {
@@ -549,14 +559,20 @@
       plate: c.plate || '', color: c.color || '', year: +c.year || null, rate: +c.rate || 0, hourly: +c.hourly || 0, deposit: +c.deposit || 0, web: c.web !== false, fleet: c.fleet || '',
       vin: c.vin || c.chassis || '', engine: c.engine || '', spec: c.spec || '', boughtOn: dayMY(c.boughtOn), boughtFor: c.boughtFor == null ? null : +c.boughtFor,
       owner: c.owner ? [c.owner.name || '', c.owner.mobile || '', c.owner.ic || ''] : null, inst: c.instalment ? [c.instalment.day, +c.instalment.amount || 0] : null,
-      tracker: c.tracker || null, dashcam: c.dashcam || null, image: fpath(c.image || (c.gallery || [])[0]) });
+      tracker: c.tracker || null, dashcam: c.dashcam || null, image: fpath(c.image || (c.gallery || [])[0]), odo: +c.odo || 0, svc: svcOf(c.id) });
+  }
+  /* the service plan of a car as the computer holds it (Maintenance > Service reminders), compared and saved with the car */
+  var SVC_D = null;   /* the company data being saved (setupSaving) */
+  function svcOf(carId) {
+    var src = SVC_D || (typeof D === 'function' ? D() : null), all = src ? src.reminders || [] : [];
+    return all.filter(function (r) { return r.car === carId; }).map(function (r) { return [r.service, +r.km || 0, +r.days || 0, r.lastKm == null || r.lastKm === '' ? null : +r.lastKm, dayMY(r.lastAt), r.on !== false]; });
   }
   function vSettings(d, B) {
     var co = d.company || {}, bk = co.bank || {}, nb = co.numbering || {}, tx = co.tax || {}, ft = co.footers || {};
     return JSON.stringify({ name: co.trading || B.name || '', legal: co.legal || '', reg: co.reg || '', phone: co.phone || '', address: co.address || '', email: co.email || '', site: co.website || '',
       bank: [bk.bank || bk.name || '', bk.accName || '', bk.accNo || '', bk.note || ''], num: [nb.invPrefix || '', nb.rcpPrefix || '', nb.digits || 5, nb.resetYearly !== false],
       tax: [!!tx.on, tx.name || '', +tx.rate || 0, tx.regNo || ''], foot: [ft.invoice || '', ft.receipt || ''], cc: co.countryCode || '',
-      quote: [co.quotePrefix || '', co.quoteNotes || ''], tz: [co.timeZone || '', co.locationCountry || ''],
+      quote: [co.quotePrefix || '', co.quoteNotes || ''], tz: [co.timeZone || '', co.locationCountry || ''], soon: +co.serviceSoonKm || 1000,
       packages: (d.damagePackages || []).map(function (p) { return [p.id, p.name || '', +p.daily || 0, +p.max || 0]; }),
       locations: (B.locations || []).map(function (l) { return [l.id, l.n || '', l.p !== false, l.d !== false, (l.agents || []).join(',')]; }) });
   }
@@ -625,6 +641,10 @@
           r.booking = rb.id || r.booking;
         }
         return r; } },
+    /* odometer readings typed on the computer (Update odometer, a finished service); the phone's readings come back the same */
+    odometer: { v: function (x) { return JSON.stringify([x.car, +x.km || 0, isoMY(x.at), x.source || '', x.doubt || '']); },
+      a: function (x, r, c) { r.car = x.car; r.km = +x.km || 0; r.at = isoMY(x.at) || r.at; r.source = x.source === 'manual' ? 'typed' : x.source || r.source || 'typed';
+        r.trusted = !x.doubt; if (x.doubt) r.note = x.doubt; r.by = r.by || c.meId; r.booking = r.booking || null; return r; } },
     downtime: { v: function (x) { return JSON.stringify([x.car, x.reason, isoMY(x.from), isoMY(x.to), x.job || null, x.note || '', !!x.back]); },
       a: function (x, r) { r.car = x.car; r.reason = x.reason || 'Other'; r.from = isoMY(x.from); r.to = isoMY(x.to); r.job = x.job || null; r.note = x.note || ''; r.back = !!x.back; return r; } }
   };
@@ -651,6 +671,7 @@
   function vTask(t) { return JSON.stringify({ name: t.name || '', type: t.type || '', at: isoMY(t.at), status: t.status || '', agents: (t.agents || []).join(','), booking: t.booking || null, note: t.note || '' }); }
 
   function setupSaving(B, d, org, ws, colls, blobs) {
+    SVC_D = d;
     var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'settings', 'expenses', 'bankIns', 'deductions', 'refunds', 'staff'].concat(FL_KINDS);
     var st = blobs.settings || {}, staff = colls.staff || [];
     var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'expenses', 'bankIns', 'deductions', 'refunds', 'staff'].concat(FL_KINDS).forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
@@ -823,6 +844,11 @@
       r.owner = v.owner && v.owner[0] ? { name: v.owner[0], phone: v.owner[1], ic: v.owner[2] } : null;
       r.instalment = v.inst && v.inst[1] ? { monthly: v.inst[1], day: v.inst[0] } : null;
       r.tracker = v.tracker; r.dashcam = v.dashcam;
+      /* km only goes up from here (the phone keeps the readings); the service plan is the computer's reminders list */
+      if (v.odo > (+r.km || 0)) r.km = v.odo;
+      var keep = {}; (r.servicePlan || []).forEach(function (p) { if (p && p.type) keep[p.type] = p; });
+      var plan = (v.svc || []).map(function (x) { var o = keep[x[0]] || {}; return { type: x[0], km: x[1], days: x[2], lastKm: x[3], lastAt: x[4] && o.lastAt && String(o.lastAt).slice(0, 10) === x[4] ? o.lastAt : x[4] ? x[4] + 'T12:00:00+08:00' : null, on: x[5] }; });
+      if (plan.length || (r.servicePlan || []).length) r.servicePlan = plan;
       var img = c.image || (c.gallery || [])[0];
       var nd = img && img.dataUrl && /^data:/.test(img.dataUrl) ? img.dataUrl : null;   /* a picture picked on this computer */
       if (nd) r.image = nd; else if (img && img.path) r.image = 'file:' + img.path;
@@ -881,6 +907,7 @@
       if (v.cc) o.country = String(v.cc).replace(/^\+/, '');
       o.quotePrefix = v.quote[0]; o.quoteNotes = v.quote[1];
       if (v.tz[0]) { o.timeZone = v.tz[0]; o.locationCountry = v.tz[1]; }
+      if (v.soon && (v.soon !== 1000 || o.serviceSoonKm)) o.serviceSoonKm = v.soon;
       var oldPk = {}; (o.packages || []).forEach(function (p) { oldPk[p.id] = p; });
       o.packages = v.packages.map(function (p, k) { return Object.assign({}, oldPk[p[0]] || {}, { id: p[0], name: p[1], daily: p[2], max: p[3], default: oldPk[p[0]] ? !!oldPk[p[0]].default : k === 0 }); });
       var oldL = {}; (o.locations || []).forEach(function (l) { oldL[l.id] = l; });
@@ -977,7 +1004,8 @@
         if (writable.indexOf(k) < 0) return;
         var seen = {};
         (d[k] || []).forEach(function (x) {
-          if (!x.id) return; seen[x.id] = 1; var v = FL[k].v(x); if (snap.fl[k][x.id] === v) return;
+          if (!x.id) { if (k !== 'odometer') return; x.id = nid('od'); }
+          seen[x.id] = 1; var v = FL[k].v(x); if (snap.fl[k][x.id] === v) return;
           var rid = x.id; if (k === 'invoices' || k === 'receipts') { rid = null; for (var q in RAW[k]) if (RAW[k][q].no === x.no) { rid = q; break; } rid = rid || x.id; }
           ups.push({ coll: k, fl: true, rec: FL[k].a(x, RAW[k][rid] ? cp(RAW[k][rid]) : { id: rid }, ctx, snap.fl[k][x.id] ? JSON.parse(snap.fl[k][x.id]) : null), web: x });
         });

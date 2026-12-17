@@ -104,6 +104,30 @@ function rpExpenses(r) {
   return { list: list, total: rpSum(rows, function (x) { return x.amt; }), n: rows.length, rec: bs('recorded'), job: bs('job'), pap: bs('paper'), withRc: rows.filter(function (x) { return x.receipt; }).length };
 }
 
+
+/* Profit and use per car: for each car in the period, days rented against days it could be rented (the period less its
+   workshop days), km driven (trusted odometer readings), income (as Bookings and income) and costs (as Profit by car). */
+function carUse(r) {
+  var BI = rpIncome(r), P = rpProfit(r), t0 = r.from.getTime(), t1 = r.end.getTime(), today = sod(new Date()).getTime() + DAY;
+  var list = BI.cars.map(function (c) {
+    var bi = BI.byCar.filter(function (x) { return x.car === c; })[0] || { n: 0, days: 0, total: 0 }, pr = P.list.filter(function (x) { return x.car === c; })[0] || { inc: bi.total, cost: 0 };
+    /* workshop days inside the period (a stay with no end date runs to today) */
+    var shop = {}; (S.downtime || []).forEach(function (d) {
+      if (d.car !== c.id) return; var a = Math.max(t0, sod(d.from).getTime()), b = Math.min(t1, d.to ? new Date(d.to).getTime() : Math.min(t1, today));
+      for (var k = a; k < b; k += DAY) shop[sod(new Date(k)).getTime()] = 1;
+    });
+    var shopN = Object.keys(shop).length, avail = Math.max(0, r.days - shopN), days = Math.min(bi.days, avail || bi.days);
+    var rd = (S.odometer || []).filter(function (o) { var t = new Date(o.at).getTime(); return o.car === c.id && o.trusted !== false && t >= t0 && t < t1 && +o.km > 0; }).map(function (o) { return +o.km; });
+    var km = rd.length > 1 ? Math.max.apply(null, rd) - Math.min.apply(null, rd) : null;
+    var svc = window.Maint && Maint.serviceInfo ? Maint.serviceInfo(c) : null;
+    return { car: c, n: bi.n, days: days, avail: avail, shop: shopN, util: avail ? days / avail : 0, km: km, inc: pr.inc, cost: pr.cost || 0, profit: pr.inc - (pr.cost || 0), svc: svc };
+  }).sort(function (a, b) { return b.profit - a.profit || b.util - a.util; });
+  var byId = {}; list.forEach(function (x) { byId[x.car.id] = x; });
+  var t = { n: rpSum(list, function (x) { return x.n; }), days: rpSum(list, function (x) { return x.days; }), avail: rpSum(list, function (x) { return x.avail; }), inc: rpSum(list, function (x) { return x.inc; }), cost: rpSum(list, function (x) { return x.cost; }),
+    km: rpSum(list, function (x) { return x.km || 0; }), due: list.filter(function (x) { return x.svc && x.svc.level !== 'ok'; }).length };
+  t.profit = t.inc - t.cost; t.util = t.avail ? t.days / t.avail : 0;
+  return { list: list, byId: byId, t: t };
+}
 /* ---------- report models: {id, title, icon, desc, kpis[{l, v (number), t:'money'|'int'|'pct', note, hero, split}], rows[{t1, t2, v, t, tone}], rowsTitle, totalRow, notes[]} ---------- */
 function rpModels(r) {
   var out = [];
@@ -132,6 +156,12 @@ function rpModels(r) {
     rowsTitle: 'By car', rows: P.list.map(function (x) { return { t1: rpCarName(x.car), t2: 'Income ' + rm(x.inc) + ' · Costs ' + rm(x.cost), t2money: true, v: x.profit, signed: true, link: '#car/' + x.car.id }; }),
     totalRow: { l: 'Profit from the cars', v: P.t.profit, signed: true },
     notes: ['Income is worked out like Bookings and income: Confirmed to Completed bookings, spread over their 24-hour blocks.', 'Car costs = expenses recorded on the car (fuel, toll, car wash, handover fees), finished service jobs, papers and instalments.', 'Costs not tied to a car (rent, salaries) are shown apart as company costs.'] });
+  var U = carUse(r);
+  out.push({ id: 'caruse', title: 'Profit and use per car', icon: 'car', desc: 'How much each car was rented, how far it went, what it earned and what it cost.',
+    kpis: [{ l: 'Fleet use', v: U.t.util, t: 'pct', hero: true, note: U.t.days + ' of ' + U.t.avail + ' car-days rented' }, { l: 'Profit from the cars', v: U.t.profit, t: 'money', signed: true }, { l: 'Km driven', v: U.t.km, t: 'int', note: 'From odometer readings' }, { l: 'Service due', v: U.t.due, t: 'int', note: 'Cars due soon or overdue now' }],
+    rowsTitle: 'By car', rows: U.list.map(function (x) { return { t1: rpCarName(x.car), t2: rpPct(x.util) + ' used (' + x.days + ' of ' + x.avail + ' days) · ' + (x.km != null ? Math.round(x.km).toLocaleString('en-US') + ' km' : 'No km readings') + ' · Income ' + rm(x.inc) + ' · Costs ' + rm(x.cost) + (x.svc && x.svc.level !== 'ok' ? ' · ' + x.svc.type + ': ' + x.svc.words : ''), t2money: true, v: x.profit, signed: true, link: '#car/' + x.car.id }; }),
+    totalRow: { l: 'Profit from the cars', v: U.t.profit, signed: true },
+    notes: ['Days rented: the 24-hour blocks of Confirmed to Completed bookings that start in the period, as in Bookings and income.', 'Days the car could be rented: the days of the period less the days it was in the workshop. Use = days rented divided by those days.', 'Km driven: the highest trusted odometer reading in the period less the lowest (hand-overs, returns, services and typed readings). A car with fewer than two readings shows No km readings.', 'Income and costs are the same as in Profit by car.'] });
   var E = rpExpenses(r);
   out.push({ id: 'expenses', title: 'Expenses by kind', icon: 'receipt', desc: 'What was spent: recorded by the team, service jobs and car papers.',
     kpis: [{ l: 'Total spent', v: E.total, t: 'money', hero: true, note: E.n + (E.n === 1 ? ' entry' : ' entries'), split: [['Recorded', E.rec], ['Service jobs', E.job], ['Papers', E.pap]] }, { l: 'Recorded', v: E.rec, t: 'money', note: 'By the team' }, { l: 'With a receipt', v: E.withRc, t: 'int', note: 'Of ' + E.n }],
@@ -181,6 +211,7 @@ VIEWS.reports = function () {
     if (f) f.onchange = function () { RPV.from = f.value; render(); };
     if (t) t.onchange = function () { RPV.to = t.value; render(); };
     $$('[data-jump]').forEach(function (b) { b.onclick = function () { var el = $('#rp-' + b.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
+    var want = route().q.open; if (want && $('#rp-' + want)) setTimeout(function () { var el = $('#rp-' + want); if (el) el.scrollIntoView({ block: 'start' }); }, 50);
     $$('[data-pdf]').forEach(function (b) { b.onclick = function () { rpPdf(b.dataset.pdf); }; });
     $$('[data-rpall]').forEach(function (b) { b.onclick = function () {
       var id = b.dataset.rpall, was = !!RPV.open[id]; RPV.open[id] = !was; render(false, true);

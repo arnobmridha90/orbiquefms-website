@@ -99,3 +99,9 @@
 .mt-use { margin-top: 8px; }
 .mt-readok { margin-bottom: 12px; }
 .mt-tsub { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 1px; }
+/* service reminders sheet */
+.mt-plan { align-items: flex-start; }
+.mt-plan .c2-t2 { white-space: normal; }
+.mt-plan-r { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
+.mt-planf { padding: 14px; display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
+.mt-planf .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
