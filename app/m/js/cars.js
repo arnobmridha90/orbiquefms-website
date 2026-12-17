@@ -160,6 +160,26 @@ var CarPage = (function () {
       '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 5l7 7-7 7"/></svg></a>';
   }
 
+
+  /* ---------- money and use of one car over a period (the same rules as Reports: Profit and use per car) ---------- */
+  var CR_USE = { per: 'this' };
+  VIEW_STATE.push(function () { CR_USE.per = 'this'; });
+  function useHtml(c) {
+    if (typeof rpRange !== 'function' || typeof carUse !== 'function') return '';
+    var r = rpRange({ per: CR_USE.per }), u = carUse(r).byId[c.id], money = can('reports.see_amounts');
+    var chips = '<div class="chiprow cr-usechips">' + [['this', 'This month'], ['last', 'Last month'], ['year', 'This year']].map(function (p) { return '<button type="button" class="fchip' + (CR_USE.per === p[0] ? ' on' : '') + '" onclick="CarPage.usePer(\'' + p[0] + '\')">' + p[1] + '</button>'; }).join('') + '</div>';
+    if (!u) return '';
+    var pct = function (v) { return Math.round(v * 100) + '%'; };
+    var kv = function (k, v, sm, cls) { return '<div><div class="k">' + esc(k) + '</div><div class="v' + (cls ? ' ' + cls : '') + '">' + v + (sm ? '<small>' + esc(sm) + '</small>' : '') + '</div></div>'; };
+    return '<div class="sec"><h2>Money and use</h2>' + (can('reports.view') ? '<a href="#reports?open=caruse">All cars</a>' : '') + '</div>' + chips +
+      '<div class="card cr-use"><div class="cr-usebar"><span style="width:' + Math.min(100, Math.round(u.util * 100)) + '%"></span></div>' +
+      '<div class="cr-usebig"><b>' + pct(u.util) + '</b> used · ' + u.days + ' of ' + u.avail + ' day' + (u.avail === 1 ? '' : 's') + ' rented</div>' +
+      '<div class="small muted">' + esc(r.label) + (u.shop ? ' · ' + u.shop + ' day' + (u.shop === 1 ? '' : 's') + ' in the workshop left out' : '') + '</div></div>' +
+      '<div class="kv cr-kv cr-usekv">' + kv('Bookings', String(u.n)) + kv('Km driven', u.km != null ? esc(M7.km(u.km)) : 'No readings', u.km != null && u.days ? Math.round(u.km / u.days) + ' km a day rented' : '') + '</div>' +
+      (money ? '<div class="kv cr-kv cr-usekv">' + kv('Income', '<span class="money">' + rm(u.inc) + '</span>') + kv('Costs', '<span class="money">' + rm(u.cost) + '</span>') +
+        kv('Profit', '<span class="money">' + rm(u.profit) + '</span>', u.days ? rm(u.profit / u.days) + ' a day rented' : '', u.profit < 0 ? 'tone-red-text' : 'tone-green-text') + '</div>' : '');
+  }
+  function usePer(p) { CR_USE.per = p; render(false, true); }
   /* ---------- #car/<id> ---------- */
   function pageView(r) {
     var c = car(r.a);
@@ -205,6 +225,9 @@ var CarPage = (function () {
     var svcHtml = '<div class="kv cr-kv"><div><div class="k">Last service</div><div class="v">' + (lastDone ? esc(lastDone.type) + '<small>' + esc(dFull(lastDone.at)) + (lastDone.km ? ' · ' + esc(M7.km(lastDone.km)) : '') + '</small>' : 'Not recorded') + '</div></div>' +
       '<div><div class="k">Next service</div><div class="v' + (svc && svc.level === 'overdue' ? ' tone-red-text' : svc && svc.level === 'soon' ? ' tone-amber-text' : '') + '">' + (svc ? esc(svc.next) + '<small>' + esc(svc.words) + '</small>' : 'No reminder set') + '</div></div></div>';
     var hist = jobs.slice(0, 4).map(function (j) { return window.Maint && Maint.jobRow ? Maint.jobRow(j, true) : ''; }).join('');
+    var plan = window.Maint && Maint.planOf ? (c.servicePlan || []) : [];
+    var planBtn = window.Maint && Maint.planSheet ? '<button type="button" class="card2 list cr-plan" onclick="Maint.planSheet(\'' + c.id + '\')"><span class="cr-odoic">' + I('bell') + '</span><div class="c2-main"><div class="c2-t1">Service reminders</div><div class="c2-t2">' +
+      esc(plan.length ? plan.map(function (p) { return p.type; }).join(', ') : (can('maintenance.edit') || can('maintenance.create') ? 'Tap to set every how many km each service is due' : 'None set')) + '</div></div><span class="cr-more">' + (plan.length ? plan.length : 'Set') + '</span></button>' : '';
     /* odometer */
     var lr = M7.lastReading(c.id), bad = (S.odometer || []).filter(function (o) { return o.car === c.id && o.trusted === false; }).length;
     var odoHtml = '<button type="button" class="card2 cr-odo" onclick="CarPage.odoHistory(\'' + c.id + '\')"><span class="cr-odoic">' + I('gauge') + '</span><div class="c2-main"><div class="c2-t1 cr-odokm">' + esc(M7.km(M7.odo(c.id))) + '</div><div class="c2-t2">' +
@@ -238,8 +261,9 @@ var CarPage = (function () {
       (acts.length ? '<div class="actions cr-acts" style="grid-template-columns:repeat(' + Math.min(4, acts.length) + ',1fr)">' + acts.join('') + '</div>' : '') +
       '<div class="sec"><h2>Bookings</h2>' + (can('bookings.view') ? '<a href="' + hashWith('calendar', {}) + '">Calendar</a>' : '') + '</div><div class="list">' + bkCard + '</div>' + bookBtn +
       '<div class="sec"><h2>Papers</h2></div><div class="list">' + papers + '</div>' +
-      (can('maintenance.view') ? '<div class="sec"><h2>Service</h2>' + (jobs.length ? '<a href="' + hashWith('maintenance', { tab: 'log', q: c.plate }) + '">All jobs</a>' : '') + '</div>' + svcHtml + (hist ? '<div class="list cr-hist">' + hist + '</div>' : '') : '') +
+      (can('maintenance.view') ? '<div class="sec"><h2>Service</h2>' + (jobs.length ? '<a href="' + hashWith('maintenance', { tab: 'log', q: c.plate }) + '">All jobs</a>' : '') + '</div>' + svcHtml + planBtn + (hist ? '<div class="list cr-hist">' + hist + '</div>' : '') : '') +
       '<div class="sec"><h2>Odometer</h2></div><div class="list">' + odoHtml + '</div>' +
+      ((can('reports.view') || can('maintenance.view')) ? useHtml(c) : '') +
       '<div class="sec"><h2>Rates</h2></div>' + rates +
       '<div class="sec"><h2>Car details</h2></div>' + facts + owner + inst + where + smHtml +
       (c.note ? '<div class="sec"><h2>Note</h2></div><div class="card cr-note">' + esc(c.note) + '</div>' : '') + '</main>';
@@ -390,5 +414,5 @@ var CarPage = (function () {
 
   VIEWS.cars = listView;
   VIEWS.car = pageView;
-  return { open: function (id) { location.hash = '#car/' + id; }, edit: edit, km: kmSheet, kmProblem: kmProblem, kmJump: kmJump, bookAnyway: bookAnyway, odoHistory: odoHistory, photos: photos, zoomPhoto: zoomPhoto, SRC: SRC };
+  return { open: function (id) { location.hash = '#car/' + id; }, usePer: usePer, edit: edit, km: kmSheet, kmProblem: kmProblem, kmJump: kmJump, bookAnyway: bookAnyway, odoHistory: odoHistory, photos: photos, zoomPhoto: zoomPhoto, SRC: SRC };
 })();

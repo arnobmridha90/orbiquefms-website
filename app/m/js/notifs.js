@@ -101,6 +101,20 @@ function m9Reminders() {
     S.bookings.forEach(function (q) { if (q.bookingStatus === 'Cancelled') return; var s1 = new Date(q.start).getTime(), e1 = new Date(q.end).getTime(); if (s1 >= t0 && s1 < t0 + DAY) o++; if (e1 >= t0 && e1 < t0 + DAY) i++; });
     if (o + i) notify('tomorrow', 'Tomorrow’s schedule', o + ' going out, ' + i + ' coming back', '#schedule?range=tomorrow', { silentToast: true });
   }
+  /* services due: once when a car's service comes within the warning km (or 30 days) and once more when it is due, for the
+     people who look after the cars (the phone also gets these from the server when a hand-over moves the km) */
+  if (window.Maint && Maint.reminders && (can('maintenance.create') || can('maintenance.edit'))) {
+    S.cars.forEach(function (c) {
+      if (c.status !== 'active') return;
+      Maint.reminders(c).forEach(function (rm1) {
+        if (rm1.level === 'ok') return;
+        var k = 'sv' + S.me + c.id + rm1.type + rm1.level + (rm1.nextKm || '') + (rm1.nextAt ? String(rm1.nextAt).slice(0, 10) : '');
+        if (seen[k]) return; seen[k] = 1; changed = true;
+        var left = rm1.kmLeft != null ? (rm1.kmLeft < 0 ? Math.abs(rm1.kmLeft).toLocaleString('en-US') + ' km over' : rm1.kmLeft.toLocaleString('en-US') + ' km to go') : rm1.days != null ? (rm1.days < 0 ? 'overdue by ' + (-rm1.days) + ' days' : 'in ' + rm1.days + ' days') : '';
+        notify('service', (rm1.level === 'overdue' ? 'Service due now: ' : 'Service due soon: ') + c.plate, rm1.type + (left ? ', ' + left : ''), '#car/' + c.id, { silentToast: rm1.level !== 'overdue' });
+      });
+    });
+  }
   Object.keys(seen).forEach(function (k) { if (Object.keys(seen).length > 300) delete seen[k]; });
   if (changed) save();
 }

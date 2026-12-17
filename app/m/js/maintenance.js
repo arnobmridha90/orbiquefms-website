@@ -39,12 +39,37 @@ var Maint = (function () {
     var latest = {};
     (S.jobs || []).forEach(function (j) { if (j.car !== c.id || j.status !== 'done' || BASE_TYPES.indexOf(j.type) >= 0) return; if (!latest[j.type] || new Date(j.at) > new Date(latest[j.type].at)) latest[j.type] = j; });
     Object.keys(latest).forEach(function (t) { var j = latest[t], base = j.km || j.kmEst; if (!j.remindKm && !j.remindDays) return; out.push(mk(t, j.remindKm && base ? +base + +j.remindKm : null, j.remindDays ? new Date(new Date(j.at).getTime() + j.remindDays * DAY) : null)); });
+    /* the car's service plan (set on the car page, the same list the computer shows): each service every so many km or days,
+       counted from when it was last done (typed on the plan, or the latest finished job of that service, whichever is newer).
+       A service on the plan replaces any older reminder of the same name. */
+    var planned = {};
+    planOf(c).forEach(function (p) {
+      planned[p.type] = 1; var L = planLast(c, p);
+      if (L.km == null && !L.at) return;   /* not counting yet: nobody said when it was last done */
+      var r = mk(p.type, +p.km && L.km != null ? L.km + +p.km : null, +p.days && L.at ? new Date(new Date(L.at).getTime() + p.days * DAY) : null); r.plan = true; out.push(r);
+    });
+    out = out.filter(function (r) { return r.plan || !planned[r.type]; });
     function mk(type, nextKm, nextAt) {
-      var kmLeft = nextKm != null ? nextKm - odo : null, days = nextAt ? daysUntil(nextAt) : null;
-      var level = (kmLeft != null && kmLeft < 0) || (days != null && days < 0) ? 'overdue' : (kmLeft != null && kmLeft <= 1000) || (days != null && days <= 30) ? 'soon' : 'ok';
+      var kmLeft = nextKm != null ? nextKm - odo : null, days = nextAt ? daysUntil(nextAt) : null, soonKm = soonKmOf();
+      var level = (kmLeft != null && kmLeft < 0) || (days != null && days < 0) ? 'overdue' : (kmLeft != null && kmLeft <= soonKm) || (days != null && days <= 30) ? 'soon' : 'ok';
       return { type: type, nextKm: nextKm, nextAt: nextAt, kmLeft: kmLeft, days: days, level: level };
     }
     return out.filter(function (r) { return r.nextKm != null || r.nextAt; });
+  }
+  /* ---------- the service plan of a car: c.servicePlan = [{type, km, days, lastKm, lastAt, on}] ---------- */
+  /* how many km before a service it counts as 'due soon' (company setting, 1,000 km unless the company chose another) */
+  function soonKmOf() { var v = +B().serviceSoonKm; return v > 0 ? v : 1000; }
+  function planOf(c) { return (c && c.servicePlan || []).filter(function (p) { return p && p.type && p.on !== false && (+p.km > 0 || +p.days > 0); }); }
+  /* when a planned service was last done: the plan's own record or the newest finished job of that service, whichever is newer */
+  function planLast(c, p) {
+    var km = p.lastKm != null && p.lastKm !== '' ? +p.lastKm : null, at = p.lastAt || null;
+    (S.jobs || []).forEach(function (j) {
+      if (j.car !== c.id || j.status !== 'done' || j.type !== p.type) return; var t = j.doneAt || j.at;
+      var jk = j.km != null ? +j.km : j.kmEst != null ? +j.kmEst : null;
+      /* a plan with only a km typed (no date): a job counts only if it was done at more km */
+      if (!at && km != null ? jk != null && jk > km : !at || new Date(t) > new Date(at)) { at = t; km = jk != null ? jk : km; }
+    });
+    return { km: km, at: at };
   }
   var LV = { overdue: 0, soon: 1, ok: 2 };
   function serviceInfo(c) {
@@ -635,5 +660,78 @@ var Maint = (function () {
   }
 
   VIEWS.maintenance = view;
-  return { log: log, job: job, renew: renew, carBack: carBack, block: block, serviceInfo: serviceInfo, reminders: reminders, jobRow: jobRow, dueItems: dueItems, clashes: clashes, workshopNow: workshopNow };
+
+  /* ---------- service reminders of a car (the plan): every so many km or days, counted from the last time it was done ---------- */
+  function planSheet(carId, editType) {
+    var c = car(carId); if (!c) return;
+    var canEdit = can('maintenance.edit') || can('maintenance.create');
+    var plan = (c.servicePlan || []).slice(), editing = editType == null ? null : editType;
+    var kms = function (v) { return v ? (+v).toLocaleString('en-US') + ' km' : ''; };
+    var every = function (p) { return 'Every ' + [+p.km ? kms(p.km) : '', +p.days ? p.days + ' day' + (+p.days === 1 ? '' : 's') : ''].filter(Boolean).join(' or '); };
+    var rowHtml = function (p) {
+      var L = planLast(c, p), r = reminders(c).filter(function (x) { return x.plan && x.type === p.type; })[0];
+      var state = p.on === false ? chip('Off', 'grey') : !r ? chip('Not counting yet', 'grey') : chip(r.level === 'overdue' ? 'Overdue' : r.level === 'soon' ? 'Due soon' : 'On track', r.level === 'overdue' ? 'red' : r.level === 'soon' ? 'amber' : 'green');
+      var last = L.at || L.km != null ? 'Last done ' + [L.at ? dFull(L.at) : '', L.km != null ? kms(L.km) : ''].filter(Boolean).join(' at ') : 'When was it last done? Add it to start counting';
+      return '<div class="card2 mt-plan"><div class="c2-main"><div class="c2-t1">' + esc(p.type) + '</div><div class="c2-t2">' + esc(every(p)) + '</div><div class="c2-t2">' + esc(last) + '</div>' +
+        (r && p.on !== false ? '<div class="c2-t2 ' + (r.level === 'overdue' ? 'tone-red-text' : r.level === 'soon' ? 'tone-amber-text' : '') + '">Next: ' + esc([r.nextKm != null ? 'at ' + kms(r.nextKm) : '', r.nextAt ? (r.nextKm != null ? 'or ' : '') + dFull(r.nextAt) : ''].filter(Boolean).join(' ')) + ' · ' + esc(dueWords(r.days, r.kmLeft)) + '</div>' : '') +
+        '</div><div class="mt-plan-r">' + state + (canEdit ? '<button type="button" class="btn ghost sm" data-pe="' + esc(p.type) + '">Edit</button>' : '') + '</div></div>';
+    };
+    var formHtml = function (p) {
+      var isNew = !p, tps = (B().serviceTypes || []).filter(function (t) { return t.active !== false && (+t.km || +t.days); }), used = plan.map(function (x) { return x.type; });
+      p = p || {}; var L = p.type ? planLast(c, p) : { km: null, at: null };
+      return '<div class="card mt-planf">' + (isNew ? '<label class="field"><span>Service</span><select class="inp" id="mpType"><option value="">Choose a service</option>' +
+          tps.filter(function (t) { return used.indexOf(t.name) < 0; }).map(function (t) { return '<option value="' + esc(t.name) + '" data-km="' + (+t.km || '') + '" data-days="' + (+t.days || '') + '">' + esc(t.name) + '</option>'; }).join('') +
+          (used.indexOf('Oil change') < 0 && !tps.some(function (t) { return t.name === 'Oil change'; }) ? '<option value="Oil change" data-km="10000" data-days="180">Oil change</option>' : '') + '</select></label>' : '<div class="b">' + esc(p.type) + '</div>') +
+        '<div class="two"><label class="field"><span>Every (km)</span><input class="inp num" id="mpKm" inputmode="numeric" autocomplete="off" value="' + (+p.km ? (+p.km).toLocaleString('en-US') : '') + '" placeholder="For example 10,000"></label>' +
+        '<label class="field"><span>Or every (days)</span><input class="inp num" id="mpDays" inputmode="numeric" autocomplete="off" value="' + (+p.days || '') + '" placeholder="For example 180"></label></div>' +
+        '<div class="two"><label class="field"><span>Last done at (km)</span><input class="inp num" id="mpLkm" inputmode="numeric" autocomplete="off" value="' + (L.km != null ? (+L.km).toLocaleString('en-US') : '') + '" placeholder="Km at the last service"></label>' +
+        '<label class="field"><span>Last done on</span><input class="inp" type="date" id="mpLat" max="' + toLocalInput(new Date()) + '" value="' + (L.at ? toLocalInput(new Date(L.at)) : '') + '"></label></div>' +
+        (isNew ? '' : '<label class="cr-switch"><span><b>Reminder on</b><small>Off keeps it here without warnings</small></span><span class="sw"><input type="checkbox" id="mpOn"' + (p.on !== false ? ' checked' : '') + '><i></i></span></label>') +
+        '<small class="err" id="mpErr" hidden></small><p class="hint">The car\u2019s km now: ' + esc(M7.km(M7.odo(c.id))) + '. It counts from the last service: logging that service again starts the count again.</p>' +
+        '<div class="row gap8"><button type="button" class="btn" id="mpSave">' + (isNew ? 'Add reminder' : 'Save') + '</button>' + (isNew ? '' : '<button type="button" class="btn ghost red" id="mpDel">Remove</button>') + '<button type="button" class="btn ghost" id="mpCancel">Cancel</button></div></div>';
+    };
+    var body = function () {
+      var cur = editing != null && editing !== '' ? plan.filter(function (p) { return p.type === editing; })[0] : null;
+      return sheetHead('Service reminders', c.plate + ' · ' + M7.km(M7.odo(c.id))) +
+        '<p class="hint">Staff who look after the cars get a notification when a service is ' + soonKmOf().toLocaleString('en-US') + ' km away and again when it is due.</p>' +
+        '<div class="list">' + (plan.length ? plan.map(function (p) { return cur && p.type === cur.type ? formHtml(cur) : rowHtml(p); }).join('') : '<div class="card cr-none">No service reminders for this car yet.</div>') + '</div>' +
+        (canEdit ? (editing === '' ? formHtml(null) : editing == null ? '<button type="button" class="btn ghost" id="mpAdd">' + I('plus') + 'Add a service reminder</button>' : '') : '');
+    };
+    var num = function (v) { var x = String(v || '').replace(/[,\s]/g, ''); return x === '' ? null : /^\d{1,7}$/.test(x) ? +x : NaN; };
+    sheet('<div id="mpBody">' + body() + '</div>', function (sh) {
+      var redraw = function () { $('#mpBody', sh).innerHTML = body(); wire(); };
+      var wire = function () {
+        $$('[data-pe]', sh).forEach(function (b) { b.onclick = function () { editing = b.dataset.pe; redraw(); }; });
+        var add = $('#mpAdd', sh); if (add) add.onclick = function () { editing = ''; redraw(); };
+        var tp = $('#mpType', sh); if (tp) tp.onchange = function () { var o = tp.options[tp.selectedIndex]; $('#mpKm', sh).value = o.dataset.km ? (+o.dataset.km).toLocaleString('en-US') : ''; $('#mpDays', sh).value = o.dataset.days || ''; };
+        $$('#mpKm,#mpLkm', sh).forEach(function (inp) { inp.addEventListener('input', function () { var d = inp.value.replace(/[^\d]/g, ''); inp.value = d ? (+d).toLocaleString('en-US') : ''; }); });
+        var cancel = $('#mpCancel', sh); if (cancel) cancel.onclick = function () { editing = null; redraw(); };
+        var del = $('#mpDel', sh); if (del) del.onclick = function () {
+          confirm({ icon: 'danger', title: 'Remove the ' + editing + ' reminder?', text: 'No more warnings for it on ' + c.plate + '. Its past services stay in the log.', ok: 'Remove', danger: true }).then(function (y) {
+            if (!y) return; var t = editing; plan = plan.filter(function (p) { return p.type !== t; }); c.servicePlan = plan;
+            audit('Removed the ' + t + ' reminder of ' + c.plate, { car: c.id, link: '#car/' + c.id }); save(); editing = null; redraw(); render(false, true); say('Reminder removed');
+          });
+        };
+        var sv = $('#mpSave', sh); if (sv) sv.onclick = function () {
+          var err = $('#mpErr', sh), fail = function (t) { err.textContent = t; err.hidden = false; };
+          var type = editing === '' ? ($('#mpType', sh).value || '') : editing, km = num($('#mpKm', sh).value), days = num($('#mpDays', sh).value), lkm = num($('#mpLkm', sh).value), lat = $('#mpLat', sh).value || null;
+          if (!type) return fail('Choose the service.');
+          if ([km, days, lkm].some(function (v) { return v !== null && isNaN(v); })) return fail('Type numbers only, for example 10,000.');
+          if (!km && !days) return fail('Type every how many km, or every how many days.');
+          if (lkm != null && lkm > (M7.odo(c.id) || 0) && M7.odo(c.id)) return fail('That is more than the car\u2019s km now (' + M7.km(M7.odo(c.id)) + ').');
+          if (lat && new Date(lat + 'T12:00:00') > new Date()) return fail('The date cannot be in the future.');
+          var was = plan.filter(function (p) { return p.type === type; })[0], L0 = was ? planLast(c, was) : { km: null, at: null };
+          var np = { type: type, km: km || 0, days: days || 0, lastKm: lkm, lastAt: lat ? new Date(lat + 'T12:00:00').toISOString() : null, on: was ? $('#mpOn', sh).checked : true };
+          /* unchanged last-done fields keep what the plan had (they may come from a finished job) */
+          if (was && lkm === (L0.km == null ? null : +L0.km)) np.lastKm = was.lastKm == null ? null : was.lastKm;
+          if (was && L0.at && lat === toLocalInput(new Date(L0.at))) np.lastAt = was.lastAt || null;
+          plan = was ? plan.map(function (p) { return p.type === type ? np : p; }) : plan.concat(np); c.servicePlan = plan;
+          audit((was ? 'Changed' : 'Added') + ' the ' + type + ' reminder of ' + c.plate + ': ' + every(np).toLowerCase(), { car: c.id, link: '#car/' + c.id });
+          save(); editing = null; redraw(); render(false, true); say(was ? 'Reminder saved' : 'Reminder added');
+        };
+      };
+      wire();
+    }, { full: true });
+  }
+  return { log: log, job: job, renew: renew, carBack: carBack, block: block, serviceInfo: serviceInfo, reminders: reminders, planOf: planOf, planLast: planLast, soonKm: soonKmOf, planSheet: planSheet, jobRow: jobRow, dueItems: dueItems, clashes: clashes, workshopNow: workshopNow };
 })();

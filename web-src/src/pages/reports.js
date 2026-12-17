@@ -276,6 +276,28 @@ function rptPeriodHtml(p, r) {
    =================================================================== */
 var RPT_ST = ['Confirmed', 'Agreement Sent', 'Agreement Signed', 'Car Delivered', 'Car Returned', 'Completed'];
 var RPT_TYPE = { 'Security deposit': 'Security deposit', 'Rental payment': 'Rental', 'Extension payment': 'Extension', 'Delivery charge': 'Delivery charge', 'Return charge': 'Return charge', 'Damage coverage': 'Damage coverage', 'Other payment': 'Other' };
+/* Profit and use per car (report caruse and the car's profile): income and expenses as Car-wise income and expense, days
+   rented against the days the car could be rented (the period less its workshop days), km driven from the odometer
+   readings and the next service. o.cars limits it to some cars. */
+function rptCarUse(r, o) {
+  o = o || {}; var d = D(), CB = rptBI(r, { st: RPT_ST, cars: o.cars }), today = new Date(NOW().getFullYear(), NOW().getMonth(), NOW().getDate() + 1);
+  var CX = allExpenses(d).filter(function (e) { return e.day >= r.from && e.day < r.end && !rptPaysStaff(e) && !rptIsRide(e) && rptExpCar(e); });
+  var list = CB.byCar.map(function (bc) {
+    var c = bc.car, spent = sum(CX.filter(function (e) { return rptExpCar(e) === c.id; }).map(function (e) { return e.amount; })), inc = bc.rental + bc.dmg + bc.other;
+    var shop = {}; (d.downtime || []).forEach(function (w) {
+      if (w.car !== c.id || !w.from) return; var a = Math.max(r.from.getTime(), new Date(w.from.getFullYear(), w.from.getMonth(), w.from.getDate()).getTime()), b = Math.min(r.end.getTime(), w.to ? w.to.getTime() : today.getTime());
+      for (var k = a; k < b; k += DAY) { var dd = new Date(k); shop[dd.getFullYear() + '-' + dd.getMonth() + '-' + dd.getDate()] = 1; }
+    });
+    var shopN = Object.keys(shop).length, avail = Math.max(0, r.days - shopN), days = Math.min(bc.days, avail || bc.days);
+    var rd = (d.odometer || []).filter(function (x) { return x.car === c.id && !x.doubt && x.at >= r.from && x.at < r.end && x.km > 0; }).map(function (x) { return x.km; });
+    var km = rd.length > 1 ? Math.max.apply(0, rd) - Math.min.apply(0, rd) : null;
+    var nx = typeof mtRemInfo === 'function' ? (d.reminders || []).filter(function (x) { return x.car === c.id && x.on; }).map(function (x) { return { r: x, x: mtRemInfo(x, c) }; }).filter(function (z) { return z.x.state !== 'none'; }).sort(function (a, b) { return a.x.sort - b.x.sort; })[0] : null;
+    return { c: c, n: bc.n, days: days, avail: avail, shop: shopN, util: avail ? days / avail : 0, km: km, inc: inc, spent: spent, profit: inc - spent, next: nx };
+  }).sort(function (a, b) { return b.profit - a.profit || b.util - a.util; });
+  var t = { n: sum(list.map(function (x) { return x.n; })), days: sum(list.map(function (x) { return x.days; })), avail: sum(list.map(function (x) { return x.avail; })), inc: sum(list.map(function (x) { return x.inc; })), spent: sum(list.map(function (x) { return x.spent; })), km: sum(list.map(function (x) { return x.km || 0; })) };
+  t.profit = t.inc - t.spent; t.util = t.avail ? t.days / t.avail : 0; t.due = list.filter(function (x) { return x.next && x.next.x.state !== 'ok'; }).length;
+  return { list: list, t: t };
+}
 function rptCarLabel(c) { return (c.serial ? c.serial + '. ' : '') + c.model + (c.color ? ' ' + c.color : ''); }
 function rptCarOf(id) { return id ? carById(id) : null; }
 /* bookings and income: every booking that has a 24-hour block starting inside the period */
@@ -411,6 +433,7 @@ var RPT_LIST = [
   { id: 'handover', g: 'income', name: 'Delivery and return income', icon: 'truck-delivery', per: 'this', desc: 'Each booking with a delivery or return charge, the Grab and Bolt fares staff recorded under it, and what is left.' },
   { id: 'invoices', g: 'income', name: 'Invoices and receipts', icon: 'file-invoice', per: 'this', desc: 'Every invoice and receipt issued in the period, void ones marked. The register for the accountant.' },
   { id: 'carprofit', g: 'profit', name: 'Car-wise income and expense', icon: 'car', per: 'this', desc: 'Each car\'s income, its expenses by kind and its profit, also month by month. Delivery and return charges are not counted as income, and Grab and Bolt fares are not a car expense.' },
+  { id: 'caruse', g: 'profit', name: 'Profit and use per car', icon: 'car', per: 'this', desc: 'How much each car was rented against the days it could be, how far it went, what it earned, what it cost and when its next service is due.' },
   { id: 'bkprofit', g: 'profit', name: 'Booking-wise income and expense', icon: 'receipt', per: 'this', desc: 'Each booking that picks up in the period: all its income, every expense recorded under it (car wash included), and the net.' },
   { id: 'expenses', g: 'profit', name: 'Expenses', icon: 'receipt-2', per: 'this', desc: 'What was spent, by category, month and car: what the team recorded, service jobs and car papers.' },
   { id: 'moneyio', g: 'cash', name: 'Money in and out', icon: 'arrows-exchange', per: 'this', desc: 'Every payment received, every expense and every deposit refund, as recorded, day by day. Cash banked in and payments to staff are not money out.' },
@@ -531,6 +554,14 @@ function rptModel(id, st, r) {
       total: ['Total', '', colSum(function (p) { return p.x.rent - p.x.disc; }), colSum(function (p) { return p.x.deliv; }), colSum(function (p) { return p.x.ret; }), colSum(function (p) { return p.x.dmg; }), colSum(function (p) { return p.x.others || 0; })].concat(adj ? [colSum(function (p) { return p.a; })] : []).concat([I2]).concat(heads.map(function (h) { return colSum(function (p) { return p.by[h] || 0; }); })).concat([S2, I2 - S2]), empty: 'No booking picks up in this period.' });
     m.sections.push({ title: 'Expenses under these bookings', sheet: 'Expenses', cols: RPT_EXP_COLS, rows: PX.slice().sort(function (a, b) { return a.day - b.day; }).map(rptExpDetail), total: ['Total', '', '', '', S2, '', '', ''], empty: 'No expenses were recorded under these bookings.' });
     m.notes = ['Each booking that picks up in the period: all its income, every expense recorded under it on any day (car wash, Grab, Bolt and handover fees included) and its finished service jobs.', 'Handover fees are shown in one column, ' + RPT_HANDOVER + '.', adj ? 'Income from adjustment: money kept from the deposit (damage, fuel, summons...) is counted as income.' : 'Money kept from deposits is not counted. Switch on Income from adjustment to count it.', 'Payments to staff are never a cost of a booking.'];
+  } else if (id === 'caruse') {
+    var U = rptCarUse(r, { cars: st.cars }), UT = U.t, pc = function (v) { return Math.round(v * 100) + '%'; };
+    m.kpis = [{ l: 'Fleet use', raw: UT.util, t: 'pct', hero: true, ring: true, note: UT.days + ' of ' + UT.avail + ' car-days rented' }, { l: 'Profit', raw: UT.profit, t: 'money', note: 'Income minus the cars\' expenses' }, { l: 'Income', raw: UT.inc, t: 'money' }, { l: 'Expenses', raw: UT.spent, t: 'money', note: 'On the cars' }, { l: 'Km driven', raw: UT.km, t: 'int', note: 'From odometer readings' }, { l: 'Service due', raw: UT.due, t: 'int', note: 'Cars due soon or overdue now' }];
+    var cc = function (l, t, w, x) { return Object.assign({ l: l, t: t, a: 'c', w: w }, x || {}); };
+    m.sections.push({ title: 'By car', sheet: 'By car', cols: [cc('Car', '', 20), cc('Bookings', 'int', 8), cc('Days rented', 'int', 8), cc('Days it could be rented', 'int', 10), cc('Use', 'pct', 9, { bar: true }), cc('Km driven', '', 10), cc('Income', 'money', 12), cc('Expenses', 'money', 12), cc('Profit', 'money', 12, { strong: true }), cc('Profit a day rented', 'money', 11), cc('Next service', '', 30)],
+      rows: U.list.map(function (x) { return [car2(x.c), x.n, x.days, x.avail, x.util, x.km == null ? '-' : UI.fmt.num(x.km) + ' km', x.inc, x.spent, x.profit, x.days ? x.profit / x.days : 0, x.next ? x.next.r.service + ': ' + x.next.x.text : 'No reminder set']; }),
+      total: ['Total', UT.n, UT.days, UT.avail, UT.util, UI.fmt.num(UT.km) + ' km', UT.inc, UT.spent, UT.profit, UT.days ? UT.profit / UT.days : 0, UT.due + ' due'], dim: function (row) { return !row[1] && !row[7]; }, empty: 'No cars in this part.' });
+    m.notes = ['Days rented: the 24-hour blocks of Confirmed to Completed bookings that start in the period, as in Bookings and income.', 'Days it could be rented: the days of the period less the days the car was in the workshop. Use = days rented divided by those days.', 'Km driven: the highest trusted odometer reading in the period less the lowest (hand-overs, returns, services and typed readings). A car with fewer than two readings shows -.', 'Income and expenses are counted as in Car-wise income and expense (delivery and return charges and Grab and Bolt fares left out).', 'Next service: the soonest service reminder of the car (Maintenance, Service reminders), by km or by date.'];
   } else if (id === 'carprofit') {
     var CB = rptBI(r, { st: RPT_ST }), mk2 = function (dd) { return dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0'); };
     var CX = allExpenses(d).filter(function (e) { return e.day >= r.from && e.day < r.end && !rptPaysStaff(e) && !rptIsRide(e) && rptIn(rptExpCar(e)); });

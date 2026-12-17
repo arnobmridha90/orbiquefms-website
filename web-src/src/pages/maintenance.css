@@ -97,6 +97,8 @@
 .mt-rem{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--divider);flex-wrap:wrap}
 .mt-rem.on{flex-direction:column;align-items:stretch}
 .mt-addrem{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;align-items:end}
+.mt-addrem > :nth-child(4){grid-column:1}
+.mt-addrem > :nth-child(5){grid-column:2/4}
 .mt-wa{border:1px solid var(--divider);border-radius:10px;margin-top:10px;overflow:hidden}
 .mt-wa-h{display:flex;align-items:center;gap:6px;padding:8px 12px;font-size:12.5px;color:var(--text2);border-bottom:1px solid var(--divider)}
 .mt-wa-h i{color:#25D366;font-size:18px}
@@ -125,6 +127,7 @@
 }
 @media (max-width:560px){
   .mt-form,.mt-addrem{grid-template-columns:1fr}
+  .mt-addrem > :nth-child(4),.mt-addrem > :nth-child(5){grid-column:auto}
   .mt-line{grid-template-columns:minmax(0,1fr) 84px 32px;grid-template-areas:none}
   .mt-line input[data-lk="what"]{grid-column:1/3}
   .mt-line input[data-lk="partNo"]{grid-column:1/3}
