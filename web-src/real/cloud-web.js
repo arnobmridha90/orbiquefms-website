@@ -1167,10 +1167,19 @@
        payments and the rest are not saved again; only the settings change is (the snapshot keeps the old settings) */
     var retz = function () { var keep = snap.set; takeSnap(); snap.set = keep; };
     window.FMS_SAVE = { flush: flush, snap: function () { return snap; }, raw: RAW, refresh: refresh, retz: retz };
+    /* booking history (app/m/js/bkhist.js): the booking's record id and log, and names for the ids its changes hold */
+    window.FMS_BKREF = function (code) {
+      var id = idOfCode(code), b = id ? RAW.bookings[id] : null; if (!b) return null;
+      var st = blobs.settings && blobs.settings.v !== undefined ? blobs.settings.v || {} : blobs.settings || {};
+      var pl = function (id2) { return ((st.locations || []).concat(st.places || []).filter(function (z) { return z.id === id2; })[0] || {}).name || 'another place'; };
+      return { id: id, log: b.log || [], car: function (c) { return (RAW.cars[c] || {}).plate || 'another car'; }, cust: function (c) { return (RAW.customers[c] || {}).name || 'another customer'; },
+        staff: function (s2) { return (RAW.staff[s2] || {}).name || s2 || 'Someone'; }, place: pl };
+    };
   }
 
   function start(org, colls, blobs, ws, ctx) {
     ORG = org.id;
+    if (window.BkHist) BkHist.useSupabase(sb, function () { return ORG; });
     /* the company's time zone first: every date and time below follows it, wherever this computer is (tz.js) */
     if (window.fmsTz) fmsTz.set((blobs.settings || {}).timeZone || null);
     TODAY = new Date(); T0 = Date.now();
