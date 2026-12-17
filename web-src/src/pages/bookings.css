@@ -38,6 +38,9 @@
 .bkx-amt small{font-size:11.5px;font-weight:600;color:rgb(var(--c));white-space:nowrap}
 .bkx-amt.t-ok{--c:var(--success-rgb)}.bkx-amt.t-warn{--c:var(--warning-rgb)}.bkx-amt.t-bad{--c:var(--error-rgb)}.bkx-amt.t-info{--c:var(--info-rgb)}
 .bkx-amt.t-ok small{color:rgb(var(--success-rgb))}
+.bkx-amt .bkx-pay{margin:4px 0 2px}
+.bkx-amt .bkx-pay .btn{white-space:nowrap;height:28px;min-height:28px;padding:0 10px;font-size:12.5px;gap:5px}
+.bkx-amt .bkx-pay .btn i{font-size:15px}
 .bkx-amt .bkx-paid{font-size:11.5px;font-weight:500;color:var(--text2);white-space:nowrap}
 .bkx-bar{display:block;width:92px;height:4px;border-radius:4px;background:var(--track);overflow:hidden}
 .bkx-bar i{display:block;height:100%;border-radius:4px;background:rgb(var(--c))}

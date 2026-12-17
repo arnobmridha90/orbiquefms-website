@@ -1322,7 +1322,13 @@ PAGES['bookings'] = {
       if (x.status === 'Cancelled') return '<span class="faint">Cancelled</span>';
       var m = bkMoney(x), tip = 'Total ' + UI.fmt.money(m.total) + ' · Received ' + UI.fmt.money(m.rec) + ' · ' + (m.due > 0 ? 'Still due ' + UI.fmt.money(m.due) : m.over > 0 ? 'Paid ' + UI.fmt.money(m.over) + ' more than the total: give it back' : m.due < 0 ? 'Paid in full, plus ' + UI.fmt.money(-m.due) + ' of extra charges' : 'Paid in full');
       if (!seeAmt) tip = 'Received ' + UI.fmt.money(m.rec) + ' · ' + bkDueText(m);
-      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small>' + (seeAmt ? bkBreak(x) : '') + '</div>';
+      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small>' + payBtn(x, m) + (seeAmt ? bkBreak(x) : '') + '</div>';
+    };
+    /* Arnob 17 Dec: Record payment right on each booking row (it was only inside the invoice icon's menu) */
+    var payBtn = function (x, m) {
+      if (!can2('billing.record_payment') || x.status === 'Cancelled') return '';
+      var due = m.due > 0.004;
+      return '<span class="bkx-pay">' + UI.btn('Record payment', { kind: due ? 'tonal' : 'o', size: 'sm', icon: 'cash', title: due ? 'Record a payment for ' + x.code + ' (' + UI.fmt.money(m.due) + ' still due)' : 'Record a payment for ' + x.code, attrs: { 'data-bk': 'recpay' } }) + '</span>';
     };
     var docsCell = function (x) {
       var inv = bkInvoice(x.code), nr = bkReceipts(x.code).length;
@@ -1391,6 +1397,7 @@ PAGES['bookings'] = {
         { label: can2('bookings.edit') ? 'Edit booking' : 'Open booking', icon: can2('bookings.edit') ? 'pencil' : 'eye', onClick: function () { bkOpenBooking(x.code); } },
         { label: 'Copy booking form link', icon: 'copy', onClick: function () { bkLinkCopy(x, ''); } },
         can2('bookings.view_documents') ? { label: x.submitted ? 'Agreement PDF' : 'Agreement PDF (not signed yet)', icon: 'file-type-pdf', onClick: function () { bkAgreement(x); } } : null,
+        can2('billing.record_payment') && x.status !== 'Cancelled' ? { label: 'Record payment', icon: 'cash', onClick: function () { API.recordPayment(x.code); } } : null,
         { label: 'Invoice and receipts', icon: 'file-invoice', onClick: function () { bkBillingMenu(el, x); } },
         can2('inspections.view') ? { label: 'Inspection', icon: 'clipboard-check', onClick: function () { bkInspMenu(el, x); } } : null,
         can2('tasks.create') ? { label: 'Assign task', icon: 'calendar-plus', onClick: function () { API.newTask({ booking: x.code }); } } : null,

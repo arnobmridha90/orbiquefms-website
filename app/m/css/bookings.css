@@ -30,6 +30,7 @@
 .bk-dates { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 1.3; color: var(--text); }
 .bk-dates span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bk-dates span + span { color: var(--muted); }
+.bk-lpay { display: flex; justify-content: center; margin-top: 8px; }
 .bk-money { margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--line); text-align: center; font-size: 13px; }
 .bk-money .bal { font-weight: 700; }
 .bk-money .pd-paid { color: var(--text); }
