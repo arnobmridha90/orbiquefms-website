@@ -1050,3 +1050,12 @@ svg{display:block}
 /* a note with an action button: the button drops below the text on a narrow screen instead of squeezing it */
 .alert{flex-wrap:wrap}
 .alert > .grow{flex:1 1 200px;min-width:0}
+/* dragging the left menu into your own order */
+.d-menu .d-item[data-mid]{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html.d-dnd,html.d-dnd *{cursor:grabbing !important}
+html.d-dnd{-webkit-user-select:none;user-select:none}
+.d-item.d-dragging{opacity:.35}
+.d-item.d-ghost{position:fixed;z-index:9999;margin:0;pointer-events:none;background:var(--paper);color:var(--text);box-shadow:0 8px 24px rgb(0 0 0 / .22);border-radius:6px;transform:scale(1.02)}
+.d-menu .d-item.drop-before{box-shadow:inset 0 3px 0 var(--primary)}
+.d-menu .d-item.drop-after{box-shadow:inset 0 -3px 0 var(--primary)}
+.d-menu .d-sec.drop-into{color:var(--primary);box-shadow:inset 0 -3px 0 var(--primary)}

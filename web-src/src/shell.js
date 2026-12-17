@@ -16,6 +16,8 @@ var PAGE_META = {
   'quotes': ['Quotations', 'file-dollar', 'bookings.view'],
   'invoices': ['Invoices', 'file-invoice', 'billing.view'],
   'transactions': ['Transactions', 'arrows-exchange', null],
+  'tx-menu': ['Transactions', 'arrows-exchange', null],
+  'documents': ['Documents', 'files', null],
   'staff-reports': ['Staff income and expenses', 'user-dollar', 'expenses.view'],
   'expenses': ['Expenses', 'receipt-2', 'expenses.view'],
   'income': ['Income', 'coins', 'expenses.view'],
@@ -161,7 +163,10 @@ function mountPage() {
   /* S.visit counts arrivals on a page (another page or company), not redraws: pages use it to drop old drafts */
   var vk = B().id + ':' + id; if (S.lastMount !== vk) { S.visit = (S.visit || 0) + 1; S.lastMount = vk; }
   var root = document.createElement('div'); root.className = 'pg pg-' + id;
-  host.innerHTML = ''; host.appendChild(root);
+  host.innerHTML = '';
+  var hub = hubOf(id, S.params);
+  if (hub && HUBS[hub].page !== id) host.insertAdjacentHTML('beforeend', '<button type="button" class="hub-back" data-a="nav" data-v="' + HUBS[hub].page + '">' + i('arrow-left') + esc(T(HUBS[hub].title)) + '</button>');
+  host.appendChild(root);
   CUR = { id: id, root: root, offs: [], ctx: null };
   if (!PAGE_META[id] && !p) { root.innerHTML = '<div class="card">' + UI.empty({ icon: 'map-off', title: 'This page does not exist', text: 'The address may be old. Pick a page from the menu.', action: UI.btn('Go to the Dashboard', { attrs: { 'data-a': 'nav', 'data-v': 'dashboard' } }) }) + '</div>'; return; }
   if (!pageAllowed(id)) { root.innerHTML = '<div class="pg-h"><div><h1>' + esc(pageTitle(id)) + '</h1></div></div>' + UI.alert('You do not have access to ' + pageTitle(id) + '. Ask the owner to switch on "' + PAGE_META[id][0] + '" for you.', 'info'); return; }
@@ -219,48 +224,92 @@ function modalView() { var f = MODALS[S.modal.kind]; return f ? f(S.modal) : '';
 function drawerFrame(h, body, foot) { return '<div class="ov" role="dialog" aria-modal="true"><aside class="drw"><div class="drw-h">' + h + '<button type="button" class="ib" data-a="close" aria-label="Close">' + i('x') + '</button></div><div class="drw-b">' + body + '</div><div class="drw-f">' + foot + '</div></aside></div>'; }
 
 /* ---------------- the shell ---------------- */
+/* the menu as saved: this person's own order (dragged in the left menu, 17 Dec 2026) wins over the company's
+   (Settings > Menu layout), which wins over the built-in one. Always a fresh copy: callers may change it. */
+function menuKey() { var u = me(); return 'fms.menu.' + B().id + '.' + (u ? u.id : ''); }
+function menuPersonal() {
+  var b = B();
+  if (b.myMenu) return b.myMenu;
+  try { var v = JSON.parse(localStorage.getItem(menuKey()) || 'null'); return Array.isArray(v) ? v : null; } catch (e) { return null; }
+}
+function menuSavePersonal(groups) {
+  var b = B(); b.myMenu = groups;
+  try { if (groups) localStorage.setItem(menuKey(), JSON.stringify(groups)); else localStorage.removeItem(menuKey()); } catch (e) { /* private window */ }
+  if (window.fmsSaveMenu) window.fmsSaveMenu(groups);
+}
+function menuBase() {
+  var src = menuPersonal() || (D().settings && D().settings.menu) || DEFAULT_MENU;
+  var groups = src.filter(function (g) { return g && Array.isArray(g.items); }).map(function (g) { return { label: String(g.label || ''), items: g.items.slice() }; });
+  if (!groups.length) groups = DEFAULT_MENU.map(function (g) { return { label: g.label, items: g.items.slice() }; });
+  var has = function (id) { return groups.some(function (g) { return g.items.indexOf(id) >= 0; }); };
+  /* Quotations and Transactions (15 Dec 2026) go next to Invoices in a menu saved before they existed */
+  if (!has('quotes')) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k, 0, 'quotes'); });
+  if (!has('transactions')) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k + 1, 0, 'transactions'); });
+  if (!has('transactions')) groups[0].items.push('transactions');
+  /* Documents (Arnob, 16 Dec 2026): Quotations, Reports and Invoices sit under it; it takes the place of the first of them */
+  if (!has('documents')) {
+    var put = false;
+    groups.forEach(function (g) { if (put) return; var k = -1; g.items.forEach(function (id, j) { if (k < 0 && DOC_SUB_IDS.indexOf(id) >= 0) k = j; }); if (k >= 0) { g.items.splice(k, 0, 'documents'); put = true; } });
+    if (!put) groups.forEach(function (g) { if (put) return; var k = g.items.indexOf('transactions'); if (k >= 0) { g.items.splice(k + 1, 0, 'documents'); put = true; } });
+  }
+  return groups;
+}
 function menuGroups() {
-  var groups = (D().settings && D().settings.menu) || DEFAULT_MENU;
-  /* Transactions (15 Dec 2026) goes next to Invoices in a menu saved before it existed */
-  if (!groups.some(function (g) { return g.items.indexOf('quotes') >= 0; })) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k, 0, 'quotes'); });
-  if (!groups.some(function (g) { return g.items.indexOf('transactions') >= 0; })) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k + 1, 0, 'transactions'); });
-  /* the money pages fold under Transactions (Arnob, 16 Dec 2026), wherever a saved menu put them */
-  return groups.map(function (g) { return { label: g.label, items: g.items.filter(function (id) { return PAGE_META[id] && TX_SUB_IDS.indexOf(id) < 0 && (id === 'transactions' ? txMenuItems().length : pageAllowed(id)); }) }; }).filter(function (g) { return g.items.length; });
+  /* the money pages fold under Transactions and the papers under Documents (Arnob, 16 Dec 2026), wherever a saved menu put them.
+   gi: the group's place in menuBase(), so a drag in the menu knows where to drop */
+  return menuBase().map(function (g, gi) { return { gi: gi, label: g.label, items: g.items.filter(function (id) { return PAGE_META[id] && HUB_KIDS.indexOf(id) < 0 && (HUBS[id] ? HUBS[id].kids().length : pageAllowed(id)); }) }; }).filter(function (g) { return g.items.length; });
 }
-/* Transactions in the menu: record money in or out, and the money pages under it. [label, icon, page, params] */
-var TX_SUB_IDS = ['staff-reports', 'income', 'expenses', 'instalments', 'deposits'];
+/* Transactions in the menu: record money in or out, and the money pages under it. [label, icon, page, params, shown, line under it] */
+var TX_SUB_IDS = ['staff-reports', 'income', 'expenses', 'instalments', 'deposits', 'summons'];
+var DOC_SUB_IDS = ['quotes', 'reports', 'invoices'];
+var HUB_KIDS = TX_SUB_IDS.concat(DOC_SUB_IDS);
 function txMenuItems() {
-  return [['Record money in or out', 'arrows-exchange', 'transactions', null, true],
-    ['Cash and bank-ins', 'building-bank', 'invoices', { tab: 'cash' }, can('billing.manage_cash') && pageAllowed('invoices')],
-    ['Staff money', 'user-dollar', 'staff-reports', null, pageAllowed('staff-reports')],
-    ['Income', 'coins', 'income', null, pageAllowed('income')],
-    ['Expenses', 'receipt-2', 'expenses', null, pageAllowed('expenses')],
-    ['Instalments', 'calendar-dollar', 'instalments', null, pageAllowed('instalments')],
-    ['Deposit refunds', 'cash-banknote', 'deposits', null, pageAllowed('deposits')]].filter(function (x) { return x[4]; });
+  return [['Record money in or out', 'arrows-exchange', 'transactions', null, true, 'Payment, staff income, expense, deposit refund or bank-in'],
+    ['Cash and bank-ins', 'building-bank', 'invoices', { tab: 'cash' }, can('billing.manage_cash') && pageAllowed('invoices'), 'Who holds cash, and banking it in'],
+    ['Staff money', 'user-dollar', 'staff-reports', null, pageAllowed('staff-reports'), 'Balance at hand, income and expenses per person'],
+    ['Income', 'coins', 'income', null, pageAllowed('income'), 'Handover fees and other income by person'],
+    ['Expenses', 'receipt-2', 'expenses', null, pageAllowed('expenses'), 'Everything the business spent'],
+    ['Instalments', 'calendar-dollar', 'instalments', null, pageAllowed('instalments'), 'Car loans due and paid'],
+    ['Deposit refunds', 'cash-banknote', 'deposits', null, pageAllowed('deposits'), 'Deposits to adjust and refund'],
+    ['Summons', 'gavel', 'summons', null, pageAllowed('summons'), 'Traffic fines and who pays them']].filter(function (x) { return x[4]; });
 }
-function txMenuCur(x) {
-  if (S.page !== x[2]) return false;
-  if (x[2] === 'invoices') return (S.params || {}).tab === 'cash';
+function docMenuItems() {
+  return [['Quotations', 'file-dollar', 'quotes', null, pageAllowed('quotes'), 'Price quotes to send to customers'],
+    ['Reports', 'report-analytics', 'reports', null, pageAllowed('reports'), 'Bookings, income, expenses, cars and staff'],
+    ['Invoices', 'file-invoice', 'invoices', null, pageAllowed('invoices'), 'Invoices, receipts and payments']].filter(function (x) { return x[4]; });
+}
+/* a menu item that opens a page of choices (phone: a first page; computer: the main pane), then the chosen page */
+var HUBS = {
+  transactions: { page: 'tx-menu', title: 'Transactions', intro: 'Choose what you want to see or record.', kids: txMenuItems },
+  documents: { page: 'documents', title: 'Documents', intro: 'Quotations, reports and invoices.', kids: docMenuItems }
+};
+/* the hub (menu item id) the open page belongs to, or null */
+function hubOf(page, params) {
+  var hit = null;
+  Object.keys(HUBS).forEach(function (k) { if (hit) return; if (HUBS[k].page === page) { hit = k; return; } if (HUBS[k].kids().some(function (x) { return x[2] === page && hubKidCur(x, page, params); })) hit = k; });
+  return hit;
+}
+function hubKidCur(x, page, params) {
+  if ((page || S.page) !== x[2]) return false;
+  var tab = (params || S.params || {}).tab;
+  if (x[2] === 'invoices') return x[3] && x[3].tab === 'cash' ? tab === 'cash' : tab !== 'cash';
   return true;
 }
+function txMenuCur(x) { return hubKidCur(x); }
 function navItem(id) {
   var m = PAGE_META[id], cur = S.page === id;
   if (id === 'tasks') {
     var open = S.tasksOpen != null ? S.tasksOpen : cur;
     var addOn = cur && S.params.action === 'add';
-    return '<div class="d-sub' + (open ? ' open' : '') + '" data-sub="tasks"><button type="button" class="d-item" data-a="tasksmenu" aria-expanded="' + open + '" title="' + esc(T(m[0])) + '"' + (cur ? ' data-cur="1"' : '') + '>' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + i('chevron-right', 'chev') + '</button>' +
+    return '<div class="d-sub' + (open ? ' open' : '') + '" data-sub="tasks"><button type="button" class="d-item" data-mid="tasks" data-a="tasksmenu" aria-expanded="' + open + '" title="' + esc(T(m[0])) + '"' + (cur ? ' data-cur="1"' : '') + '>' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + i('chevron-right', 'chev') + '</button>' +
       '<div class="d-subs"><button type="button" class="d-item d-child" data-a="go" data-v="tasks"' + (cur && !addOn ? ' aria-current="page"' : '') + '><span class="d-bullet"></span><span class="lbl">' + esc(T('List View')) + '</span></button>' +
       (can('tasks.create') ? '<button type="button" class="d-item d-child" data-a="go" data-v="tasks" data-p="action=add"' + (addOn ? ' aria-current="page"' : '') + '><span class="d-bullet"></span><span class="lbl">' + esc(T('Add Task')) + '</span></button>' : '') + '</div></div>';
   }
-  if (id === 'transactions') {
-    var kids = txMenuItems(), here = kids.some(txMenuCur), txOpen = S.txOpen != null ? S.txOpen : here;
-    return '<div class="d-sub' + (txOpen ? ' open' : '') + '" data-sub="tx"><button type="button" class="d-item" data-a="txmenu" aria-expanded="' + txOpen + '" title="' + esc(T(m[0])) + '"' + (here ? ' data-cur="1"' : '') + '>' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + i('chevron-right', 'chev') + '</button>' +
-      '<div class="d-subs">' + kids.map(function (x) {
-        var p = x[3] ? Object.keys(x[3]).map(function (k) { return k + '=' + x[3][k]; }).join('&') : '';
-        return '<button type="button" class="d-item d-child" data-a="go" data-v="' + x[2] + '"' + (p ? ' data-p="' + esc(p) + '"' : '') + (txMenuCur(x) ? ' aria-current="page"' : '') + '><span class="d-bullet"></span><span class="lbl">' + esc(T(x[0])) + '</span></button>';
-      }).join('') + '</div></div>';
+  if (HUBS[id]) {
+    var hb = HUBS[id], here = S.page === hb.page || hubOf(S.page, S.params) === id;
+    return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + hb.page + '"' + (here ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + i('chevron-right', 'chev') + '</button>';
   }
-  return '<button type="button" class="d-item" data-a="nav" data-v="' + id + '"' + (cur ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span></button>';
+  return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + id + '"' + (cur ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span></button>';
 }
 function tickerHtml() {
   var rows = D().activity.filter(function (a) { return ['Signed in', 'Signed out', 'Failed sign-in', 'Exported', 'Viewed a document'].indexOf(a.action) < 0 && a.at <= NOW(); }).slice(0, 10);
@@ -271,7 +320,7 @@ function tickerHtml() {
 function unreadCount() { return D().notifications.filter(function (n) { return !n.read; }).length; }
 function dashShell() {
   var b = B(), u = me(), audit = can('users.view_audit');
-  var nav = (pageAllowed('dashboard') ? navItem('dashboard') : '') + menuGroups().map(function (g) { return '<div class="d-sec">' + esc(T(g.label)) + '</div>' + g.items.map(navItem).join(''); }).join('');
+  var nav = (pageAllowed('dashboard') ? navItem('dashboard') : '') + menuGroups().map(function (g) { return '<div class="d-sec" data-g="' + g.gi + '">' + esc(T(g.label)) + '</div>' + g.items.map(navItem).join(''); }).join('');
   var n = unreadCount();
   return '<div class="d-shell' + (S.rail ? ' rail' : '') + (S.nav ? ' open' : '') + (S.wide === false ? ' boxed' : '') + '"' + (S.lang === 'ar' ? ' dir="rtl"' : '') + ' lang="' + S.lang + '">' +
     '<aside class="d-nav" aria-label="Menu"><div class="d-nav-head"><button type="button" class="d-logo" data-a="nav" data-v="dashboard" style="border:0;background:none;padding:0" aria-label="' + esc(b.name) + ' dashboard">' + mark(b) + '<span class="wm"><b>' + esc(b.short) + '</b><small>' + esc(b.sub || '') + '</small></span></button>' +
@@ -304,7 +353,6 @@ function modeIcon() { var t = document.documentElement.getAttribute('data-theme'
 
 /* ---------------- shell actions ---------------- */
 A.palette = function () { UI.palette.open(); };
-A.txmenu = function () { S.txOpen = !(S.txOpen != null ? S.txOpen : txMenuItems().some(txMenuCur)); var el = document.querySelector('.d-sub[data-sub="tx"]'); if (el) { el.classList.toggle('open', S.txOpen); el.firstChild.setAttribute('aria-expanded', S.txOpen); } };
 A.tasksmenu = function () { S.tasksOpen = !(S.tasksOpen != null ? S.tasksOpen : S.page === 'tasks'); var el = document.querySelector('.d-sub[data-sub="tasks"]'); if (el) { el.classList.toggle('open', S.tasksOpen); el.firstChild.setAttribute('aria-expanded', S.tasksOpen); } };
 A.rail = function () { S.rail = !S.rail; try { localStorage.setItem('fms.rail', S.rail ? '1' : '0'); } catch (e) { /* private window */ } render(); };
 A.totop = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -322,8 +370,8 @@ A.theme = function () { setMode(document.documentElement.getAttribute('data-them
 A.customizer = function () {
   var cur = document.documentElement.getAttribute('data-theme') || 'system';
   UI.drawer({ title: 'Customize', subtitle: 'How the dashboard looks for you on this device.', width: 380,
-    body: '<div class="col gap16">' + UI.choice({ key: 'mode', label: 'Mode', value: cur, options: [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']] }) + UI.choice({ key: 'menu', label: 'Menu', value: S.rail ? 'collapsed' : 'open', options: [['open', 'Open'], ['collapsed', 'Icons only']] }) + UI.choice({ key: 'width', label: 'Content width', value: S.wide === false ? 'boxed' : 'wide', options: [['wide', 'Wide'], ['boxed', 'Compact']] }) + UI.choice({ key: 'lang', label: 'Language', value: S.lang, options: LANGS }) + '</div>',
-    foot: [{ label: 'Close', kind: 'o' }, { label: 'Apply', onClick: function (dr) { var f = UI.form(dr.body); setMode(f.mode); S.rail = f.menu === 'collapsed'; S.wide = f.width !== 'boxed'; S.lang = f.lang; render(); UI.toast('Look updated'); } }] });
+    body: '<div class="col gap16">' + UI.choice({ key: 'mode', label: 'Mode', value: cur, options: [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']] }) + UI.choice({ key: 'menu', label: 'Menu', value: S.rail ? 'collapsed' : 'open', options: [['open', 'Open'], ['collapsed', 'Icons only']] }) + UI.choice({ key: 'width', label: 'Content width', value: S.wide === false ? 'boxed' : 'wide', options: [['wide', 'Wide'], ['boxed', 'Compact']] }) + UI.choice({ key: 'lang', label: 'Language', value: S.lang, options: LANGS }) + '<p class="b2">' + (menuPersonal() ? 'You put the left menu in your own order. Reset menu order puts it back to the usual order.' : 'Tip: drag any item in the left menu up or down to put the menu in your own order.') + '</p></div>',
+    foot: [{ label: 'Close', kind: 'o' }].concat(menuPersonal() ? [{ label: 'Reset menu order', kind: 'o', onClick: function () { menuSavePersonal(null); render(); UI.toast('Menu back to the usual order'); } }] : []).concat([{ label: 'Apply', onClick: function (dr) { var f = UI.form(dr.body); setMode(f.mode); S.rail = f.menu === 'collapsed'; S.wide = f.width !== 'boxed'; S.lang = f.lang; render(); UI.toast('Look updated'); } }]) });
 };
 A.login = function () {
   if (window.FMS_REAL) return;   /* the real app signs in through the server only */
@@ -393,7 +441,7 @@ UI.palette = (function () {
     var out = [], add = function (g, label, icon, run, hint, kw) { out.push({ group: g, label: label, icon: icon, run: run, hint: hint || '', kw: (label + ' ' + (kw || '')).toLowerCase() }); };
     if (pageAllowed('dashboard')) add('Pages', 'Dashboard', 'layout-dashboard', function () { go('dashboard'); });
     menuGroups().forEach(function (g) { g.items.forEach(function (id) {
-      if (id === 'transactions') { txMenuItems().forEach(function (x) { add(g.label, x[0], x[1], function () { go(x[2], x[3] || {}); }, 'Transactions', 'transactions money ' + (x[2] === 'invoices' ? 'cash bank in held' : '')); }); return; }
+      if (HUBS[id]) { var hb = HUBS[id]; add(g.label, hb.title, PAGE_META[id][1], function () { go(hb.page); }, '', id === 'transactions' ? 'money' : 'papers'); hb.kids().forEach(function (x) { add(g.label, x[0], x[1], function () { go(x[2], x[3] || {}); }, hb.title, hb.title.toLowerCase() + ' ' + (id === 'transactions' ? 'money ' : '') + (x[2] === 'invoices' ? (x[3] ? 'cash bank in held' : 'receipts payments') : '')); }); return; }
       add(g.label, PAGE_META[id][0], PAGE_META[id][1], function () { go(id); }, '', id === 'invoices' ? 'receipts payments' : ''); }); });
     add('Your account', 'Settings', 'adjustments', function () { go('settings'); }, 'Start page, menu layout, locations');
     if (pageAllowed('website')) add('Your account', 'Website templates', 'world', function () { go('website'); });
@@ -448,3 +496,82 @@ document.addEventListener('keydown', function (e) {
   if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && S.sec === 'dash') { e.preventDefault(); UI.palette.open(); }
 });
 window.addEventListener('scroll', function () { var b = document.querySelector('.d-totop'); if (b) b.classList.toggle('on', window.scrollY > 500); }, { passive: true });
+
+/* ---------------- drag the left menu into your own order (Arnob, 16 Dec 2026) ----------------
+   Press on a menu item and drag it up or down, onto another item or onto a group heading (puts it first in that group).
+   A mouse starts dragging after a few pixels; a finger after holding still for half a second (so scrolling still works).
+   The order is this person's own: saved with their preferences (and on this device), reset from the Customize gear. */
+(function () {
+  var st = null, eatClick = false;
+  function menuEl(t) { return t && t.closest && t.closest('.d-menu'); }
+  function clearMarks() { document.querySelectorAll('.d-menu .drop-before,.d-menu .drop-after,.d-menu .drop-into').forEach(function (x) { x.classList.remove('drop-before', 'drop-after', 'drop-into'); }); }
+  function target(x, y) {
+    if (st.ghost) st.ghost.style.display = 'none';
+    var el = document.elementFromPoint(x, y);
+    if (st.ghost) st.ghost.style.display = '';
+    if (!el || !menuEl(el)) return null;
+    var it = el.closest('.d-item[data-mid]'), sec = el.closest('.d-sec[data-g]');
+    if (it && it !== st.el) { var r = it.getBoundingClientRect(); return { el: it, id: it.getAttribute('data-mid'), after: y > r.top + r.height / 2 }; }
+    if (sec) return { el: sec, g: +sec.getAttribute('data-g') };
+    return null;
+  }
+  function begin() {
+    st.on = true;
+    var r = st.el.getBoundingClientRect(), g = st.el.cloneNode(true);
+    g.className = 'd-item d-ghost'; g.removeAttribute('aria-current'); g.style.width = r.width + 'px'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+    st.dy = st.y0 - r.top; document.body.appendChild(g); st.ghost = g;
+    st.el.classList.add('d-dragging'); document.documentElement.classList.add('d-dnd');
+    if (navigator.vibrate && st.touch) try { navigator.vibrate(15); } catch (e) { /* not allowed */ }
+  }
+  function stop() {
+    if (!st) return;
+    clearTimeout(st.timer); clearMarks();
+    if (st.ghost) st.ghost.remove();
+    if (st.el) st.el.classList.remove('d-dragging');
+    document.documentElement.classList.remove('d-dnd');
+    st = null;
+  }
+  function drop(t) {
+    var id = st.id, groups = menuBase(), from = -1;
+    groups.forEach(function (g, k) { var j = g.items.indexOf(id); if (j >= 0) { g.items.splice(j, 1); if (from < 0) from = k; } });
+    if (t.id) {
+      groups.some(function (g) { var j = g.items.indexOf(t.id); if (j < 0) return false; g.items.splice(t.after ? j + 1 : j, 0, id); return true; });
+    } else if (groups[t.g]) groups[t.g].items.unshift(id);
+    var first = !menuPersonal();
+    menuSavePersonal(groups);
+    render();
+    if (first) UI.toast('Menu order saved for you. To go back to the usual order, open the Customize gear.', { ms: 6000 });
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || S.sec !== 'dash') return;
+    var it = e.target.closest && e.target.closest('.d-menu .d-item[data-mid]'); if (!it) return;
+    stop();
+    st = { el: it, id: it.getAttribute('data-mid'), x0: e.clientX, y0: e.clientY, touch: e.pointerType === 'touch', on: false, pid: e.pointerId };
+    if (st.touch) st.timer = setTimeout(function () { if (st && !st.on) begin(); }, 450);
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!st || e.pointerId !== st.pid) return;
+    var far = Math.abs(e.clientX - st.x0) + Math.abs(e.clientY - st.y0);
+    if (!st.on) { if (st.touch) { if (far > 8) stop(); return; } if (far < 6) return; begin(); }
+    e.preventDefault();
+    st.ghost.style.top = (e.clientY - st.dy) + 'px';
+    clearMarks();
+    var t = target(e.clientX, e.clientY); st.t = t;
+    if (t) t.el.classList.add(t.id ? (t.after ? 'drop-after' : 'drop-before') : 'drop-into');
+    /* scroll the menu when dragging near its top or bottom */
+    var m = document.querySelector('.d-menu'); if (m) { var r = m.getBoundingClientRect(); if (e.clientY < r.top + 30) m.scrollTop -= 12; else if (e.clientY > r.bottom - 30) m.scrollTop += 12; }
+  }, { passive: false });
+  document.addEventListener('touchmove', function (e) { if (st && st.on) e.preventDefault(); }, { passive: false });
+  document.addEventListener('pointerup', function (e) {
+    if (!st || e.pointerId !== st.pid) return;
+    var was = st.on, t = st.t;
+    if (was) { eatClick = true; setTimeout(function () { eatClick = false; }, 300); }
+    var s0 = st; stop();
+    if (was && t) { st = s0; try { drop(t); } finally { st = null; } }
+  });
+  document.addEventListener('pointercancel', function () { if (st && st.on) { eatClick = true; setTimeout(function () { eatClick = false; }, 300); } stop(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st && st.on) stop(); });
+  /* the click that ends a drag does not open the page */
+  document.addEventListener('click', function (e) { if (eatClick && menuEl(e.target)) { e.stopPropagation(); e.preventDefault(); eatClick = false; } }, true);
+  document.addEventListener('contextmenu', function (e) { if (st && st.touch && menuEl(e.target)) e.preventDefault(); });
+})();
