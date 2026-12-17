@@ -538,14 +538,16 @@ var IdRead = (function () {
     var good = function () { var m = merged(); return m.noOk && m.expOk && m.l1ok; };
     var visP = job('eng', prep(cv, visBox, 1300, false), 4).then(function (p) { tick(); all.push(p.text); vis = p; }, function () {});
     var chain = Promise.all([tryMrz(cv, mrzBox, 'ocrb_int', false), tryMrz(cv, mrzBox, 'eng', false)])
-      .then(function () { var m0 = merged(); if (!good() && (m0.passport || m0.expiry || m0.nameParts)) return Promise.all([tryMrz(cv, mrzBox, 'ocrb_int', true), tryMrz(cv, mrzBox, 'eng', true)]); })
+      .then(function () { if (!good()) return Promise.all([tryMrz(cv, mrzBox, 'ocrb_int', true), tryMrz(cv, mrzBox, 'eng', true)]); })
       .then(function () {
         var m = merged(); if (m.noOk || m.expOk) return;
         /* the booklet put in sideways or upside down, or the lines outside the usual place: the whole picture, turned */
         var found = function () { var x = merged(); return x.noOk || x.expOk; };
-        return Promise.all([tryMrz(turn(cv, 90), null, 'ocrb_int', false), tryMrz(turn(cv, -90), null, 'eng', false)])
-          .then(function () { if (!found()) return Promise.all([tryMrz(turn(cv, -90), null, 'ocrb_int', false), tryMrz(turn(cv, 90), null, 'eng', false)]); })
-          .then(function () { if (!found()) return Promise.all([tryMrz(turn(cv, 180), null, 'ocrb_int', false), tryMrz(cv, null, 'eng', false)]); });
+        /* only the passport-line reader here: the plain one is slow on a whole picture with no lines in it */
+        return tryMrz(cv, null, 'ocrb_int', false)
+          .then(function () { if (!found()) return tryMrz(turn(cv, 90), null, 'ocrb_int', false); })
+          .then(function () { if (!found()) return tryMrz(turn(cv, -90), null, 'ocrb_int', false); })
+          .then(function () { if (!found()) return tryMrz(turn(cv, 180), null, 'ocrb_int', false); });
       });
     return Promise.all([chain, visP]).then(function () {
       var f = merged(), vt = vis ? vis.text.toUpperCase() : '', vn = vis ? visualName(linesOf(vis)) : '';
