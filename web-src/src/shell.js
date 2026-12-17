@@ -165,6 +165,12 @@ function mountPage() {
   host.innerHTML = '';
   var hub = hubOf(id, S.params);
   if (hub && HUBS[hub].page !== id) host.insertAdjacentHTML('beforeend', '<button type="button" class="hub-back" data-a="nav" data-v="' + HUBS[hub].page + '">' + i('arrow-left') + esc(T(HUBS[hub].title)) + '</button>');
+  /* a merged money page: its tabs, one per page in its group (Arnob, 17 Dec 2026) */
+  var txg = hub === 'transactions' && HUBS[hub].page !== id ? txGroupOf(id, S.params) : null;
+  if (txg) host.insertAdjacentHTML('beforeend', '<div class="txg" aria-label="' + esc(txg.label) + '">' + (txg.kids.length > 1 ? '<div class="tabs txg-tabs" role="tablist">' + txg.kids.map(function (x) {
+    var on = hubKidCur(x, id, S.params), p = x[3] ? Object.keys(x[3]).map(function (k) { return k + '=' + encodeURIComponent(x[3][k]); }).join('&') : '';
+    return '<button type="button" role="tab" class="tab" data-a="go" data-v="' + x[2] + '"' + (p ? ' data-p="' + p + '"' : '') + ' aria-selected="' + on + '">' + i(x[1]) + esc(x[7]) + '</button>';
+  }).join('') + '</div>' : '') + '</div>');
   host.appendChild(root);
   CUR = { id: id, root: root, offs: [], ctx: null };
   if (!PAGE_META[id] && !p) { root.innerHTML = '<div class="card">' + UI.empty({ icon: 'map-off', title: 'This page does not exist', text: 'The address may be old. Pick a page from the menu.', action: UI.btn('Go to the Dashboard', { attrs: { 'data-a': 'nav', 'data-v': 'dashboard' } }) }) + '</div>'; return; }
@@ -262,15 +268,32 @@ function menuGroups() {
 var TX_SUB_IDS = ['staff-reports', 'income', 'expenses', 'instalments', 'deposits', 'summons'];
 var DOC_SUB_IDS = ['quotes', 'reports', 'invoices'];
 var HUB_KIDS = TX_SUB_IDS.concat(DOC_SUB_IDS);
+/* the money pages, merged into three (Arnob, 17 Dec 2026: "the seven money pages could become two or three").
+   Transactions shows these three; each opens its first page with tabs for the others, so nothing is lost. */
+var TX_GROUPS = [['inout', 'Money in and out', 'arrows-exchange', 'Record money, expenses and income'],
+  ['staff', 'Staff cash', 'user-dollar', 'What each person holds, and banking it in'],
+  ['due', 'Payments due', 'calendar-dollar', 'Car instalments, deposit refunds and summons']];
+/* [label, icon, page, params, shown, line under it, group, short tab label] */
 function txMenuItems() {
-  return [['Record money in or out', 'arrows-exchange', 'transactions', null, true, 'Payment, staff income, expense, deposit refund or bank-in'],
-    ['Cash and bank-ins', 'building-bank', 'invoices', { tab: 'cash' }, can('billing.manage_cash') && pageAllowed('invoices'), 'Who holds cash, and banking it in'],
-    ['Staff money', 'user-dollar', 'staff-reports', null, pageAllowed('staff-reports'), 'Balance at hand, income and expenses per person'],
-    ['Income', 'coins', 'income', null, pageAllowed('income'), 'Handover fees and other income by person'],
-    ['Expenses', 'receipt-2', 'expenses', null, pageAllowed('expenses'), 'Everything the business spent'],
-    ['Instalments', 'calendar-dollar', 'instalments', null, pageAllowed('instalments'), 'Car loans due and paid'],
-    ['Deposit refunds', 'cash-banknote', 'deposits', null, pageAllowed('deposits'), 'Deposits to adjust and refund'],
-    ['Summons', 'gavel', 'summons', null, pageAllowed('summons'), 'Traffic fines and who pays them']].filter(function (x) { return x[4]; });
+  return [['Record money in or out', 'arrows-exchange', 'transactions', null, true, 'Payment, staff income, expense, deposit refund or bank-in', 'inout', 'Record'],
+    ['Expenses', 'receipt-2', 'expenses', null, pageAllowed('expenses'), 'Everything the business spent', 'inout', 'Expenses'],
+    ['Income', 'coins', 'income', null, pageAllowed('income'), 'Handover fees and other income by person', 'inout', 'Income'],
+    ['Staff money', 'user-dollar', 'staff-reports', null, pageAllowed('staff-reports'), 'Balance at hand, income and expenses per person', 'staff', 'Staff money'],
+    ['Cash and bank-ins', 'building-bank', 'invoices', { tab: 'cash' }, can('billing.manage_cash') && pageAllowed('invoices'), 'Who holds cash, and banking it in', 'staff', 'Cash and bank-ins'],
+    ['Instalments', 'calendar-dollar', 'instalments', null, pageAllowed('instalments'), 'Car loans due and paid', 'due', 'Instalments'],
+    ['Deposit refunds', 'cash-banknote', 'deposits', null, pageAllowed('deposits'), 'Deposits to adjust and refund', 'due', 'Deposit refunds'],
+    ['Summons', 'gavel', 'summons', null, pageAllowed('summons'), 'Traffic fines and who pays them', 'due', 'Summons']].filter(function (x) { return x[4]; });
+}
+/* the three groups this person can open: [{id, label, icon, line, kids}] */
+function txGroups() {
+  var kids = txMenuItems();
+  return TX_GROUPS.map(function (g) { return { id: g[0], label: g[1], icon: g[2], line: g[3], kids: kids.filter(function (x) { return x[6] === g[0]; }) }; }).filter(function (g) { return g.kids.length; });
+}
+/* the group of the open page, or null */
+function txGroupOf(page, params) {
+  var hit = null;
+  txGroups().forEach(function (g) { if (!hit && g.kids.some(function (x) { return hubKidCur(x, page, params); })) hit = g; });
+  return hit;
 }
 function docMenuItems() {
   return [['Quotations', 'file-dollar', 'quotes', null, pageAllowed('quotes'), 'Price quotes to send to customers'],
@@ -279,7 +302,7 @@ function docMenuItems() {
 }
 /* a menu item that opens a page of choices (phone: a first page; computer: the main pane), then the chosen page */
 var HUBS = {
-  transactions: { page: 'tx-menu', title: 'Transactions', intro: 'Choose what you want to see or record.', kids: txMenuItems },
+  transactions: { page: 'tx-menu', title: 'Transactions', intro: 'Money in and out, staff cash, and payments due.', kids: txMenuItems, groups: txGroups },
   documents: { page: 'documents', title: 'Documents', intro: 'Quotations, reports and invoices.', kids: docMenuItems }
 };
 /* the hub (menu item id) the open page belongs to, or null */

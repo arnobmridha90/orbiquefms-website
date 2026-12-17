@@ -846,6 +846,8 @@ function render(nav_) {
   var r = route(), v = VIEWS[r.name] || VIEWS.home, out;
   try { out = v(r); } catch (e) { console.error(e); out = { html: topbar('Something went wrong', { back: '#home' }) + '<main><div class="empty">This screen could not open. ' + esc(e.message) + '</div></main>' }; }
   out = out || { html: '' };
+  /* the tabs of a merged money screen (more.js, 17 Dec 2026) go right under its top bar */
+  if (typeof txStrip === 'function') { var strip = txStrip(r); if (strip) out.html = out.html.replace('</header>', function (m) { return m + strip; }); }
   var withNav = !out.noNav;
   $('#app').innerHTML = out.html + (withNav ? nav(TAB_OF[r.name]) : '');
   var m = $('main'); if (m) { m.classList.toggle('no-nav', !withNav); if (nav_) m.classList.add('fade-in'); }
