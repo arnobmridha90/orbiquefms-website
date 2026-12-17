@@ -14504,6 +14504,8 @@ function clTone(x) {
   if (s === 'Car Returned' && p === 'Refund Pending') return 'blue';
   return 'grey';
 }
+/* the same car: by id, not by object (after a refresh a booking could hold a fresh copy of its car) */
+function clSame(a, b) { return a === b || !!(a && b && a.id != null && a.id === b.id); }
 function clDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
 function clAdd(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
 function clDays(x) { var h = Math.round((x.end - x.start) / 36e5), dd = Math.floor(h / 24), r = h % 24; return [dd ? plural(dd, 'day') : '', r ? plural(r, 'hour') : ''].filter(Boolean).join(' ') || '0 hours'; }
@@ -14628,10 +14630,10 @@ PAGES['calendar'] = {
     /* the plate box: spaces and dashes do not matter ('vkp4418' finds VKP 4418); model words work too */
     function carMatch(c) { var q = (st.q || '').trim(); if (!q) return true; var np = normPlate(q); return (np.length && normPlate(c.plate).indexOf(np) >= 0) || UI.wordsMatch(c.plate + ' ' + carName(c) + ' ' + c.color, q); }
     /* cars on the calendar: active ones, plus a Not in use or Sold car only when a booking in these dates is on it */
-    function shownCars(ev) { return clSortCars(d.cars).filter(function (c) { return (!c.fleet || c.fleet === 'Active' || ev.bks.some(function (x) { return x.car === c; })) && carMatch(c); }); }
+    function shownCars(ev) { return clSortCars(d.cars).filter(function (c) { return (!c.fleet || c.fleet === 'Active' || ev.bks.some(function (x) { return clSame(x.car, c); })) && carMatch(c); }); }
     function draw(keep) {
       var r = curRange(), ev = inRange(r), cars = shownCars(ev);
-      if (st.q) { ev = { bks: ev.bks.filter(function (x) { return cars.indexOf(x.car) >= 0; }), shop: ev.shop.filter(function (w) { return cars.some(function (c) { return c.id === w.car; }); }) }; }
+      if (st.q) { ev = { bks: ev.bks.filter(function (x) { return cars.some(function (c) { return clSame(x.car, c); }); }), shop: ev.shop.filter(function (w) { return cars.some(function (c) { return c.id === w.car; }); }) }; }
       root.querySelector('#cl-label').textContent = r.label;
       root.querySelector('#cl-count').textContent = plural(cars.length, 'car') + ' · ' + plural(ev.bks.length, 'booking');
       root.querySelectorAll('[data-view]').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-view') === st.view)); });
@@ -14678,7 +14680,7 @@ PAGES['calendar'] = {
       var clash = {}; workshopClashes(d).forEach(function (z) { clash[z.b.code] = z.w; clash[z.w.id] = z.b; });
       var clashI = function (key, what) { return clash[key] ? i('alert-triangle', 'cl-cx') : ''; };
       var rows = cars.map(function (c) {
-        var items = ev.bks.filter(function (x) { return x.car === c; }).map(function (x) { return { s: x.start, e: x.end, b: x }; })
+        var items = ev.bks.filter(function (x) { return clSame(x.car, c); }).map(function (x) { return { s: x.start, e: x.end, b: x }; })
           .concat(ev.shop.filter(function (w) { return w.car === c.id; }).map(function (w) { return { s: w.from, e: w.to || new Date(Math.max(+NOW(), +r.to)), w: w }; }))
           .sort(function (a, b) { return a.s - b.s; });
         var lanes = [];
