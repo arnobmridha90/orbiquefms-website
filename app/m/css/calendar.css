@@ -84,3 +84,17 @@
 @keyframes coHit { from { background: var(--tint); } to { background: var(--card); } }
 .co-foot { display: flex; gap: 8px; }
 .co-foot .btn { flex: 1; }
+
+/* lower rows (Arnob 17 Dec): a smaller photo, tighter padding, slimmer bars */
+.cal-car { padding: 4px 6px 4px 8px; min-height: 44px; }
+.cal-car .cal-pic { height: 20px; margin-bottom: 1px; }
+.cal-car .cal-pic svg { height: 18px; }
+.cal-car .cal-pic img.carphoto { width: 36px; height: 20px; border-radius: 4px; }
+.cal-car b { font-size: 12.5px; line-height: 1.2; }
+.cal-car small { font-size: 10.5px; line-height: 1.2; }
+.cal-row:not(.cal-head) .cal-track { min-height: 44px; }
+.cal-hit, .cal-hit .cal-bar { height: 32px; }
+.cal-hit { top: 6px; }
+.cal-bar { top: 6px; height: 32px; }
+.cal-head .cal-car { min-height: 40px; }
+.cal-head .cal-track { min-height: 44px; }

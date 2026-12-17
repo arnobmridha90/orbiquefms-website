@@ -14232,8 +14232,8 @@ PAGES['calendar'] = {
         var g = e.target.closest('.cl-grip'); if (!g) return;
         e.preventDefault();
         var row = g.closest('.cl-or'), ol = row.parentNode, y0 = e.clientY;
-        row.classList.add('drag'); try { g.setPointerCapture(e.pointerId); } catch (x) {}
-        var move = function (ev) {
+        row.classList.add('drag'); var pid = e.pointerId, hold = function (ev) { ev.preventDefault(); };
+        var move = function (ev) { if (ev.pointerId !== pid) return;
           row.style.transform = 'translateY(' + (ev.clientY - y0) + 'px)';
           var mid = row.getBoundingClientRect().top + row.offsetHeight / 2, others = [].slice.call(ol.children).filter(function (x) { return x !== row; });
           var at = others.findIndex(function (x) { var rc = x.getBoundingClientRect(); return rc.top + rc.height / 2 > mid; }); if (at < 0) at = others.length;
@@ -14241,11 +14241,12 @@ PAGES['calendar'] = {
           if (row.nextElementSibling !== target) { var before = row.offsetTop; ol.insertBefore(row, target); y0 += row.offsetTop - before; row.style.transform = 'translateY(' + (ev.clientY - y0) + 'px)'; }
           var br = bd.getBoundingClientRect(); if (ev.clientY < br.top + 40) bd.scrollTop -= 10; else if (ev.clientY > br.bottom - 40) bd.scrollTop += 10;
         };
-        var up = function () {
-          g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+        var up = function (ev) { if (ev && ev.pointerId !== pid) return;
+          window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); window.removeEventListener('touchmove', hold, { passive: false });
           ids = [].slice.call(ol.children).map(function (x) { return x.getAttribute('data-id'); }); var sc = bd.scrollTop; bd.innerHTML = rows(); bd.scrollTop = sc;
         };
-        g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+        /* listen on the window: moving the row in the list drops the pointer capture on phones, which stopped the drag after one step */
+        window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); window.addEventListener('touchmove', hold, { passive: false });
       });
     }
     var tipPop = null;
