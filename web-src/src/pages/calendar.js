@@ -4,6 +4,8 @@
    Address: #page=calendar&view=timeline|month|week|day|list&date=2026-10-19&q=plate
    Cars that are Not in use or Sold are left off unless a booking in the dates is on them. Clicking an empty day on a car's
    row starts a New Booking for that car and day at 10:00 AM. A plate box filters the rows. The list opens at today.
+   Timeline scrolls left and right without end: days are added as you near either edge (the far side is let go once the
+   strip is long). The car rows follow the company's car order (Car order: pick a number or drag a row), saved for everyone.
    =================================================================== */
 var CL_VIEWS = [['timeline', 'Timeline'], ['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['list', 'List']];
 /* bar colour from booking status + payment status (red, yellow, green, blue, grey) */
@@ -27,6 +29,28 @@ function clRange(view, a) {
   if (view === 'week') { var w = clAdd(a, -((a.getDay() + 6) % 7)); return { from: w, to: clAdd(w, 7), n: 7, unit: 'day', step: 7, label: w.getDate() + ' ' + MON[w.getMonth()] + ' to ' + UI.fmt.date(clAdd(w, 6)) }; }
   return { from: a, to: clAdd(a, 1), n: 24, unit: 'hour', step: 1, label: a.getDate() + ' ' + MONTHS[a.getMonth()] + ' ' + a.getFullYear() };
 }
+/* ----- the company's car order: ordered car ids; cars not in it follow by plate. The real app sets FMS_CAR_ORDER
+   (cloud-web.js: blob 'carOrder', changed by the owner or a manager); the demo keeps it in this browser. ----- */
+function clOrderIds() {
+  if (window.FMS_CAR_ORDER) return FMS_CAR_ORDER.ids || [];
+  try { return JSON.parse(localStorage.getItem('fms.web.carOrder') || '[]'); } catch (e) { return []; }
+}
+function clOrderCanEdit() { return window.FMS_CAR_ORDER ? !!FMS_CAR_ORDER.canEdit : true; }
+function clOrderSave(ids) {
+  if (window.FMS_CAR_ORDER) return FMS_CAR_ORDER.save(ids);
+  try { localStorage.setItem('fms.web.carOrder', JSON.stringify(ids)); } catch (e) {}
+  return Promise.resolve(true);
+}
+function clSortCars(list) {
+  var pos = {}; clOrderIds().forEach(function (id, k) { pos[id] = k; });
+  return list.slice().sort(function (a, b) {
+    var pa = pos[a.id], pb = pos[b.id];
+    if (pa != null && pb != null) return pa - pb;
+    if (pa != null) return -1; if (pb != null) return 1;
+    return String(a.plate).localeCompare(String(b.plate));
+  });
+}
+var CL_TW = 48, CL_ADD = 28, CL_MAX = 196;
 function clHour(h) { return (h % 12 || 12) + ' ' + (h < 12 ? 'AM' : 'PM'); }
 
 PAGES['calendar'] = {
@@ -40,6 +64,7 @@ PAGES['calendar'] = {
     st.q = st.q || '';
 
     root.innerHTML = '<div class="pg-h"><div><h1>Calendar</h1><p>Every car, every booking, day by day.</p></div><div class="acts">' +
+      UI.btn('Car order', { kind: 'o', icon: 'arrows-sort', attrs: { 'data-cl': 'order' } }) +
       UI.btn('Check availability', { kind: 'o', icon: 'calendar-search', attrs: { 'data-cl': 'avail' } }) +
       (ctx.can('bookings.create') ? UI.btn('New Booking', { icon: 'plus', attrs: { 'data-cl': 'new' } }) : '') + '</div></div>' +
       '<div class="card cl-card"><div class="cl-bar"><div class="cl-nav">' + UI.iconBtn('chevron-left', 'Previous', { attrs: { 'data-cl': 'prev' } }) + UI.iconBtn('chevron-right', 'Next', { attrs: { 'data-cl': 'next' } }) +
@@ -49,6 +74,32 @@ PAGES['calendar'] = {
       '<div id="cl-body"></div></div>';
     var body = root.querySelector('#cl-body');
 
+    /* the timeline's strip of days: st.tlFrom + st.tlN days, set around the chosen date and grown while scrolling */
+    if (!st.tlFrom || p.date) { st.tlFrom = clAdd(st.date, -21); st.tlN = 84; }
+    function curRange() {
+      if (st.view !== 'timeline') return clRange(st.view, st.date);
+      var to = clAdd(st.tlFrom, st.tlN);
+      return { from: st.tlFrom, to: to, n: st.tlN, unit: 'day', step: 7, label: UI.fmt.date(st.tlFrom) };
+    }
+    function tlLabel(wrap) {
+      if (st.view !== 'timeline' || !wrap) return;
+      var left = (wrap.querySelector('.cl-corner') || { offsetWidth: 208 }).offsetWidth;
+      var a = clAdd(st.tlFrom, Math.floor(wrap.scrollLeft / CL_TW)), b = clAdd(st.tlFrom, Math.max(0, Math.floor((wrap.scrollLeft + wrap.clientWidth - left) / CL_TW) - 1));
+      root.querySelector('#cl-label').textContent = UI.fmt.date(a).replace(a.getFullYear() === b.getFullYear() ? / \d{4}$/ : /$^/, '') + ' to ' + UI.fmt.date(b);
+      st.date = clAdd(a, 2);
+    }
+    /* near either edge: more days there; the far side goes once the strip is long */
+    function tlEdges(wrap, dx) {
+      var x = wrap.scrollLeft, y = wrap.scrollTop, edge = 10 * CL_TW; dx = dx || 0;
+      if (x + Math.min(0, dx) < edge) {
+        st.tlFrom = clAdd(st.tlFrom, -CL_ADD); st.tlN = Math.min(CL_MAX, st.tlN + CL_ADD);
+        draw({ x: x + CL_ADD * CL_TW, y: y });
+      } else if (x + Math.max(0, dx) + wrap.clientWidth > wrap.scrollWidth - edge) {
+        st.tlN += CL_ADD; var cut = Math.max(0, st.tlN - CL_MAX);
+        if (cut) { st.tlFrom = clAdd(st.tlFrom, cut); st.tlN -= cut; }
+        draw({ x: x - cut * CL_TW, y: y });
+      }
+    }
     function inRange(r) {
       var bks = d.bookings.filter(function (x) { return x.status !== 'Cancelled' && x.start < r.to && x.end > r.from; });
       var shop = d.downtime.filter(function (w) { return w.from < r.to && (w.to || NOW()) > r.from; });
@@ -57,9 +108,9 @@ PAGES['calendar'] = {
     /* the plate box: spaces and dashes do not matter ('vkp4418' finds VKP 4418); model words work too */
     function carMatch(c) { var q = (st.q || '').trim(); if (!q) return true; var np = normPlate(q); return (np.length && normPlate(c.plate).indexOf(np) >= 0) || UI.wordsMatch(c.plate + ' ' + carName(c) + ' ' + c.color, q); }
     /* cars on the calendar: active ones, plus a Not in use or Sold car only when a booking in these dates is on it */
-    function shownCars(ev) { return d.cars.filter(function (c) { return (!c.fleet || c.fleet === 'Active' || ev.bks.some(function (x) { return x.car === c; })) && carMatch(c); }); }
-    function draw() {
-      var r = clRange(st.view, st.date), ev = inRange(r), cars = shownCars(ev);
+    function shownCars(ev) { return clSortCars(d.cars).filter(function (c) { return (!c.fleet || c.fleet === 'Active' || ev.bks.some(function (x) { return x.car === c; })) && carMatch(c); }); }
+    function draw(keep) {
+      var r = curRange(), ev = inRange(r), cars = shownCars(ev);
       if (st.q) { ev = { bks: ev.bks.filter(function (x) { return cars.indexOf(x.car) >= 0; }), shop: ev.shop.filter(function (w) { return cars.some(function (c) { return c.id === w.car; }); }) }; }
       root.querySelector('#cl-label').textContent = r.label;
       root.querySelector('#cl-count').textContent = plural(cars.length, 'car') + ' · ' + plural(ev.bks.length, 'booking');
@@ -72,12 +123,21 @@ PAGES['calendar'] = {
       }
       body.innerHTML = gridHtml(r, ev, cars);
       var wrap = body.querySelector('.cl-wrap');
+      if (st.view === 'timeline' && wrap) {
+        if (keep) { wrap.scrollLeft = keep.x; wrap.scrollTop = keep.y; }
+        else wrap.scrollLeft = Math.max(0, Math.round((st.date - st.tlFrom) / DAY) - 2) * CL_TW;
+        var busy = false;
+        wrap.addEventListener('scroll', function () { if (busy) return; busy = true; requestAnimationFrame(function () { busy = false; if (!wrap.isConnected) return; tlLabel(wrap); tlEdges(wrap); }); }, { passive: true });
+        tlLabel(wrap);
+        if (!keep) tlEdges(wrap);
+        return;
+      }
       /* scroll so today (or 8 AM on the day view) is in sight */
       var tx = st.view === 'day' ? 8 / 24 : (today - r.from) / (r.to - r.from);
       var tr = wrap && wrap.querySelector('.cl-track'); if (tr && tx > 0 && tx < 1) { wrap.scrollLeft = Math.max(0, tr.offsetWidth * tx - (st.view === 'day' ? 0 : 120)); }
     }
     function gridHtml(r, ev, cars) {
-      var colW = { timeline: 48, month: 46, week: 120, day: 64 }[st.view], span = r.to - r.from, pct = function (t) { return Math.max(0, Math.min(100, (t - r.from) / span * 100)); };
+      var colW = { timeline: CL_TW, month: 46, week: 120, day: 64 }[st.view], span = r.to - r.from, pct = function (t) { return Math.max(0, Math.min(100, (t - r.from) / span * 100)); };
       var cells = [], head = '';
       for (var k = 0; k < r.n; k++) {
         if (r.unit === 'day') {
@@ -158,6 +218,51 @@ PAGES['calendar'] = {
         '<div class="cl-tip-s">' + (w.back ? '<div>The car is back from the workshop.</div>' : '<div><b>This car cannot be booked for these dates.</b></div>') + '</div>' +
         (ctx.can('maintenance.view') ? '<div class="cl-tip-a">' + UI.btn('Open in Maintenance', { size: 'sm', kind: 'o', icon: 'tool', attrs: { 'data-tip': 'health', 'data-v': w.car } }) + '</div>' : '') + '</div>';
     }
+    /* Car order: each car has a place number to pick and a handle to drag; Save keeps it for everyone */
+    function carOrderDialog() {
+      var edit = clOrderCanEdit();
+      var ids = clSortCars(d.cars.filter(function (c) { return c.fleet !== 'Sold' || clOrderIds().indexOf(c.id) >= 0; })).map(function (c) { return c.id; });
+      var rows = function () {
+        return '<ol class="cl-ol">' + ids.map(function (id, k) {
+          var c = carById(id);
+          return '<li class="cl-or" data-id="' + esc(id) + '">' + (edit ? '<span class="cl-grip" title="Drag to move">' + i('grip-vertical') + '</span>' : '') +
+            carsThumb(c, 'cl-ph') + '<span class="cl-ci"><b>' + esc(c.plate) + '</b><span>' + esc(carName(c)) + (c.fleet && c.fleet !== 'Active' ? ' · ' + esc(c.fleet) : '') + '</span></span>' +
+            (edit ? '<select class="cl-ono" aria-label="Place of ' + esc(c.plate) + '">' + ids.map(function (x, j) { return '<option value="' + j + '"' + (j === k ? ' selected' : '') + '>' + (j + 1) + '</option>'; }).join('') + '</select>' : '<b class="cl-onum">' + (k + 1) + '</b>') + '</li>';
+        }).join('') + '</ol>';
+      };
+      var dl = UI.dialog({ title: 'Car order', text: edit ? 'Pick a number for a car, or drag it by the handle. The calendar shows the cars in this order for everyone.' : 'The calendar shows the cars in this order. Only the owner or a manager can change it.', width: 'md', body: rows(),
+        buttons: edit ? [{ label: 'A to Z by plate', kind: 'g', close: false, onClick: function (dl2) { ids.sort(function (a, b) { return String(carById(a).plate).localeCompare(String(carById(b).plate)); }); dl2.body.innerHTML = rows(); return false; } },
+          { label: 'Cancel', kind: 'g' },
+          { label: 'Save order', icon: 'check', onClick: function () {
+            return clOrderSave(ids.slice()).then(function () { UI.toast('Car order saved', { tone: 'success' }); draw(); return true; }, function (err) { UI.toast('Could not save the car order: ' + ((err && err.message) || err), { tone: 'warn' }); return false; });
+          } }] : [{ label: 'Close', kind: 'g' }] });
+      if (!edit) return;
+      var bd = dl.body;
+      bd.addEventListener('change', function (e) {
+        var sl = e.target.closest('.cl-ono'); if (!sl) return;
+        var id = sl.closest('.cl-or').getAttribute('data-id'); ids.splice(ids.indexOf(id), 1); ids.splice(+sl.value, 0, id); bd.innerHTML = rows();
+        var row = bd.querySelector('[data-id="' + id + '"]'); if (row) { row.classList.add('hit'); row.scrollIntoView({ block: 'nearest' }); }
+      });
+      bd.addEventListener('pointerdown', function (e) {
+        var g = e.target.closest('.cl-grip'); if (!g) return;
+        e.preventDefault();
+        var row = g.closest('.cl-or'), ol = row.parentNode, y0 = e.clientY;
+        row.classList.add('drag'); try { g.setPointerCapture(e.pointerId); } catch (x) {}
+        var move = function (ev) {
+          row.style.transform = 'translateY(' + (ev.clientY - y0) + 'px)';
+          var mid = row.getBoundingClientRect().top + row.offsetHeight / 2, others = [].slice.call(ol.children).filter(function (x) { return x !== row; });
+          var at = others.findIndex(function (x) { var rc = x.getBoundingClientRect(); return rc.top + rc.height / 2 > mid; }); if (at < 0) at = others.length;
+          var target = others[at] || null;
+          if (row.nextElementSibling !== target) { var before = row.offsetTop; ol.insertBefore(row, target); y0 += row.offsetTop - before; row.style.transform = 'translateY(' + (ev.clientY - y0) + 'px)'; }
+          var br = bd.getBoundingClientRect(); if (ev.clientY < br.top + 40) bd.scrollTop -= 10; else if (ev.clientY > br.bottom - 40) bd.scrollTop += 10;
+        };
+        var up = function () {
+          g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+          ids = [].slice.call(ol.children).map(function (x) { return x.getAttribute('data-id'); }); var sc = bd.scrollTop; bd.innerHTML = rows(); bd.scrollTop = sc;
+        };
+        g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+      });
+    }
     var tipPop = null;
     function tip(ev, el, html) {
       tipPop = UI.popover(pointAnchor(ev, el), html, { width: 300, align: 'start', cls: 'cl-pop' });
@@ -170,7 +275,7 @@ PAGES['calendar'] = {
       if (ev.target.closest('.cl-ev') || !ctx.can('bookings.create')) return;
       var c = carById(el.getAttribute('data-row')); if (!c) return;
       if (c.fleet && c.fleet !== 'Active') { UI.toast(c.plate + ' is marked ' + c.fleet + ', so it cannot be booked.', { tone: 'warn' }); return; }
-      var r = clRange(st.view, st.date), rc = el.getBoundingClientRect(), fr = Math.max(0, Math.min(.9999, (ev.clientX - rc.left) / rc.width)), at = new Date(+r.from + fr * (r.to - r.from)), s;
+      var r = curRange(), rc = el.getBoundingClientRect(), fr = Math.max(0, Math.min(.9999, (ev.clientX - rc.left) / rc.width)), at = new Date(+r.from + fr * (r.to - r.from)), s;
       if (r.unit === 'hour') { s = new Date(at.getFullYear(), at.getMonth(), at.getDate(), at.getHours(), 0); } else { s = clDay(at); s.setHours(10, 0, 0, 0); }
       /* never start a booking in the past: a past day says so; today starts at the next full hour */
       var now = NOW(), nextH = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 0);
@@ -184,10 +289,15 @@ PAGES['calendar'] = {
     var openCar = function (el) { ctx.api.openCar(el.getAttribute('data-car')); };
     UI.on(body, 'click', '.cl-car', function (ev, el) { openCar(el); });
     UI.on(body, 'keydown', '.cl-car', function (ev, el) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openCar(el); } });
-    UI.on(root, 'click', '[data-view]', function (ev, el) { st.view = el.getAttribute('data-view'); ctx.setParams({ view: st.view }); draw(); });
+    UI.on(root, 'click', '[data-view]', function (ev, el) { st.view = el.getAttribute('data-view'); if (st.view === 'timeline') { st.tlFrom = clAdd(st.date, -21); st.tlN = 84; } ctx.setParams({ view: st.view }); draw(); });
     UI.on(root, 'click', '[data-cl]', function (ev, el) {
       var a = el.getAttribute('data-cl'), r = clRange(st.view, st.date);
-      if (a === 'today') st.date = clDay(NOW());
+      if (a === 'order') { carOrderDialog(); return; }
+      if (st.view === 'timeline' && (a === 'prev' || a === 'next')) {
+        var w = body.querySelector('.cl-wrap'); if (w) { tlEdges(w, (a === 'prev' ? -7 : 7) * CL_TW); w = body.querySelector('.cl-wrap'); } if (w) { try { w.scrollBy({ left: (a === 'prev' ? -7 : 7) * CL_TW, behavior: 'smooth' }); } catch (e) { w.scrollLeft += (a === 'prev' ? -7 : 7) * CL_TW; } }
+        return;
+      }
+      if (a === 'today') { st.date = clDay(NOW()); st.tlFrom = clAdd(st.date, -21); st.tlN = 84; }
       else if (a === 'prev' || a === 'next') {
         var dir = a === 'prev' ? -1 : 1;
         st.date = r.month ? new Date(st.date.getFullYear(), st.date.getMonth() + dir, 1) : clAdd(st.date, dir * r.step);

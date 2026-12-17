@@ -111,3 +111,18 @@
 .pg-calendar .cl-lt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:92px}
 .pg-calendar .cl-lt b{color:var(--text);font-weight:600}
 .pg-calendar .cl-lt .chip{font-size:11.5px}
+/* Car order dialog */
+.cl-ol{list-style:none;margin:0;padding:0}
+.cl-or{display:flex;align-items:center;gap:12px;padding:8px 6px;border-top:1px solid var(--divider);background:var(--paper);position:relative}
+.cl-or:first-child{border-top:0}
+.cl-or .cl-ph{width:52px;flex:none;border-radius:5px;background:var(--hover)}
+.cl-or .cl-ci{flex:1;display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.cl-or .cl-ci b{font-size:14px;color:var(--text);letter-spacing:.04em}
+.cl-or .cl-ci span{font-size:12.5px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-grip{display:grid;place-items:center;width:28px;height:40px;flex:none;color:var(--text3);cursor:grab;touch-action:none;user-select:none}
+.cl-grip i{font-size:20px}
+.cl-ono{flex:none;width:72px;height:36px;border:1px solid var(--divider);border-radius:6px;background:var(--paper);color:var(--text);font:inherit;font-size:14px;font-weight:600;padding:0 8px}
+.cl-onum{width:40px;text-align:center;color:var(--text2)}
+.cl-or.drag{z-index:5;box-shadow:0 8px 24px rgba(15,20,30,.18);border-radius:8px;cursor:grabbing}
+.cl-or.hit{animation:clHit 1.2s ease}
+@keyframes clHit{from{background:rgb(var(--primary-rgb) / .14)}to{background:var(--paper)}}

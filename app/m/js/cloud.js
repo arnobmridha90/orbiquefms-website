@@ -166,6 +166,9 @@ var FMS_CLOUD = (function () {
       COLLS.forEach(function (c) { d[c] = []; snap[c] = {}; });
       res[0].forEach(function (row) { if (row.deleted || !d[row.coll]) return; d[row.coll].push(row.data); snap[row.coll][row.id] = JSON.stringify(row.data); });
       res[1].forEach(function (b) { blobSnap[b.key] = JSON.stringify(b.data.v); if (b.key === 'settings') d.settings = b.data.v || {}; else if (b.key === 'assistant') d.assistant = b.data.v; else if (b.key.indexOf('prefs:') === 0) d.prefsBy[b.key.slice(6)] = b.data.v; });
+      /* the company's car order (calendar rows): readable by everyone, changed by the owner or a manager */
+      var co0 = res[1].filter(function (b) { return b.key === 'carOrder'; })[0];
+      window.FMS_CAR_ORDER = { ids: co0 && Array.isArray(co0.data.v) ? co0.data.v : [], canEdit: w.role === 'owner' || w.role === 'manager', save: saveCarOrderCloud };
       sortLists(d);
       var org = res[2].data || {}, idt = Object.assign({}, org.identity || w.identity || {});
       d.nextNo = org.next_no || 1;
@@ -452,10 +455,21 @@ var FMS_CLOUD = (function () {
     try { localStorage.setItem('fms.syncSeen', JSON.stringify(seen)); } catch (x) {}
   }
 
+  function saveCarOrderCloud(ids) {
+    if (!ws || (ws.role !== 'owner' && ws.role !== 'manager')) return Promise.reject(new Error('only the owner or a manager can change it'));
+    return sb.from('blobs').upsert({ org_id: ws.id, key: 'carOrder', data: { v: ids } }).then(function (r) {
+      if (r.error) throw r.error;
+      blobSnap.carOrder = JSON.stringify(ids); window.FMS_CAR_ORDER.ids = ids; return true;
+    });
+  }
   /* ---------- other phones' changes ---------- */
   function subscribe(org) {
     sb.channel('blobs-' + org).on('postgres_changes', { event: '*', schema: 'public', table: 'blobs', filter: 'org_id=eq.' + org }, function (m) {
       if (m.new && m.new.key === 'syncProblems') syncProblems((m.new.data || {}).v);
+      if (m.new && m.new.key === 'carOrder' && window.FMS_CAR_ORDER && Array.isArray((m.new.data || {}).v)) {
+        FMS_CAR_ORDER.ids = m.new.data.v;
+        if (typeof route === 'function' && route().name === 'calendar' && typeof calDraw === 'function') { var w0 = document.getElementById('calwrap'), x0 = w0 ? w0.scrollLeft : 0; calDraw(); if (w0) w0.scrollLeft = x0; }
+      }
     }).subscribe();
     sb.channel('org-' + org).on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: 'org_id=eq.' + org }, function (m) {
       var row = m.new; if (!row || !row.coll || !S[row.coll]) return;

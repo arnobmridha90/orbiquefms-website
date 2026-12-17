@@ -1112,6 +1112,12 @@
     var B = makeBrand(org, colls, blobs, ws);
     var d = convert(B, colls, blobs);
     B.data = d; B.custom = true;
+    /* the company's car order on the calendar (blob 'carOrder'): everyone sees it, the owner or a manager changes it */
+    window.FMS_CAR_ORDER = { ids: (function (x) { x = x && !Array.isArray(x) ? x.v : x; return Array.isArray(x) ? x : []; })(blobs.carOrder), canEdit: ['owner', 'manager'].indexOf(B.memberRole) >= 0,
+      save: function (ids) {
+        if (['owner', 'manager'].indexOf(B.memberRole) < 0) return Promise.reject(new Error('only the owner or a manager can change it'));
+        return sb.from('blobs').upsert({ org_id: org.id, key: 'carOrder', data: { v: ids } }).then(function (r) { if (r.error) throw r.error; blobs.carOrder = { v: ids }; window.FMS_CAR_ORDER.ids = ids; return true; });
+      } };
     /* Settings > Brand colours: the owner's logo and colours are kept on the company (orgs.identity), so the phone app, the
        computer app, invoices, receipts and the website all use them. The logo goes to the company's private files. */
     var brandBusy = Promise.resolve();
