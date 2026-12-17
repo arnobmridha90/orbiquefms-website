@@ -2,7 +2,7 @@
    Page: Calendar (#page=calendar)   Owner: builder 3
    A fleet timeline: one row per car, bookings as coloured bars across days, workshop time as striped bars.
    Address: #page=calendar&view=timeline|month|week|day|list&date=2026-10-19&q=plate
-   Cars that are Not in use or Sold are left off unless a booking in the dates is on them. Clicking an empty day on a car's
+   Cars that are Not in use or Sold are left off unless a booking in the dates is on them. Double-clicking an empty day on a car's
    row starts a New Booking for that car and day at 10:00 AM. A plate box filters the rows. The list opens at today.
    Timeline scrolls left and right without end: days are added as you near either edge (the far side is let go once the
    strip is long). The car rows follow the company's car order (Car order: pick a number or drag a row), saved for everyone.
@@ -54,7 +54,27 @@ function clSortCars(list) {
    same colour; a long bar that starts before the dates in view slides its name into view (clStick, on scroll) */
 function clFitLabels(wrap) {
   if (!wrap) return;
-  [].forEach.call(wrap.querySelectorAll('.cl-ev'), function (b) { if (b.scrollWidth > b.clientWidth + 1 && b.clientWidth < 170) b.classList.add('narrow'); });
+  [].forEach.call(wrap.querySelectorAll('.cl-track'), function (t) {
+    var bars = [].slice.call(t.querySelectorAll('.cl-ev'));
+    bars.forEach(function (b) {
+      if (!(b.scrollWidth > b.clientWidth + 1 && b.clientWidth < 170)) return;
+      /* the pill may only run into empty space: stop it before the next bar in the same lane (or the row's end) */
+      var L = b.offsetLeft, R = L + b.offsetWidth, T = b.offsetTop, B = T + b.offsetHeight, stop = t.scrollWidth;
+      bars.forEach(function (o) {
+        if (o === b) return;
+        var oT = o.offsetTop, oB = oT + o.offsetHeight;
+        if (oB <= T || oT >= B) return;
+        if (o.offsetLeft >= R - 1 && o.offsetLeft < stop) stop = o.offsetLeft;
+      });
+      var et = b.querySelector('.cl-et');
+      var room = stop - L - (et ? et.offsetLeft : 8) - 3;
+      if (L + (et ? et.offsetLeft : 8) + room <= R + 6) return;
+      b.classList.add('narrow');
+      if (et) et.style.maxWidth = room + 'px';
+      var nm = b.querySelector('.cl-et b');
+      if (nm && !b.title) b.title = nm.textContent;
+    });
+  });
 }
 function clStick(wrap) {
   if (!wrap) return;
@@ -85,7 +105,7 @@ PAGES['calendar'] = {
       '<div class="card cl-card"><div class="cl-bar"><div class="cl-nav">' + UI.iconBtn('chevron-left', 'Previous', { attrs: { 'data-cl': 'prev' } }) + UI.iconBtn('chevron-right', 'Next', { attrs: { 'data-cl': 'next' } }) +
       UI.btn('Today', { kind: 'tonal', size: 'sm', attrs: { 'data-cl': 'today' } }) + '<h2 class="cl-label" id="cl-label"></h2></div>' +
       '<div class="cl-right"><div class="cl-q">' + UI.input({ key: 'clq', icon: 'search', placeholder: 'Find a plate', value: st.q, type: 'search', attrs: { 'aria-label': 'Find a car by its plate', autocomplete: 'off' } }) + '</div><span class="cl-count" id="cl-count"></span><div class="cl-views" role="tablist" aria-label="View">' + CL_VIEWS.map(function (v) { return '<button type="button" role="tab" data-view="' + v[0] + '" aria-selected="' + (st.view === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div></div></div>' +
-      '<div class="cl-legend">' + Object.keys(CL_TONES).map(function (k) { return '<span><i class="cl-sw ' + k + '"></i>' + CL_TONES[k][0] + '</span>'; }).join('') + '<span><i class="cl-sw shop"></i>Workshop</span>' + (ctx.can('bookings.create') ? '<span class="cl-hint">' + i('hand-click') + 'Click an empty day on a car to book it</span>' : '') + '</div>' +
+      '<div class="cl-legend">' + Object.keys(CL_TONES).map(function (k) { return '<span><i class="cl-sw ' + k + '"></i>' + CL_TONES[k][0] + '</span>'; }).join('') + '<span><i class="cl-sw shop"></i>Workshop</span>' + (ctx.can('bookings.create') ? '<span class="cl-hint">' + i('hand-click') + 'Double-click an empty day on a car to book it</span>' : '') + '</div>' +
       '<div id="cl-body"></div></div>';
     var body = root.querySelector('#cl-body');
 
@@ -288,6 +308,8 @@ PAGES['calendar'] = {
     UI.on(body, 'click', '[data-bk]', function (ev, el) { var x = findBooking(el.getAttribute('data-bk')); if (x) tip(ev, el, bookingCard(x)); });
     UI.on(body, 'click', '[data-shop]', function (ev, el) { var w = byId(d.downtime, el.getAttribute('data-shop')); if (w) tip(ev, el, shopCard(w)); });
     /* an empty day (or hour) on a car's row starts a New Booking for that car, at 10:00 AM that day */
+    /* Arnob 17 Dec: only a double click (or double tap) on an empty day starts a booking, like bookings open */
+    var clTap = { k: null, t: 0 };
     UI.on(body, 'click', '.cl-track', function (ev, el) {
       if (ev.target.closest('.cl-ev') || !ctx.can('bookings.create')) return;
       var c = carById(el.getAttribute('data-row')); if (!c) return;
@@ -297,6 +319,13 @@ PAGES['calendar'] = {
       /* never start a booking in the past: a past day says so; today starts at the next full hour */
       var now = NOW(), nextH = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 0);
       if ((r.unit === 'hour' ? new Date(s.getTime() + 36e5) : new Date(clDay(s).getTime() + DAY)) <= now) { UI.toast((r.unit === 'hour' ? 'That time' : 'That day') + ' has passed, so a booking cannot start then. Use New Booking for a late entry.', { tone: 'warn' }); return; }
+      var tapKey = c.id + '|' + s.getTime(), tNow = Date.now();
+      if (!(clTap.k === tapKey && tNow - clTap.t < 500)) {
+        clTap = { k: tapKey, t: tNow };
+        try { if (!sessionStorage.getItem('fms.web.calTapHint')) { sessionStorage.setItem('fms.web.calTapHint', '1'); UI.toast('Double-click an empty day to start a booking.'); } } catch (x) {}
+        return;
+      }
+      clTap = { k: null, t: 0 };
       if (s < nextH) s = nextH;
       var e = new Date(s.getTime() + DAY), bz = busy(c, s, e);
       if (!bz.free) { UI.toast(c.plate + ' is not free then: ' + (bz.kind === 'booking' ? 'booked on ' + bz.booking.code + ' until ' + UI.fmt.dt(bz.booking.end) : bz.reason) + '.', { tone: 'warn', ms: 5000 }); return; }

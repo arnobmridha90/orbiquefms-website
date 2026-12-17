@@ -1,6 +1,6 @@
 /* ---------------- CALENDAR (M1 builder owns this file) ----------------
    #calendar?d=YYYY-MM-DD : one row per car, days across. Bars are bookings coloured by status, striped bars are workshop time.
-   Tap a bar to open the booking, tap an empty day to start a booking for that car at 10:00.
+   Tap a bar to open the booking, double-tap an empty day to start a booking for that car at 10:00 (Arnob 17 Dec).
    The days scroll left and right without end: more days are added as you near either edge (the oldest far side is let go
    so the page stays light). The arrows move a week, Today comes back, the date box jumps to any day.
    The car rows follow the company's car order (Car order: pick a number or drag a row), saved for everyone. */
@@ -119,19 +119,22 @@ function calGrid(s, e, N) {
     for (var i = 0; i < N; i++) {
       var d = calDay(s, i), past = d.getTime() < today, wk = d.getDay() === 0 || d.getDay() === 6, st = new Date(d); st.setHours(10, 0, 0, 0); if (d.getTime() === today && st.getTime() < Date.now()) { st = new Date(); st.setHours(st.getHours() + 1, 0, 0, 0); } /* today after 10 am: the next full hour */
       cells += '<button type="button" class="cal-cell' + (wk ? ' wk' : '') + (d.getTime() === today ? ' today' : '') + '" style="left:' + i * CAL_W + 'px;width:' + CAL_W + 'px"' +
-        (past || c.status !== 'active' ? ' disabled aria-hidden="true" tabindex="-1"' : ' aria-label="New booking for ' + esc(c.plate) + ' on ' + dLong(d) + '" onclick="location.hash=\'' + hashWith('new', { car: c.id, start: st.toISOString() }) + '\'"') + '></button>';
+        (past || c.status !== 'active' ? ' disabled aria-hidden="true" tabindex="-1"' : ' aria-label="New booking for ' + esc(c.plate) + ' on ' + dLong(d) + '" onclick="calCellTap(this,\'' + hashWith('new', { car: c.id, start: st.toISOString() }) + '\')"') + '></button>';
     }
     var px = function (t) { return Math.max(0, Math.min(N * CAL_W, (t - S0) / DAY * CAL_W)); };
     var bars = dts.map(function (d) {
       var a = px(new Date(d.from).getTime()), z = px(d.to ? new Date(d.to).getTime() : E0);
       return '<div class="cal-bar ws" style="left:' + a + 'px;width:' + Math.max(8, z - a - 2) + 'px" title="' + esc(d.reason || 'Workshop') + '"><span>' + esc(d.reason || 'Workshop') + '</span></div>';
-    }).join('') + bks.map(function (b) {
+    }).join('');
+    /* a short bar's name may run past it only into empty space: up to the next bar on the row */
+    var starts = dts.map(function (d) { return px(new Date(d.from).getTime()); }).concat(bks.map(function (b) { return px(new Date(b.start).getTime()); }));
+    bars += bks.map(function (b) {
       var a = px(new Date(b.start).getTime()), z = px(new Date(b.end).getTime()), w = Math.max(10, z - a - 2), late = isLate(b), tone = late ? 'red' : BK_TONE[b.bookingStatus] || 'grey';
       var cu = cust(b.cust), len = calLen(b.start, b.end);
       /* the tap area is at least 40 px wide, centred on the bar and kept inside the row */
       var hw = Math.max(40, w), hl = Math.max(0, Math.min(N * CAL_W - hw, a - (hw - w) / 2));
       return '<button type="button" class="cal-hit" style="left:' + hl + 'px;width:' + hw + 'px" onclick="location.hash=\'#booking/' + b.id + '\'" aria-label="' + esc(b.code + ', ' + cu.name + ', ' + liveStatus(b) + ', ' + durationText(b.start, b.end)) + '">' +
-        '<span class="cal-bar tone-' + tone + (w < 100 ? ' narrow' : ' long') + (late ? ' late' : '') + (b.bookingStatus === 'Completed' ? ' done' : '') + (new Date(b.start).getTime() < S0 ? ' cut-l' : '') + (new Date(b.end).getTime() > E0 ? ' cut-r' : '') + '" style="left:' + (a - hl) + 'px;width:' + w + 'px"><span>' + esc(firstName(cu.name)) + ' · ' + len + '</span></span></button>';
+        '<span class="cal-bar tone-' + tone + (w < 100 ? ' narrow' : ' long') + (late ? ' late' : '') + (b.bookingStatus === 'Completed' ? ' done' : '') + (new Date(b.start).getTime() < S0 ? ' cut-l' : '') + (new Date(b.end).getTime() > E0 ? ' cut-r' : '') + '" style="left:' + (a - hl) + 'px;width:' + w + 'px"><span' + (w < 100 ? ' style="max-width:' + Math.max(w - 8, starts.reduce(function (m, x) { return x > a + 1 && x < m ? x : m; }, N * CAL_W) - a - 8) + 'px"' : '') + '>' + esc(firstName(cu.name)) + ' · ' + len + '</span></span></button>';
     }).join('');
     rows += '<div class="cal-row"><a class="cal-car" href="#car/' + c.id + '"><span class="cal-pic">' + carPic(c) + '</span><b>' + esc(c.plate) + '</b><small>' + esc(c.model) + (c.status !== 'active' ? ' · ' + (c.status === 'sold' ? 'Sold' : 'Not in use') : '') + '</small></a><div class="cal-track" style="width:' + N * CAL_W + 'px">' + cells + bars + '</div></div>';
   });
@@ -200,4 +203,14 @@ function carOrderSheet() {
         function (err) { b.disabled = false; say('Could not save the car order: ' + ((err && err.message) || err)); });
     };
   });
+}
+
+/* Arnob 17 Dec: an empty day starts a New booking only on a double tap, like bookings in the list. The first tap marks the day. */
+var _calTap = { el: null, t: 0 };
+function calCellTap(el, hash) {
+  var now = Date.now();
+  if (_calTap.el === el && now - _calTap.t < 500) { _calTap = { el: null, t: 0 }; location.hash = hash; return; }
+  [].forEach.call(document.querySelectorAll('.cal-cell.tap1'), function (x) { x.classList.remove('tap1'); });
+  el.classList.add('tap1'); _calTap = { el: el, t: now };
+  try { if (!sessionStorage.getItem('fms.calTapHint')) { sessionStorage.setItem('fms.calTapHint', '1'); say('Double-tap an empty day to start a booking'); } } catch (x) {}
 }
