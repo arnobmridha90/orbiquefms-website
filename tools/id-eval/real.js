@@ -1,12 +1,13 @@
 // Real-photo test of the ID reader: per-photo results, matching against the company customers. See README "Real photos".
-// WWW=<www> KNOWN=<known.json> [PAR=3] [NEW=1 (each person left out of the customers: must match nobody)] [OPT=json] node real.js <set> [kind] [limit] [out.json]
+// WWW=<www> KNOWN=<known.json> [PAR=3] [NEW=1 (each person left out: must match nobody)] [LOG=results.jsonl (saves each, resumes)] node real.js <set> [kind] [limit] [out.json]
 const { chromium } = require('playwright');
 const fs = require('fs');
 const set = process.argv[2], only = process.argv[3] || '', lim = +process.argv[4] || 9999, outF = process.argv[5] || 'res.json';
 const norm = s => String(s || '').toUpperCase().replace(/\b(BINTI|BINTE|BIN|BT|B|A\/L|A\/P|AL|AP|ANAK)\b/g, ' ').replace(/[^A-Z]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
 const dig = s => String(s || '').replace(/\D/g, '');
 (async () => {
-  const cases = JSON.parse(fs.readFileSync(`${process.env.WWW}/${set}/cases.json`)).filter(c => !only || c.kind === only).slice(0, lim);
+  const done = new Set(process.env.LOG && fs.existsSync(process.env.LOG) ? fs.readFileSync(process.env.LOG, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l).file) : []);
+  const cases = JSON.parse(fs.readFileSync(`${process.env.WWW}/${set}/cases.json`)).filter(c => !only || c.kind === only).filter(c => !done.has(c.file)).slice(0, lim);
   const known = JSON.parse(fs.readFileSync(process.env.KNOWN, 'utf8'));
   const N = +process.env.PAR || 1;
   const b = await chromium.launch();
@@ -23,7 +24,7 @@ const dig = s => String(s || '').replace(/\D/g, '');
         name: norm(f.name) === norm(c.name), gotName: f.nameRead || f.name || '', err: r.err };
       if (c.kind === 'passport') { o.num = !!c.passport && (f.passport || '') === c.passport; o.gotNum = f.passport; }
       else if (dig(c.ic).length === 12) { o.num = dig(f.ic) === dig(c.ic); o.gotNum = f.ic; }
-      res.push(o);
+      res.push(o); if (process.env.LOG) fs.appendFileSync(process.env.LOG, JSON.stringify(o) + '\n');
     }
     await p.close();
   }

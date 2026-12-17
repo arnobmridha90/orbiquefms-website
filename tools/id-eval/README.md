@@ -73,3 +73,21 @@ Tried next: PaddleOCR models (PP-OCRv3, Apache-2.0) through RapidOCR on the same
 text for 45 of 50 IC photos (Tesseract: 16-23), the full name for 38/50 IC, 44/50 passports, 42/50 licences, about 0.7-1.5 s a
 photo on the server's processor; matching on that text alone found the right customer for 47/50 IC, 40/50 passports, 34/50
 licences, 0 wrong. Running it in the browser needs onnxruntime-web (MIT) and ~13 MB of models.
+
+### PaddleOCR first (17 Dec 2026, evening)
+
+`app/m/js/paddle.js` runs PaddleOCR (PP-OCRv3 text finder + reader + 0/180 checker, Apache-2.0) with onnxruntime-web (MIT), all from
+`app/m/js/vendor/paddle/` (~24 MB, loaded on first use, warmed when the ID frame opens). `IdRead.read` reads the whole picture with it
+first (it finds the writing itself, small or turned; a card on its side is turned once), looks for the customer in that text, and only
+when that is not enough goes on to the Tesseract steps above. No OpenCV.
+
+| Right customer (real photos as sent) | Tesseract only (morning) | Tesseract tuned (live 17 Dec) | PaddleOCR first: same 150 | PaddleOCR first: 300 new photos |
+|---|---|---|---|---|
+| IC | 38% | 70-82% | 96% | 99% |
+| Passport | 64% | 74% | 86% | 92% |
+| Licence | 36% | 72% | 90% | 81% |
+
+Wrong customer: 0 when each person is left out (`NEW=1`, after a fix: a name-only match is dropped when the card's checked number is
+another one). In the 300-photo run 2 "wrong" picks were right readings of the wrong upload (another customer's passport saved on the
+booking, a rental agreement naming the company's owner). Practice cards: 100%, now 1.6-2.2 s a card (PaddleOCR) instead of 0.4-0.9 s;
+real uncropped photos ~2 s IC, ~4 s licence, ~9 s passport (with three tests at once on a 4-core server).
