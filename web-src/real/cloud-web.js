@@ -396,7 +396,9 @@
       return { n: b.no, code: b.code, car: car, cust: cust, start: s, end: e, days: days, rent: rent, dep: dep, deliv: deliv, ret: ret, dmg: dmg, disc: disc, others: others,
         payable: rent + deliv + ret + dmg + others - disc + dep, received: received, status: b.bookingStatus || 'Pending', pay: PAY_FIX[String(b.paymentStatus || '').toLowerCase()] || '',
         agent: '', pickup: locName(b.pickLoc), drop: locName(b.retLoc), created: DT(b.created), inspected: !!(ins.agent || ins.customer), id: b.code, formId: b.formId || '', agentToken: b.agentToken || '',
-        hourly: hourly, rate: daily, pkg: b.cover ? b.cover.packageId || null : null, pkgName: b.cover ? b.cover.name || '' : '', method: b.method || '', startPlace: b.pickKind === 'place' ? b.pickLoc : null, endPlace: b.retKind === 'place' ? b.retLoc : null,
+        hourly: hourly, rate: daily, pkg: b.cover ? b.cover.packageId || null : null, pkgName: b.cover ? b.cover.name || '' : '',
+        /* a cover set by hand (no package): the booking opens with it, so it is not lost on the next save */
+        cov: b.cover && !b.cover.packageId ? { name: b.cover.name || '', daily: +b.cover.daily || 0, max: +b.cover.max || 0 } : null, method: b.method || '', startPlace: b.pickKind === 'place' ? b.pickLoc : null, endPlace: b.retKind === 'place' ? b.retLoc : null,
         startOpt: startOpt, endOpt: endOpt, delNote: b.deliveryNote || b.pickNote || '', retNote: b.retNote || '', signature: b.authoritySignature || null, filledByAdmin: b.source === 'Staff',
         submitted: !!b.submitted, submittedAt: DT(b.submittedAt), ip: '', updated: DT(b.updated || b.created), agentIds: (b.assigned || []).filter(function (a) { return staffBy[a]; }),
         docs: { icFront: fileObj(docs.icFront), icBack: fileObj(docs.icBack), dl: fileObj(docs.licence), poa: fileObj(docs.poa), other: (docs.other || []).map(function (x) { return fileObj(x); })[0] || null, others: (docs.other || []).map(function (x) { return fileObj(x); }) },
@@ -887,6 +889,9 @@
       o.locations = shown.concat(hidden);
       return o;
     }
+    /* the customer's booking-form link and the agent's handover link: made once with the booking and never changed after,
+       so a link already sent keeps working whatever is changed later (the page shows the latest details on refresh) */
+    function linkId(n) { var a = new Uint8Array(n), c = 'abcdefghijkmnopqrstuvwxyz23456789', o = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) o += c[a[i] % c.length]; return o; }
     function flush() {
       timer = null;
       if (busy) { again = true; return; }
@@ -905,7 +910,7 @@
           var id = idOfCode(x.code), old = id ? RAW.bookings[id] : null, r = old ? cp(old) : null;
           if (!r) {
             id = 'bw' + Date.now().toString(36) + Math.floor(Math.random() * 1e3);
-            r = { id: id, no: x.n, code: x.code, created: isoMY(x.created || new Date()), source: 'Staff', createdBy: meName(), formId: null, agentToken: null, log: [], payments: [], assigned: [], summonsIds: [],
+            r = { id: id, no: x.n, code: x.code, created: isoMY(x.created || new Date()), source: 'Staff', createdBy: meName(), formId: x.formId || linkId(16), agentToken: x.agentToken || linkId(24), log: [], payments: [], assigned: [], summonsIds: [],
               placeUnknown: false, submitted: !!x.submitted, submittedAt: isoMY(x.submittedAt), bookingStatus: 'Pending', paymentStatus: '', rates: {}, cover: null, isNew: true };
           }
           if (was !== vb) applyBooking(x, r, was ? JSON.parse(was) : null);

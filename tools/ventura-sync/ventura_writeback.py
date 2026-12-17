@@ -345,9 +345,10 @@ class WriteBack:
             # the FMS record takes Ventura's number at once (booking numbers are unique in a company),
             # and Ventura's form id and agent token when it chose its own, so every link FMS sends opens on the website
             upd = {**b, 'no': vid, 'code': made.get('booking_code') or b.get('code')}
-            if made.get('form_id'):
+            # FMS's own links never change once made (customers may already have them); only a booking without one takes Ventura's
+            if made.get('form_id') and not b.get('formId'):
                 upd['formId'] = made['form_id']
-            if made.get('inspection_agent_token'):
+            if made.get('inspection_agent_token') and not b.get('agentToken'):
                 upd['agentToken'] = made['inspection_agent_token']
             self.fms.patch_record('bookings', b['id'], upd)
             self.st.setdefault('formIdSet', []).append(b['id'])

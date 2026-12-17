@@ -42,7 +42,7 @@
 
   function api(body) {
     body.slug = SLUG; body.kind = KIND; body.key = KEY;
-    return fetch(CFG.url + '/functions/v1/book', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.key, Authorization: 'Bearer ' + CFG.key }, body: JSON.stringify(body) })
+    return fetch(CFG.url + '/functions/v1/book', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', apikey: CFG.key, Authorization: 'Bearer ' + CFG.key }, CFG.region ? { 'x-region': CFG.region } : {}), body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong. Please try again.'); return j; }); },
         function () { throw new Error('No internet connection. Check it and try again.'); });
   }
@@ -173,13 +173,23 @@
     if (mo.delivery) rows.push(['Delivery', mo.delivery]); if (mo['return']) rows.push(['Return', mo['return']]); if (mo.others) rows.push(['Other charges', mo.others]);
     return rows;
   }
+  /* the booking changed after the customer signed: show what changed, then the usual steps sign it again */
+  function resignNote() {
+    var r = D.booking.resign; if (!r) return '';
+    var b = D.booking, c = D.car, w = r.was || {}, rows = [];
+    if (r.changed.indexOf('dates') >= 0) rows.push(['Dates', dShort(w.start) + ' ' + tm(w.start) + ' to ' + dShort(w.end) + ' ' + tm(w.end), dShort(b.start) + ' ' + tm(b.start) + ' to ' + dShort(b.end) + ' ' + tm(b.end)]);
+    if (r.changed.indexOf('car') >= 0) rows.push(['Car', [w.carName, w.plate].filter(Boolean).join(' · ') || 'Another car', [c.name, c.plate].filter(Boolean).join(' · ')]);
+    if (r.changed.indexOf('price') >= 0 && w.payable != null) rows.push(['Total', rm(w.payable), rm(b.money.payable)]);
+    return '<div class="bk-resign" role="status"><b>Your booking was changed after you signed</b><p>Please check the new details below and sign again. Your earlier signature is kept on file.</p>' +
+      rows.map(function (x) { return '<div class="r"><span>' + esc(x[0]) + '</span><s>' + esc(x[1]) + '</s><b>' + esc(x[2]) + '</b></div>'; }).join('') + '</div>';
+  }
   function formScreen() {
     var b = D.booking, c = D.car, sc = S.screen, mo = b.money;
     if (b.cancelled) return '<div class="bk-center"><h1>This booking was cancelled</h1><p>Booking ' + esc(b.code) + ' is no longer active. Please contact ' + esc(D.company.name) + ' if this is a mistake.</p>' + waBtn('WhatsApp ' + (D.company.short || D.company.name), 'Hi, about booking ' + b.code) + '</div>';
     if (b.submitted && sc < 6) sc = S.screen = 6;
     if (sc === 0) {
       return '<div class="bf-scroll"><header class="bf-hd"><div>' + brand() + '<small>Booking ' + esc(b.code) + '</small></div></header>' +
-        '<div class="bf-pic">' + (c.image ? img(c.imageSm, c.image, c.name) : CAR) + '</div>' +
+        '<div class="bf-pic">' + (c.image ? '<img class="bg" src="' + esc(c.imageSm || c.image) + '" alt="" aria-hidden="true">' + img(c.imageSm, c.image, c.name) : CAR) + '</div>' + resignNote() +
         '<div style="display:flex;flex-direction:column;gap:6px;padding:20px 20px 0"><div class="bf-step">Step 1 of ' + STEPS + ' · Check your booking</div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h1 class="bf-h1">' + esc(c.name || 'Your car') + '</h1>' + (c.plate ? '<span class="bf-plate">' + esc(c.plate) + '</span>' : '') + '</div>' +
         '<div class="bf-chips">' + [c.color, c.seats ? c.seats + ' seats' : '', c.gear === 'Auto' ? 'Automatic' : c.gear === 'Manual' ? 'Manual' : '', c.year].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>' +
         '<div class="bf-dates"><div class="bf-date"><span>Pick-up</span><b>' + dShort(b.start) + '</b><small>' + tm(b.start) + (b.pickup ? ' · ' + esc(b.pickup) : '') + '</small></div><div class="bf-date"><span>Return</span><b>' + dShort(b.end) + '</b><small>' + tm(b.end) + (b.dropoff ? ' · ' + esc(b.dropoff) : '') + '</small></div></div>' +
@@ -274,7 +284,7 @@
     S.busy = true; S.err = ''; draw();
     api({ op: 'submit', agree: true, signature: S.sigMode === 'draw' ? S.sig : null, typed: S.sigMode === 'type' ? S.typed : '', docs: docs,
       details: { name: cu.name, phone: cu.phone, email: cu.email, address: cu.address, nationality: cu.nationality, ic: S.idType === 'ic' ? cu.ic : '', passport: S.idType === 'pp' ? (cu.passport || cu.ic) : '', licenceNo: cu.licenceNo, licenceExp: cu.licenceExp, emergency: cu.emergency } })
-      .then(function () { S.busy = false; D.booking.submitted = true; D.booking.submittedAt = new Date().toISOString(); S.screen = 6; draw(true); })
+      .then(function () { S.busy = false; D.booking.submitted = true; D.booking.resign = null; D.booking.submittedAt = new Date().toISOString(); S.screen = 6; draw(true); })
       .catch(function (e) { S.busy = false; S.err = e.message; draw(); });
   }
 
@@ -386,6 +396,7 @@
   }
   function pdfScreen() {
     var b = D.booking;
+    if (b.resign) return '<div class="bk-center">' + brand() + '<h1>Please sign again</h1><p>Booking ' + esc(b.code) + ' was changed after you signed. Check the new details and sign again, then you can download the new agreement.</p><a class="bf-p" style="text-decoration:none" href="' + esc(location.pathname.replace(/\/download\/?$/, '') + location.search) + '">Open the booking form</a></div>';
     if (!b.submitted) return '<div class="bk-center">' + brand() + '<h1>Not signed yet</h1><p>The agreement for booking ' + esc(b.code) + ' can be downloaded once the booking form is signed.</p><a class="bf-p" style="text-decoration:none" href="' + esc(location.pathname.replace(/\/download\/?$/, '') + location.search) + '">Open the booking form</a></div>';
     if (S.pdfErr) return '<div class="bk-center">' + brand() + '<h1>Could not make the PDF</h1><div class="bk-err">' + esc(S.pdfErr) + '</div><button type="button" class="bf-p" data-a="pdfagain">Try again</button></div>';
     if (!S.pdfUrl) return '<div class="bk-center">' + brand() + '<div class="bk-spin"></div><p>Preparing your agreement…</p></div>';
