@@ -1070,17 +1070,37 @@
     /* other people's changes (phones, the other system's sync): keep the records and redraw when nothing is half-typed */
     var SELF = {}, pending = false, rtimer = null;
     function keyOf(x) { return x && typeof x === 'object' ? (x.id != null ? 'i:' + x.id : x.code != null ? 'c:' + x.code : x.booking != null ? 'b:' + x.booking : null) : null; }
-    function keepSame(was, now) {
+    function keepSame(was, now, swap) {
       if (!Array.isArray(was) || !Array.isArray(now)) return now;
       var by = {}; was.forEach(function (x) { var k = keyOf(x); if (k) by[k] = x; });
       var out = now.map(function (x) {
         var k = keyOf(x), o = k && by[k]; if (!o || o === x) return x;
+        if (swap) swap.set(x, o);
         Object.keys(o).forEach(function (f) { if (!(f in x)) delete o[f]; });
         Object.keys(x).forEach(function (f) { o[f] = x[f]; });
         return o;
       });
       was.length = 0; out.forEach(function (x) { was.push(x); });
       return was;
+    }
+    /* records point at each other (a booking's car and customer, a payment's booking). After keepSame they still point at
+       the fresh copies, which no list holds any more, so a page that matches by object (the calendar's booking.car === car)
+       found nothing: the calendar went blank after anyone else's change. Point them back at the objects the lists keep. */
+    function relink(d, swap) {
+      if (!swap.size) return;
+      var fix = function (v) { return v && typeof v === 'object' && swap.has(v) ? swap.get(v) : v; };
+      Object.keys(d).forEach(function (k) {
+        if (k === 'company' || !Array.isArray(d[k])) return;
+        d[k].forEach(function (x) {
+          if (!x || typeof x !== 'object') return;
+          Object.keys(x).forEach(function (f) {
+            var v = x[f];
+            if (!v || typeof v !== 'object') return;
+            if (swap.has(v)) x[f] = swap.get(v);
+            else if (Array.isArray(v)) for (var n = 0; n < v.length; n++) v[n] = fix(v[n]);
+          });
+        });
+      });
     }
     function refresh() {
       if (busy || timer || (window.UI && UI.isDirty && UI.isDirty())) { rtimer = setTimeout(refresh, 4000); return; }
@@ -1095,7 +1115,9 @@
         if (busy || timer) { rtimer = setTimeout(refresh, 2000); pending = true; return; }
         quiet = true;
         /* keep the same objects: an open page or drawer holds on to them, and its next change must still be seen */
-        Object.keys(nd).forEach(function (k) { if (k !== 'company') d[k] = keepSame(d[k], nd[k]); });
+        var swap = new Map();
+        Object.keys(nd).forEach(function (k) { if (k !== 'company') d[k] = keepSame(d[k], nd[k], swap); });
+        relink(d, swap);
         takeSnap();
         emit('data', { coll: 'refresh', op: 'remote' });
         quiet = false;
