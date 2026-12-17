@@ -5972,7 +5972,7 @@ var IdRead = (function () {
     GRC: 'Greek', CZE: 'Czech', HUN: 'Hungarian', BGR: 'Bulgarian', SRB: 'Serbian', HRV: 'Croatian', ISR: 'Israeli', BTN: 'Bhutanese', TLS: 'Timorese', MNG: 'Mongolian', PNG: 'Papua New Guinean', FJI: 'Fijian' };
   var LABELS = 'MALAYSIA KAD PENGENALAN IDENTITY IDENTITI CARD MYKAD WARGANEGARA KEWARGANEGARAAN NATIONALITY LELAKI PEREMPUAN ISLAM BUDDHA KRISTIAN HINDU LESEN MEMANDU DRIVING LICENCE LICENSE KELAS CLASS TEMPOH VALIDITY ' +
     'NAMA NAME ALAMAT ADDRESS PASSPORT PASPORT REPUBLIC SURNAME GIVEN NAMES BIRTH EXPIRY ISSUE AUTHORITY PLACE DATE TARIKH LAHIR TAMAT JABATAN PENGANGKUTAN JALAN ROAD TRANSPORT DEPARTMENT HINGGA KENDERAAN ' +
-    'PENGENALAN SIGNATURE OBSERVATIONS HOLDER PEMEGANG JANTINA SEX TYPE JENIS CODE KOD PANGSAPURI KONDOMINIUM APARTMENT RESIDENSI TAMAN LORONG KAMPUNG PERSIARAN SEKSYEN';
+    'PENGENALAN SIGNATURE OBSERVATIONS HOLDER PEMEGANG JANTINA SEX TYPE JENIS CODE KOD PANGSAPURI KONDOMINIUM APARTMENT RESIDENSI TAMAN LORONG KAMPUNG PERSIARAN SEKSYEN BLOOD GROUP CATEGORY PERMIT INTERNATIONAL ISSUED VALID ONLY YEAR';
   var LABEL_WORDS = LABELS.split(' ');
   var NOT_NAME = /\b(MALAYSIA|KAD|PENGENALAN|IDENTITY|IDENTITI|CARD|MYKAD|WARGANEGARA|WARGA|LELAKI|PEREMPUAN|ISLAM|BUDDHA|KRISTIAN|HINDU|JALAN|JLN|TAMAN|TMN|LORONG|LRG|KAMPUNG|KG|PERSIARAN|LEBUH|BANDAR|NO|BLOK|LOT|APARTMENT|KUALA|LUMPUR|SELANGOR|JOHOR|PERAK|PAHANG|KEDAH|SABAH|SARAWAK|MELAKA|PENANG|PULAU|PINANG|NEGERI|SEMBILAN|TERENGGANU|KELANTAN|PERLIS|PUTRAJAYA|LABUAN|LESEN|MEMANDU|DRIVING|LICEN[CS]E|KELAS|CLASS|TEMPOH|VALIDITY|NAMA|NAME|ALAMAT|ADDRESS|NEGARA|KEWARGANEGARAAN|NATIONALITY|JPJ|PASSPORT|PASPORT|REPUBLIC|ROAD|TRANSPORT|DEPARTMENT|JABATAN|PENGANGKUTAN|GDL|PSV|CDL|TARIKH|DATE|SAH|HINGGA|KENDERAAN|SURNAME|GIVEN|OBSERVATIONS|PANGSAPURI|KONDOMINIUM|CONDOMINIUM|RESIDENSI|FLAT|BATU|SEKSYEN|PEKAN)\b/;
   function cleanLine(l) { return String(l || '').replace(/[|_~`"“”‘’]/g, ' ').replace(/\s+/g, ' ').trim(); }
@@ -6371,6 +6371,9 @@ var IdRead = (function () {
       tick(); tick(); ps.forEach(function (p) { all.push(p.text); });
       var f = {}, nm = { name: '', conf: 0 };
       ps.forEach(function (p) { var ls = linesOf(p), a = nameAfterLabel(ls); if (!a.name) { var at = -1; ls.forEach(function (l, k) { if (at < 0 && icFrom(l.text)) at = k; }); a = { name: '', conf: 0 }; if (at > 0) { var k0 = at - 1; while (k0 >= 0 && !nameLike(ls[k0].text)) k0--; var k1 = k0; while (k1 > 0 && at - k1 < 3 && nameLike(ls[k1 - 1].text)) k1--; if (k0 >= 0) a = nameFromLines(ls.slice(k1, k0 + 1)); } if (!a.name) a = nameFromLines(at >= 0 ? ls.slice(at + 1) : ls); a.conf -= 10; } if (a.name && (a.conf > nm.conf || nameToks(a.name).length > nameToks(nm.name).length && a.conf > nm.conf - 15)) nm = a; });
+      /* other countries' licences and international permits: "Surname RATHORE", "Name WAQAS YOUSUF" */
+      var lv = {}; ps.forEach(function (p) { var o = labelValues(linesOf(p)); Object.keys(o).forEach(function (k) { if (!lv[k] || o[k].length > lv[k].length) lv[k] = o[k]; }); });
+      if (lv.sur || lv.giv) { var ln2 = title(fixName([lv.giv, lv.sur].filter(Boolean).join(' '))); if (!nm.name || nameToks(ln2).length >= nameToks(nm.name).length) nm = { name: ln2, conf: 80 }; }
       f.name = nm.name;
       var text = ps.map(function (p) { return p.text; }).join('\n').toUpperCase();
       f.ic = icFrom(text);
@@ -6379,10 +6382,30 @@ var IdRead = (function () {
       if (ds.length) f.licenceExp = ds[ds.length - 1];
       var lm = text.match(/\b(?:NO\.?\s*LESEN|LICEN[CS]E\s*NO\.?|NO\.?\s*LICEN[CS]E|D\.?L\.?\s*NO)\s*[:.]?\s*([A-Z0-9-]{6,16})/);
       if (lm) f.licenceNo = lm[1].replace(/-/g, '');
+      else if (lv.no) f.licenceNo = lv.no;
       else if (f.ic) f.licenceNo = f.ic.replace(/-/g, ''); /* a Malaysian licence carries the IC number */
+      if (lv.exp) { var de = dates(lv.exp); if (de.length) f.licenceExp = de[0].d; }
+      else if (lv.issue && /VALID FOR (\d|ONE) YEAR/.test(text)) { var di = dates(lv.issue); if (di.length) { var yv = text.match(/VALID FOR (\d|ONE) YEAR/)[1]; f.licenceExp = (+di[0].d.slice(0, 4) + (yv === 'ONE' ? 1 : +yv)) + di[0].d.slice(4); } }
+      if (lv.passport) f.passport = lv.passport;
+      if (lv.nat) { var nt = lv.nat.replace(/[^A-Z ]/g, '').trim(); if (nt.length >= 4) f.nationality = title(nt.replace(/I$/, 'I')); }
       if (f.ic && /MALAYSIA/.test(text)) f.nationality = 'Malaysian';
       return f;
     });
+  }
+  /* "LABEL value" lines of licences from other countries -> {sur, giv, no, passport, nat, exp, issue} */
+  function labelValues(ls) {
+    var o = {}, R = [['sur', /^(SURNAME|FAMILY NAME|LAST NAME)\b\s*[:.]?\s*/], ['giv', /^(GIVEN NAMES?|FIRST NAMES?|NAME)\b\s*[:.]?\s*/], ['no', /^(PERMIT|LICEN[CS]E|DL|DRIVING LICEN[CS]E)\s*(NO|NUMBER|#)\.?\s*[:.]?\s*/],
+      ['passport', /^PASSPORT\s*(NO|NUMBER)\.?\s*[:.]?\s*/], ['nat', /^NATIONALITY\b\s*[:.]?\s*/], ['exp', /^(DATE OF EXPIRY|EXPIRY( DATE)?|VALID (UNTIL|TILL|TO)|EXPIRES)\b\s*[:.]?\s*/], ['issue', /^(DATE OF ISSUE|ISSUE DATE|ISSUED( ON)?)\b\s*[:.]?\s*/]];
+    ls.forEach(function (l, i) {
+      R.forEach(function (r) {
+        if (o[r[0]] || !r[1].test(l.text)) return;
+        var v = l.text.replace(r[1], '').trim(); if (!v && ls[i + 1] && !labelish(ls[i + 1].text)) v = ls[i + 1].text;
+        if (r[0] === 'sur' || r[0] === 'giv') v = nameLike(v.length >= 4 ? v : v + '    ') ? v.replace(/[^A-Z' -]/g, ' ').replace(/\s+/g, ' ').trim() : (/^[A-Z][A-Z' -]{2,}$/.test(v) ? v : '');
+        if (r[0] === 'no' || r[0] === 'passport') { var m = v.replace(/\s/g, '').match(/[A-Z0-9-]{5,20}/); v = m ? m[0].replace(/-/g, '') : ''; }
+        if (v) o[r[0]] = v;
+      });
+    });
+    return o;
   }
   /* ---------- passport: the two lines of <<< (bottom of the open booklet) with a reader made for them, and the printed names ---------- */
   function readPassport(cv, tick, all) {
@@ -6401,19 +6424,23 @@ var IdRead = (function () {
       /* the name most readings agree on, then the one with the fewest stray letters */
       var cands = {}, best = null;
       by.forEach(function (r) { var np = r.fields.nameParts; if (!np) return; var key = np.giv.join(' ') + '|' + np.sur.join(' '), c = cands[key] = cands[key] || { np: np, n: 0, l1: false, odd: np.giv.concat(np.sur).filter(function (t) { return t.length < 2; }).length }; c.n++; c.l1 = c.l1 || !!r.fields.l1ok; });
-      Object.keys(cands).forEach(function (k) { var c = cands[k]; if (!best || (c.l1 && !best.l1) || (c.l1 === best.l1 && (c.n > best.n || c.n === best.n && c.odd < best.odd))) best = c; });
+      /* rank: a sure first line, surname and given names apart (a << was read), most readings, fewest stray letters */
+      var rank = function (c) { return (c.l1 ? 1000 : 0) + (c.np.giv.length ? 100 : 0) + c.n * 10 - c.odd; };
+      Object.keys(cands).forEach(function (k) { var c = cands[k]; if (!best || rank(c) > rank(best)) best = c; });
       if (best) { f.nameParts = best.np; f.l1ok = best.l1; }
       return f;
     };
     var good = function () { var m = merged(); return m.noOk && m.expOk && m.l1ok; };
     var visP = job('eng', prep(cv, visBox, 1300, false), 4).then(function (p) { tick(); all.push(p.text); vis = p; }, function () {});
     var chain = Promise.all([tryMrz(cv, mrzBox, 'ocrb_int', false), tryMrz(cv, mrzBox, 'eng', false)])
-      .then(function () { if (!good()) return Promise.all([tryMrz(cv, mrzBox, 'ocrb_int', true), tryMrz(cv, mrzBox, 'eng', true)]); })
+      .then(function () { var m0 = merged(); if (!good() && (m0.passport || m0.expiry || m0.nameParts)) return Promise.all([tryMrz(cv, mrzBox, 'ocrb_int', true), tryMrz(cv, mrzBox, 'eng', true)]); })
       .then(function () {
         var m = merged(); if (m.noOk || m.expOk) return;
-        /* the photo page put in sideways, or the lines outside the usual place: the whole picture, turned both ways */
-        return tryMrz(cv, null, 'ocrb_int', false).then(function () { if (!merged().noOk) return tryMrz(turn(cv, 90), null, 'ocrb_int', false); })
-          .then(function () { if (!merged().noOk) return tryMrz(turn(cv, -90), null, 'ocrb_int', false); });
+        /* the booklet put in sideways or upside down, or the lines outside the usual place: the whole picture, turned */
+        var found = function () { var x = merged(); return x.noOk || x.expOk; };
+        return Promise.all([tryMrz(turn(cv, 90), null, 'ocrb_int', false), tryMrz(turn(cv, -90), null, 'eng', false)])
+          .then(function () { if (!found()) return Promise.all([tryMrz(turn(cv, -90), null, 'ocrb_int', false), tryMrz(turn(cv, 90), null, 'eng', false)]); })
+          .then(function () { if (!found()) return Promise.all([tryMrz(turn(cv, 180), null, 'ocrb_int', false), tryMrz(cv, null, 'eng', false)]); });
       });
     return Promise.all([chain, visP]).then(function () {
       var f = merged(), vt = vis ? vis.text.toUpperCase() : '', vn = vis ? visualName(linesOf(vis)) : '';
@@ -13482,7 +13509,7 @@ function bkOpenBooking(code, prefill) {
   }
   function formHtml() {
     var h = '<div class="bkx-form">';
-    var hChk = isNew && can('customers.check_ic') ? sect('Read IC or licence', 'shield-search', checkerHtml(), { id: 'bkx-s-chk', coll: true, shut: bkIsPhone() }) : '';
+    var hChk = '';
     /* 1. customer */
     /* a customer picked on a new booking shows as one short card (their details are already on file); "Edit details"
        opens the full fields. A new customer gets the fields straight away. */
@@ -13527,7 +13554,7 @@ function bkOpenBooking(code, prefill) {
         ro2('pk', 'Damage Package', pk ? pk.name : x.cov ? x.cov.name : '-') + ro2('pd', 'Damage Daily Rate', pk ? UI.fmt.money(pk.daily) : x.cov ? UI.fmt.money(x.cov.daily) : '-') + ro2('pm', 'Max Coverage', pk ? UI.fmt.money(pk.max) : x.cov ? UI.fmt.money(x.cov.max) : '-') + ro2('pt', 'Total Coverage', UI.fmt.money(x.dmg || 0)) + '</div>', { coll: true, shut: true });
     }
     /* 7. documents */
-    var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', '<div id="bkx-docs"></div>', { coll: true, shut: isNew, id: 'bkx-s-docs' });
+    var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', (isNew ? '<p class="b2">IC back, proof of address and any other papers go here.</p>' : '') + '<div id="bkx-docs"></div>', { coll: true, shut: false, id: 'bkx-s-docs' });
     /* a new booking starts with the customer; an existing one with the car, the dates and the money (the usual edits) */
     /* a new booking comes in five short pages (Car and dates, Customer, Rental and cost, Delivery and pick-up, Summary); an existing one stays one page */
     var pg = function (n, inner) { return '<div class="bkx-page" data-bkx-page="' + n + '"' + (n === 1 ? '' : ' hidden') + '>' + inner + '</div>'; };
@@ -13660,6 +13687,7 @@ function bkOpenBooking(code, prefill) {
           var how = res.match.by === 'name' ? 'the name' : res.match.by === 'passport' ? 'the passport number' : res.match.by === 'licence' ? 'the licence number' : 'the IC number';
           var mh = p && p.id === mt.id ? UI.alert('The card matches ' + esc(mt.name) + '\'s record (' + how + ').', 'ok', { html: true })
             : UI.alert('<b>' + esc(mt.name) + (p ? '</b> owns this card, not ' + esc(p.name) + ' (' : ' is already a customer</b> (') + how + ' matches). <div class="row wrap gap6 bkx-cpb">' + UI.btn(p ? 'Use ' + mt.name + ' instead' : 'Use their details', { kind: 'tonal', size: 'sm', attrs: { 'data-bkx-idm': mt.id } }) + '</div>', p ? 'warn' : 'pri', { html: true, icon: 'users' });
+          if (mt.blacklist) mh = UI.alert('<b>' + esc(mt.name) + ' is blacklisted</b>: ' + esc(mt.blacklist.reason || 'no reason given') + '.', 'bad', { html: true, icon: 'ban' }) + mh;
           out.insertAdjacentHTML('beforeend', mh);
           var ub = out.querySelector('[data-bkx-idm]'); if (ub) ub.onclick = function () { if (custCtl) custCtl.set(mt.id); else pickCustomer(mt); ub.disabled = true; };
         }
