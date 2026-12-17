@@ -12,7 +12,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info, x-region', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const out = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const BUCKET = 'company-files';
 const EARLY = ['Pending', 'Confirmed', 'Agreement Sent'];
@@ -93,11 +93,30 @@ function placeOf(st: Rec, kind: string, loc: string, note: string) {
   return l ? l.name : (loc === 'KLIA' ? 'KLIA' : (note || ''));
 }
 
+/* what the customer signed for: dates, car and total. If any of these change after signing, the same link asks them to sign again. */
+function terms(b: Rec, car: Rec) {
+  return { start: b.start, end: b.end, car: b.car || '', carName: [car.make, car.model].filter(Boolean).join(' '), plate: car.plate || '', payable: money(b).payable };
+}
+const sameTime = (a: unknown, b: unknown) => { const x = new Date(String(a)).getTime(), y = new Date(String(b)).getTime(); return isFinite(x) && isFinite(y) ? x === y : String(a) === String(b); };
+// null: nothing to sign again; else what was signed (to show what changed)
+function resignOf(b: Rec, car: Rec): Rec | null {
+  const was = b.signedTerms;
+  if (!b.submitted || !was || b.bookingStatus === 'Cancelled') return null;
+  const now = terms(b, car), ch: string[] = [];
+  if (!sameTime(was.start, now.start) || !sameTime(was.end, now.end)) ch.push('dates');
+  if (was.car && was.car !== now.car) ch.push('car');
+  if (was.payable != null && Math.abs(+was.payable - now.payable) > 0.5) ch.push('price');
+  return ch.length ? { changed: ch, was: { start: was.start, end: was.end, carName: was.carName || '', plate: was.plate || '', payable: was.payable } } : null;
+}
+
 async function view(org: Rec, b: Rec, kind: string) {
   const idt = org.identity || {};
   // everything at once: the page waits for the slowest, not the sum
   const [st, cu0, car0, back] = await Promise.all([settingsOf(org.id), rec(org.id, 'customers', b.cust), rec(org.id, 'cars', b.car), returning(org.id, b)]);
   const cu = cu0 || {}, car = car0 || {};
+  // signed before this check existed: what it is now becomes what was signed
+  if (b.submitted && (!b.signedTerms || b.signedTerms.payable == null)) { b.signedTerms = Object.assign(terms(b, car), b.signedTerms || {}, { payable: money(b).payable }); await save(org.id, 'bookings', b); }
+  const resign = resignOf(b, car);
   const [logo, carImg, logoSm, carSm] = await Promise.all([sign(org.id, st.logo || idt.logo, 86400), sign(org.id, car.image, 86400), thumb(org.id, st.logo || idt.logo, 160), thumb(org.id, car.image, 900)]);
   const ins = b.inspection || {};
   const out: Rec = {
@@ -111,7 +130,7 @@ async function view(org: Rec, b: Rec, kind: string) {
     booking: {
       code: b.code, start: b.start, end: b.end, status: b.bookingStatus, payStatus: b.paymentStatus || '', cancelled: b.bookingStatus === 'Cancelled',
       pickup: placeOf(st, b.pickKind, b.pickLoc, b.pickNote), dropoff: placeOf(st, b.retKind, b.retLoc, b.retNote),
-      money: money(b), submitted: !!b.submitted, submittedAt: b.submittedAt || null,
+      money: money(b), submitted: !!b.submitted && !resign, resign, submittedAt: b.submittedAt || null,
       customerDone: !!(ins.customer && ins.customer.at), agentDone: !!(ins.agent && ins.agent.at)
     },
     car: { name: [car.make, car.model].filter(Boolean).join(' '), plate: car.plate || '', color: car.color || '', seats: car.seats || null, year: car.year || null, gear: car.gear || '',
@@ -124,7 +143,7 @@ async function view(org: Rec, b: Rec, kind: string) {
     returning: back
   };
   if (kind === 'pdf') {
-    if (!b.submitted) return out;
+    if (!b.submitted || resign) return out;
     const sig0 = (st.signatures || []).find((x: Rec) => x.id === b.authoritySignature) || (st.signatures || [])[0];
     out.pdf = {
       signature: await sign(org.id, b.signature), signatureTyped: b.signatureTyped || '', signIp: b.signIp || '',
@@ -154,7 +173,8 @@ async function putFile(org: string, b: Rec, what: string, dataUrl: string) {
 const mine = (b: Rec, ref: unknown) => typeof ref === 'string' && ref.indexOf('file:app/forms/' + b.id + '/') === 0 ? ref : null;
 
 async function submitForm(org: Rec, b: Rec, x: Rec, ip: string) {
-  if (b.submitted) return { ok: true, already: true };
+  const car = (await rec(org.id, 'cars', b.car)) || {};
+  if (b.submitted && !resignOf(b, car)) return { ok: true, already: true };
   if (b.bookingStatus === 'Cancelled') throw new Error('This booking was cancelled.');
   const d = x.details || {};
   const name = s(d.name, 120), phone = s(d.phone, 40);
@@ -179,6 +199,10 @@ async function submitForm(org: Rec, b: Rec, x: Rec, ip: string) {
   }
   b.docs = b.docs || {};
   for (const k of ['icFront', 'icBack', 'licence']) { const r = mine(b, docs[k]); if (r) b.docs[k] = r; }
+  if (b.submitted) { // signing again after a change: the earlier signature is kept with what it was for
+    b.signHistory = [{ submittedAt: b.submittedAt || null, signature: b.signature || null, signatureTyped: b.signatureTyped || null, signIp: b.signIp || null, terms: b.signedTerms || null }].concat(b.signHistory || []).slice(0, 10);
+  }
+  b.signedTerms = terms(b, car);
   b.submitted = true; b.submittedAt = at; b.signature = sigImg; b.signatureTyped = sigImg ? null : typed; b.signIp = ip || null;
   if (EARLY.includes(b.bookingStatus)) {
     b.bookingStatus = 'Agreement Signed';
@@ -227,7 +251,7 @@ Deno.serve(async (req) => {
     if (!b) return out(404, { error: 'This link is not valid any more. Please ask the company for a new one.' });
     if (x.op === 'get') return out(200, await view(org, b, kind));
     if (x.op === 'file') {
-      if (kind === 'form' && b.submitted) return out(409, { error: 'This form is already signed.' });
+      if (kind === 'form' && b.submitted && !resignOf(b, (await rec(org.id, 'cars', b.car)) || {})) return out(409, { error: 'This form is already signed.' });
       return out(200, { ref: await putFile(org.id, b, x.what, x.data) });
     }
     if (x.op === 'submit') {
