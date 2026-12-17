@@ -1,4 +1,4 @@
--- 0009: Google reviews in FMS (17 Dec 2026). For every company (all subscribers).
+-- 0010: Google reviews in FMS (17 Dec 2026). For every company (all subscribers).
 -- A company links its Google Business Profile once (Reviews page > Link Google). The google-reviews function keeps the
 -- Google sign-in here and copies the reviews into records (coll 'googleReviews'), so the apps load them like any other list.
 -- Replies go to Google through the same function, which needs the 'reviews.reply' access code.
