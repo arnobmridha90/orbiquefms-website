@@ -65,6 +65,7 @@ var GRev = (function () {
     if (!can('reviews.view')) return { html: topbar('Reviews', { back: '#more' }) + '<main>' + noAccess('reviews.view') + '</main>' };
     var st = RVS.st;
     if (!st) { load(); return { html: topbar('Reviews', { back: '#more' }) + '<main><div class="empty card">' + I('star') + '<div>Checking Google...</div></div></main>' }; }
+    if (st.setup === false) return { html: topbar('Reviews', { back: '#more' }) + '<main><div class="empty card">' + I('star') + '<div><b>Google reviews are coming</b></div><div class="small muted" style="white-space:normal">Orbique is waiting for Google to approve access to business reviews. Then an owner or manager links Google on the computer and you can reply here.</div></div></main>' };
     if (!st.linked || !st.ready) return { html: topbar('Reviews', { back: '#more' }) + '<main><div class="empty card">' + I('star') + '<div><b>' + (st.linked ? 'Choose your business on Google' : 'Google is not linked yet') + '</b></div><div class="small muted" style="white-space:normal">' +
       esc(st.failed || st.error || 'An owner or manager links Google once on the computer: Reviews, then Link Google. The reviews then show here and you can reply from the phone.') + '</div></div></main>' };
     var all = (S.googleReviews || []).slice().sort(function (a, b) { return new Date(b.at || 0) - new Date(a.at || 0); }), n = all.length, need = all.filter(function (r) { return !r.reply; }).length;

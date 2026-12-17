@@ -175,10 +175,11 @@ Deno.serve(async (req) => {
   const u = new URL(req.url);
   if (req.method === 'GET') return (u.searchParams.has('state') ? back(u) : out(404, { error: 'Nothing here.' }));
   try {
-    if (!CID || !CSECRET) throw new Say('Google reviews are not set up on Orbique yet.', 503);
     const b = await req.json().catch(() => ({}));
     const org = String(b.org || ''), op = String(b.op || '');
     const me = await caller(req, org);
+    // until Orbique's Google access is approved and the keys are added, the apps show 'waiting for Google'
+    if (!CID || !CSECRET) { if (op === 'status') return out(200, { linked: false, setup: false }); throw new Say('Google reviews are not switched on yet.', 503); }
     const boss = () => { if (!me.boss) throw new Say('Only an owner or a manager can link Google.', 403); };
     if (op === 'status') {
       if (!me.view) throw new Say('You cannot see reviews.', 403);

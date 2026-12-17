@@ -137,6 +137,10 @@ function revGoogleCard(r, ctx) {
 function revGoogle(root, ctx) {
   var st = ctx.state, d = ctx.data, gs = GREV.st, boss = GREV.boss();
   if (!gs) { root.innerHTML = '<div class="card"><div class="card-b">' + UI.empty({ icon: 'brand-google', title: 'Checking Google...', text: '' }) + '</div></div>'; GREV.load(ctx); return; }
+  if (gs.setup === false) {
+    root.innerHTML = '<div class="card rv-link"><div class="card-b">' + UI.empty({ icon: 'brand-google', title: 'Google reviews are coming', text: 'Orbique is waiting for Google to approve access to business reviews. Once it does, an owner or manager links your Google Business Profile here and everyone with access can reply from FMS.' }) + '</div></div>';
+    return;
+  }
   if (!gs.linked) {
     root.innerHTML = '<div class="card rv-link"><div class="card-b">' + UI.empty({ icon: 'brand-google', title: 'Link your Google Business Profile', text: gs.failed ? gs.failed : 'See every Google review here and reply without leaving FMS. An owner or manager signs in once with the Google account that manages your business on Google.',
       action: boss ? UI.btn('Link Google', { icon: 'brand-google', attrs: { 'data-act': 'glink' } }) : '<p class="b2">Ask an owner or a manager to link Google.</p>' }) + '</div></div>';

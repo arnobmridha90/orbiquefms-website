@@ -22416,7 +22416,7 @@ GREV.starters = function (r) {
 function revStarsBig(avg) { var s = ''; for (var k = 1; k <= 5; k++) s += '<span class="rv-star' + (avg >= k - .25 ? ' on' : '') + '">' + i(avg >= k - .25 ? 'star-filled' : avg >= k - .75 ? 'star-half-filled' : 'star') + '</span>'; return '<span class="rv-stars rv-stars-lg" role="img" aria-label="' + avg.toFixed(1) + ' out of 5 stars">' + s + '</span>'; }
 function revGoogleCard(r, ctx) {
   var canR = ctx.can('reviews.reply'), open = GREV.open === r.id, draft = GREV.draft[r.id] != null ? GREV.draft[r.id] : r.reply ? r.reply.text : '';
-  var web = ctx.can('reviews.create') && r.text && r.rating >= 4 && !(D().reviews || []).some(function (w) { return w.gid === r.id; }) ? UI.iconBtn('world-upload', 'Show this review on your website', { size: 'sm', attrs: { 'data-rv-web': r.id } }) : '';
+  var web = !window.FMS_REAL && ctx.can('reviews.create') && r.text && r.rating >= 4 && !(D().reviews || []).some(function (w) { return w.gid === r.id; }) ? UI.iconBtn('world-upload', 'Show this review on your website', { size: 'sm', attrs: { 'data-rv-web': r.id } }) : '';
   var head = '<div class="rv-gh">' + (r.photo ? '<img class="rv-ph" src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer">' : UI.avatar(r.name)) + '<div class="grow"><b>' + esc(r.name) + '</b><div class="row gap8 wrap">' + revStars(r.rating) + '<span class="b2" title="' + esc(r.at ? UI.fmt.dateTime(r.at) : '') + '">' + (r.at ? UI.fmt.ago(r.at) : '') + '</span></div></div>' +
     (!r.reply ? UI.chip('Needs a reply', r.rating <= 2 ? 'bad' : 'warn') : '') + web + '</div>';
   var text = r.text ? '<p class="rv-gtxt">' + esc(r.text) + '</p>' : '<p class="b2 rv-gtxt"><i>Stars only, no words.</i></p>';
@@ -22436,6 +22436,10 @@ function revGoogleCard(r, ctx) {
 function revGoogle(root, ctx) {
   var st = ctx.state, d = ctx.data, gs = GREV.st, boss = GREV.boss();
   if (!gs) { root.innerHTML = '<div class="card"><div class="card-b">' + UI.empty({ icon: 'brand-google', title: 'Checking Google...', text: '' }) + '</div></div>'; GREV.load(ctx); return; }
+  if (gs.setup === false) {
+    root.innerHTML = '<div class="card rv-link"><div class="card-b">' + UI.empty({ icon: 'brand-google', title: 'Google reviews are coming', text: 'Orbique is waiting for Google to approve access to business reviews. Once it does, an owner or manager links your Google Business Profile here and everyone with access can reply from FMS.' }) + '</div></div>';
+    return;
+  }
   if (!gs.linked) {
     root.innerHTML = '<div class="card rv-link"><div class="card-b">' + UI.empty({ icon: 'brand-google', title: 'Link your Google Business Profile', text: gs.failed ? gs.failed : 'See every Google review here and reply without leaving FMS. An owner or manager signs in once with the Google account that manages your business on Google.',
       action: boss ? UI.btn('Link Google', { icon: 'brand-google', attrs: { 'data-act': 'glink' } }) : '<p class="b2">Ask an owner or a manager to link Google.</p>' }) + '</div></div>';
