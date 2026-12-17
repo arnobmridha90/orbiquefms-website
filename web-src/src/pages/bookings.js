@@ -582,7 +582,7 @@ function bkOpenBooking(code, prefill) {
   }
   function formHtml() {
     var h = '<div class="bkx-form">';
-    var hChk = isNew && can('customers.check_ic') ? sect('Read IC or licence', 'shield-search', checkerHtml(), { id: 'bkx-s-chk', coll: true, shut: bkIsPhone() }) : '';
+    var hChk = '';
     /* 1. customer */
     /* a customer picked on a new booking shows as one short card (their details are already on file); "Edit details"
        opens the full fields. A new customer gets the fields straight away. */
@@ -627,7 +627,7 @@ function bkOpenBooking(code, prefill) {
         ro2('pk', 'Damage Package', pk ? pk.name : x.cov ? x.cov.name : '-') + ro2('pd', 'Damage Daily Rate', pk ? UI.fmt.money(pk.daily) : x.cov ? UI.fmt.money(x.cov.daily) : '-') + ro2('pm', 'Max Coverage', pk ? UI.fmt.money(pk.max) : x.cov ? UI.fmt.money(x.cov.max) : '-') + ro2('pt', 'Total Coverage', UI.fmt.money(x.dmg || 0)) + '</div>', { coll: true, shut: true });
     }
     /* 7. documents */
-    var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', '<div id="bkx-docs"></div>', { coll: true, shut: isNew, id: 'bkx-s-docs' });
+    var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', (isNew ? '<p class="b2">IC back, proof of address and any other papers go here.</p>' : '') + '<div id="bkx-docs"></div>', { coll: true, shut: false, id: 'bkx-s-docs' });
     /* a new booking starts with the customer; an existing one with the car, the dates and the money (the usual edits) */
     /* a new booking comes in five short pages (Car and dates, Customer, Rental and cost, Delivery and pick-up, Summary); an existing one stays one page */
     var pg = function (n, inner) { return '<div class="bkx-page" data-bkx-page="' + n + '"' + (n === 1 ? '' : ' hidden') + '>' + inner + '</div>'; };
@@ -760,6 +760,7 @@ function bkOpenBooking(code, prefill) {
           var how = res.match.by === 'name' ? 'the name' : res.match.by === 'passport' ? 'the passport number' : res.match.by === 'licence' ? 'the licence number' : 'the IC number';
           var mh = p && p.id === mt.id ? UI.alert('The card matches ' + esc(mt.name) + '\'s record (' + how + ').', 'ok', { html: true })
             : UI.alert('<b>' + esc(mt.name) + (p ? '</b> owns this card, not ' + esc(p.name) + ' (' : ' is already a customer</b> (') + how + ' matches). <div class="row wrap gap6 bkx-cpb">' + UI.btn(p ? 'Use ' + mt.name + ' instead' : 'Use their details', { kind: 'tonal', size: 'sm', attrs: { 'data-bkx-idm': mt.id } }) + '</div>', p ? 'warn' : 'pri', { html: true, icon: 'users' });
+          if (mt.blacklist) mh = UI.alert('<b>' + esc(mt.name) + ' is blacklisted</b>: ' + esc(mt.blacklist.reason || 'no reason given') + '.', 'bad', { html: true, icon: 'ban' }) + mh;
           out.insertAdjacentHTML('beforeend', mh);
           var ub = out.querySelector('[data-bkx-idm]'); if (ub) ub.onclick = function () { if (custCtl) custCtl.set(mt.id); else pickCustomer(mt); ub.disabled = true; };
         }
