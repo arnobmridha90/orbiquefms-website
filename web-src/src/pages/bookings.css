@@ -322,3 +322,8 @@
 /* amount parts under the total on the list */
 .bkx-brk{display:flex;flex-direction:column;align-items:center;gap:1px;margin-top:4px;padding-top:4px;border-top:1px dashed var(--divider);font-size:11px;color:var(--text3);white-space:nowrap}
 .bkx-brk b{font-size:11px;font-weight:600;color:var(--text2)}
+
+/* double click / double tap opens a booking: first tap marks the row */
+.ui-tbl tr.bkx-tap1 td{background:rgb(var(--primary-rgb) / .10)}
+.ui-card.bkx-tap1{box-shadow:0 0 0 2px var(--primary)}
+.ui-tbl tr[data-k],.ui-card[data-k]{touch-action:manipulation}
