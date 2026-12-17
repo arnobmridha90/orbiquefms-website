@@ -1,10 +1,10 @@
 /* ---------------- NOTIFICATION SETTINGS (M9) ----------------
-   Lists only the kinds the person can use, adds My job in 30 minutes, Tomorrow's schedule, New lead waiting, Service or paper due,
-   Tracker alarm. Quiet hours (default 11 pm to 7 am; late returns still ring). A Try it button for each kind. */
-/* the five extra kinds (job, tomorrow, lead, service, alarm) live in core KINDS and PREF_DEFAULTS */
+   Lists only the kinds the person can use, adds My job in 30 minutes, Tomorrow's schedule, New lead waiting, Service or paper due.
+   Quiet hours (default 11 pm to 7 am; late returns still ring). A Try it button for each kind. */
+/* the four extra kinds (job, tomorrow, lead, service) live in core KINDS and PREF_DEFAULTS */
 /* which kinds a person can get */
 var KIND_ACCESS = { new: ['bookings.view'], change: ['bookings.view'], staff: [], wa: ['leads.view', 'bookings.create'], pay: ['billing.view', 'billing.record_payment'], due: ['bookings.view'],
-  job: [], tomorrow: ['bookings.view'], lead: ['leads.view'], service: ['maintenance.view'], alarm: ['tracking.alarms'] };
+  job: [], tomorrow: ['bookings.view'], lead: ['leads.view'], service: ['maintenance.view'] };
 function kindAllowed(k) { var a = KIND_ACCESS[k]; return !a || !a.length || a.some(function (c) { return can(c); }); }
 var QUIET_DEFAULT = { on: true, from: '23:00', to: '07:00' };
 function quietOf() { return Object.assign({}, QUIET_DEFAULT, (S.prefs && S.prefs.quiet) || {}); }
@@ -66,8 +66,7 @@ var NT_SAMPLES = {
   job: ['Your job in 30 minutes (sample)', 'Hand over a car to a customer'],
   tomorrow: ['Tomorrow\u2019s schedule (sample)', '4 going out, 3 coming back'],
   lead: ['New lead waiting (sample)', 'A customer on WhatsApp wants a car for 2 days'],
-  service: ['Service due (sample)', 'Oil change due in 800 km'],
-  alarm: ['Tracker alarm (sample)', 'A car moved without a booking. Check where it is.']
+  service: ['Service due (sample)', 'Oil change due in 800 km']
 };
 function simulate(kind) {
   var x = NT_SAMPLES[kind]; if (!x || !kindAllowed(kind)) return;

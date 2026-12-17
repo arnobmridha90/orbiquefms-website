@@ -1,6 +1,6 @@
 /* ===================================================================
    Page: Cars (#page=cars)   Owner: builder 3
-   The fleet list (cards or table) and each car's full record: details, rates, owner, instalment, tracker,
+   The fleet list (cards or table) and each car's full record: details, rates, owner, instalment, dashcam,
    papers (road tax, insurance, grant) with "Read document" and the review step, private owner files, gallery.
    Address: #page=cars&car=<id> opens a car, &action=add opens New Car. Sets API.openCar.
    =================================================================== */
@@ -70,7 +70,7 @@ PAGES['cars'] = {
       [['1', 'chevrons-left', 'First page', st.page === 1], [String(st.page - 1), 'chevron-left', 'Previous page', st.page === 1]].map(function (b) { return '<button type="button" data-cpg="' + b[0] + '" aria-label="' + b[2] + '"' + (b[3] ? ' disabled' : '') + '>' + i(b[1]) + '</button>'; }).join('') +
       Array.apply(null, { length: pages }).map(function (_, k) { return '<button type="button" data-cpg="' + (k + 1) + '" aria-current="' + (k + 1 === st.page) + '">' + (k + 1) + '</button>'; }).join('') +
       [[String(st.page + 1), 'chevron-right', 'Next page', st.page === pages], [String(pages), 'chevrons-right', 'Last page', st.page === pages]].map(function (b) { return '<button type="button" data-cpg="' + b[0] + '" aria-label="' + b[2] + '"' + (b[3] ? ' disabled' : '') + '>' + i(b[1]) + '</button>'; }).join('') + '</span></div>' : '';
-    root.innerHTML = '<div class="pg-h"><div><h1>Cars</h1><p>' + plural(d.cars.length, 'car') + ' in the fleet. Open a car for its papers, owner, tracker and pictures.</p></div><div class="acts">' + (ctx.can('cars.create') ? UI.btn('New Car', { icon: 'plus', attrs: { 'data-cact': 'new' } }) : '') + '</div></div>' +
+    root.innerHTML = '<div class="pg-h"><div><h1>Cars</h1><p>' + plural(d.cars.length, 'car') + ' in the fleet. Open a car for its papers, owner and pictures.</p></div><div class="acts">' + (ctx.can('cars.create') ? UI.btn('New Car', { icon: 'plus', attrs: { 'data-cact': 'new' } }) : '') + '</div></div>' +
       '<div class="card cr-tools"><div class="inp srch cr-search">' + i('search') + '<input type="search" data-key="cars-q" placeholder="Search cars..." aria-label="Search cars" value="' + esc(st.q) + '"></div>' +
       UI.btn(st.sort === 'default' ? 'Sort: default' : 'Sort: ' + CARS_SORTS.filter(function (s) { return s[0] === st.sort; })[0][1], { kind: 'o', size: 'sm', icon: 'arrows-sort', attrs: { 'data-cact': 'sort', 'aria-haspopup': 'menu' } }) +
       '<div class="ptabs cr-view" role="group" aria-label="View">' + [['cards', 'layout-grid', 'Cards'], ['table', 'list', 'Table']].map(function (v) { return '<button type="button" class="ptab" data-cview="' + v[0] + '" aria-selected="' + (st.view === v[0]) + '">' + i(v[1]) + v[2] + '</button>'; }).join('') + '</div>' +
@@ -290,10 +290,8 @@ function carsDrawer(id, onClose) {
       (isNew ? '' : '<p class="b2 cr-note">' + i('gauge') + 'Odometer: ' + mtKm(c.odo) + '. Update it from the Maintenance button, it follows every service and hand-over.</p>'), { icon: 'flag' });
     if (seeOwn || seeInst) h += sec('Owner and instalment', '<div class="cr-form">' + (seeOwn ? I({ key: 'ownerName', label: 'Owner name', value: w.ownerName }) + I({ key: 'ownerMobile', label: 'Owner mobile', type: 'tel', value: w.ownerMobile, placeholder: '+60 00-000 0000' }) + I({ key: 'ownerIc', label: 'Owner IC number (12 digits)', value: w.ownerIc, maxlength: 14, placeholder: '900101145678' }) : '') +
       (seeInst ? I({ key: 'instDay', label: 'Instalment day', type: 'number', min: 1, max: 31, value: w.instDay, help: 'The same date every month. Leave empty for none.' }) + I({ key: 'instAmt', label: 'Monthly instalment (RM)', type: 'number', prefix: 'RM', min: 0, value: w.instAmt, help: 'Shows on the Instalments page when it is due' }) : '') + '</div>', { icon: 'user-dollar' });
-    var plats = carsPlatforms();
     var cams = carsCamPlatforms();
-    h += '<datalist id="cr-plats">' + plats.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist><datalist id="cr-cams">' + cams.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
-    h += sec('Tracker', '<div class="cr-form">' + I({ key: 'trkPlatform', label: 'Platform / app', value: w.trkPlatform, placeholder: plats[0], attrs: { list: 'cr-plats' }, help: 'Pick one from your list in Settings, or type it' }) + I({ key: 'trkImei', label: 'IMEI', value: w.trkImei, maxlength: 15, attrs: { inputmode: 'numeric' }, help: 'The IMEI is how the Tracking page recognises this car, so each IMEI can be on one car only.' }) + I({ key: 'trkSim', label: 'SIM number', value: w.trkSim, type: 'tel' }) + '</div>', { icon: 'radar-2' });
+    h += '<datalist id="cr-cams">' + cams.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
     h += sec('Dashcam', '<div class="cr-form">' + I({ key: 'camPlatform', label: 'Platform / app', value: w.camPlatform, placeholder: cams[0], attrs: { list: 'cr-cams' }, help: 'Pick one from your list in Settings, or type it' }) + I({ key: 'camImei', label: 'IMEI', value: w.camImei, maxlength: 16, attrs: { inputmode: 'numeric' }, help: '14 to 16 digits, on a sticker on the dashcam' }) + I({ key: 'camSim', label: 'SIM number', value: w.camSim, type: 'tel' }) + '</div>', { icon: 'video' });
     h += facts();
     h += sec('Road tax, insurance and car grant', '<p class="b2">Upload each paper as a picture or PDF. "Read document" reads the expiry date, engine and chassis numbers, capacity, model, year, spec and owner IC from it and shows them to you to check. Nothing changes on the car until you press Save on that screen.</p>' +
@@ -363,9 +361,6 @@ function carsDrawer(id, onClose) {
     if (miss.length) { UI.toast('Fill in: ' + miss.map(function (r) { return r[1]; }).join(', '), { tone: 'warn' }); return false; }
     var plate = String(w.plate).toUpperCase().replace(/\s+/g, ' ').trim();
     if (d.cars.some(function (o) { return o !== c && o.plate.replace(/\s/g, '') === plate.replace(/\s/g, ''); })) { UI.toast('Another car already has the plate ' + plate, { tone: 'warn' }); return false; }
-    var imei = String(w.trkImei || '').replace(/\D/g, '');
-    if (imei && imei.length !== 15) { UI.toast('The tracker IMEI has 15 digits', { tone: 'warn' }); return false; }
-    if (imei && d.cars.some(function (o) { return o !== c && o.tracker && o.tracker.imei === imei; })) { UI.toast('That IMEI is on another car. Each IMEI can be on one car only.', { tone: 'warn' }); return false; }
     var camImei = String(w.camImei || '').replace(/\D/g, '');
     if (camImei && (camImei.length < 14 || camImei.length > 16)) { UI.toast('The dashcam IMEI has 14 to 16 digits', { tone: 'warn' }); return false; }
     var ic = String(w.ownerIc || '').replace(/\D/g, '');
@@ -373,7 +368,7 @@ function carsDrawer(id, onClose) {
     if (seeInst && w.instDay && (w.instDay < 1 || w.instDay > 31)) { UI.toast('The instalment day is between 1 and 31', { tone: 'warn' }); return false; }
     var rec = { make: w.make, model: w.model, plate: plate, serial: w.serial || null, color: w.color, year: Number(w.year), seats: Number(w.seats), cc: w.cc || null, type: w.type, fuel: w.fuel, trans: w.trans, tax: mtDate(w.tax), fleet: w.fleet, web: !!w.web,
       vin: w.vin, chassis: w.vin, engine: w.engine, spec: w.spec, boughtOn: mtDate(w.boughtOn), rate: Number(w.rate) || 0, hourly: Number(w.hourly) || 0, deposit: Number(w.deposit) || 0, shape: CARS_SHAPE[w.type] || 'sedan',
-      tracker: imei || w.trkPlatform ? { platform: w.trkPlatform, imei: imei, sim: w.trkSim } : null, dashcam: camImei || w.camPlatform ? { platform: w.camPlatform, imei: camImei, sim: w.camSim } : null,
+      dashcam: camImei || w.camPlatform ? { platform: w.camPlatform, imei: camImei, sim: w.camSim } : null,
       thumb: x.thumbDel ? null : x.thumb, gallery: x.gallery.filter(function (g) { return !g.del; }).sort(function (a, b) { return a.order - b.order; }), papers: x.papers, ownerDocs: x.ownerDocs };
     if (mtCostsOk()) rec.boughtFor = Number(w.boughtFor) || null;
     if (seeOwn) rec.owner = { name: w.ownerName, mobile: w.ownerMobile, ic: ic };
@@ -387,7 +382,6 @@ function carsDrawer(id, onClose) {
       if (rec.tax && +rec.tax !== oldTax) { var rt = mtLatestPaper(c.id, 'Road tax'); if (rt) DB.update('papers', rt, { until: rec.tax }, { silent: true }); }
     }
     if (isNew && rec.tax) D().papers.push({ id: 'pap-' + Date.now().toString(36), car: car.id, kind: 'Road tax', name: 'Road tax', until: rec.tax, issued: null, provider: 'JPJ', cost: 0, ref: '', warnDays: 30, note: '', file: rec.papers.roadtax || null });
-    D().trackers.forEach(function (t) { if (t.car === car.id && t.imei !== imei) t.car = null; if (imei && t.imei === imei) t.car = car.id; });
     D().cars.forEach(function (o, k) { o.i = k; });
     UI.toast(isNew ? plate + ' added to the fleet' : plate + ' saved');
   }
@@ -426,14 +420,13 @@ function carsProfile(id, onClose) {
     var ins = typeof mtLatestPaper === 'function' ? mtLatestPaper(c.id, 'Insurance', d) : null, insAt = ins && ins.until ? ins.until : c.insExp;
     var lastJ = (d.jobs || []).filter(function (j) { return j.car === c.id && j.status === 'Done'; }).sort(function (a, b) { return (b.doneAt || b.date) - (a.doneAt || a.date); })[0];
     var nextS = typeof mtRemInfo === 'function' ? (d.reminders || []).filter(function (r) { return r.car === c.id && r.on; }).map(function (r) { return { r: r, x: mtRemInfo(r, c) }; }).filter(function (z) { return z.x.state !== 'none'; }).sort(function (a, b) { return a.x.sort - b.x.sort; })[0] : null;
-    var trk = (d.trackers || []).filter(function (t) { return t.car === c.id; })[0], seeInst = can('cars.see_instalment');
+    var seeInst = can('cars.see_instalment');
     var inst = seeInst ? (d.instalments || []).filter(function (it) { return it.car === c.id && !it.paid; }).sort(function (a, b) { return a.due - b.due; })[0] : null;
     var w = typeof mtDowntimeOn === 'function' ? mtDowntimeOn(c.id, now, now, d) : null;
     var acts = [];
     if (!can('cars.edit')) acts.push(UI.btn('All details', { kind: 'o', icon: 'list-details', size: 'sm', attrs: { 'data-cp': 'edit' } }));
     if (can('bookings.create') && (c.fleet || 'Active') === 'Active') acts.push(UI.btn('New booking', { kind: 'tonal', icon: 'calendar-plus', size: 'sm', attrs: { 'data-cp': 'book' } }));
     if (can('maintenance.view')) acts.push(UI.btn('Maintenance', { kind: 'tonal', icon: 'tool', size: 'sm', attrs: { 'data-cp': 'health' } }));
-    if (trk && can('tracking.history')) acts.push(UI.btn('Trip history', { kind: 'g', icon: 'route', size: 'sm', attrs: { 'data-cp': 'trip' } }));
     var nowLine = out ? UI.chip('Out with ' + out.cust.name.split(' ')[0] + ' until ' + UI.fmt.date(out.end), out.end < now ? 'bad' : 'info', { icon: 'road' }) : w ? UI.chip('In the workshop' + (w.to ? ' until ' + UI.fmt.date(w.to) : ''), 'warn', { icon: 'tool' }) : (c.fleet || 'Active') === 'Active' ? UI.chip('At the office, free now', 'ok', { icon: 'circle-check' }) : '';
     return '<div class="cr-prof">' +
       '<div class="cr-ph">' + carsThumb(c, 'cr-ph-img') + '<div class="cr-ph-t"><span class="plate cr-ph-plate">' + esc(c.plate) + '</span><div class="b2">' + esc(carsSpec(c)) + (c.color ? ' · ' + esc(c.color) : '') + '</div><div class="row wrap gap6">' + carsChips(c) + '</div>' + (nowLine ? '<div>' + nowLine + '</div>' : '') + '</div></div>' +
@@ -445,7 +438,6 @@ function carsProfile(id, onClose) {
       tile('tool', 'Last service', lastJ ? UI.fmt.date(lastJ.doneAt || lastJ.date) : 'None yet', lastJ ? esc(lastJ.title) + (lastJ.odo ? ' · ' + UI.fmt.num(lastJ.odo) + ' km' : '') : '', nextS ? '<small class="' + (nextS.x.state === 'over' ? 'cr-bad' : nextS.x.state === 'soon' ? 'cr-warn' : '') + '">Next: ' + esc(nextS.r.service) + ', ' + esc(nextS.x.text.toLowerCase()) + '</small>' : '') +
       tile('gauge', 'Odometer', UI.fmt.num(c.odo || 0) + ' km', c.odoAt ? 'As of ' + UI.fmt.date(c.odoAt) : '') +
       (seeInst ? tile('calendar-dollar', 'Instalment', c.instalment ? UI.money(c.instalment.amount) + ' a month' : 'None', c.instalment ? 'Due on day ' + c.instalment.day + (inst ? ' · next ' + UI.fmt.date(inst.due) + (inst.due < now ? ' (overdue)' : '') : '') : '') : '') +
-      tile('radar-2', 'Tracker', c.tracker && (c.tracker.imei || c.tracker.platform) ? esc(c.tracker.platform || 'Tracker') : 'No tracker', c.tracker && c.tracker.imei ? 'IMEI ' + esc(c.tracker.imei) : '', trk ? '<span class="row gap4 wrap">' + UI.status('tracker', trk.state) + '<small>' + (trk.at ? UI.fmt.ago(trk.at) : '') + '</small></span>' : '') +
       tile('video', 'Dashcam', c.dashcam && (c.dashcam.imei || c.dashcam.platform) ? esc(c.dashcam.platform || 'Dashcam') : 'No dashcam', c.dashcam && c.dashcam.imei ? 'IMEI ' + esc(c.dashcam.imei) : '') +
       tile('cash', 'Rates', c.rate ? UI.money(c.rate) + ' a day' : 'No daily rate', [c.hourly ? UI.fmt.money(c.hourly) + ' an hour' : '', c.deposit ? UI.fmt.money(c.deposit) + ' deposit' : ''].filter(Boolean).join(' · ')) +
       '</div>' + carsUseHtml(c) + '</div>';
@@ -460,7 +452,6 @@ function carsProfile(id, onClose) {
     else if (a === 'health') mtCarHealth(id);
     else if (a === 'book') API.newBooking({ car: id });
     else if (a === 'bk') API.openBooking(b.getAttribute('data-v'));
-    else if (a === 'trip') { UI.closeAll(); go('tracking', { tab: 'history', car: id }); }
   });
   return dr;
 }

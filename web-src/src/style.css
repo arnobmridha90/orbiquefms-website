@@ -126,13 +126,6 @@ svg{display:block}
 @keyframes pulse{50%{opacity:.35}}
 .d-av{width:38px;height:38px;border-radius:50%;background:var(--avatar-bg);display:grid;place-items:center;font-weight:600;font-size:14px;color:var(--text2);position:relative;border:0;margin-left:4px}
 .d-av::after{content:'';position:absolute;right:0;bottom:0;width:9px;height:9px;border-radius:50%;background:var(--success);box-shadow:0 0 0 2px var(--paper)}
-.d-ticker{overflow:hidden;border-top:1px solid var(--divider);height:28px;font-size:12px;color:var(--text2);white-space:nowrap;position:relative}
-.d-ticker-in{display:inline-flex;gap:36px;padding-left:24px;line-height:28px;animation:tick 48s linear infinite}
-.d-ticker-in span{display:inline-flex;align-items:center;gap:6px}
-.d-ticker-in span::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--primary)}
-.d-ticker-in b{font-weight:600;color:var(--text)}
-.d-ticker-in em{font-style:normal;color:var(--text3)}
-@keyframes tick{to{transform:translateX(-50%)}}
 .d-main{flex:1;padding:24px;width:100%;max-width:1488px;margin:0 auto}
 .d-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 24px 20px;color:var(--text2);font-size:15px;max-width:1488px;width:100%;margin:0 auto}
 .d-foot a{color:var(--primary-text)}
@@ -741,7 +734,7 @@ svg{display:block}
 .vk-key{animation:vk-fall 3.2s ease-in infinite}
 @keyframes vk-shake{0%,28%,60%,100%{transform:translateX(0)}32%{transform:translateX(-7px)}36%{transform:translateX(7px)}40%{transform:translateX(-5px)}44%{transform:translateX(5px)}48%{transform:translateX(0)}}
 .vk-shake{animation:vk-shake 3.2s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){[class*="vk-"]{animation:none!important;opacity:1!important}.d-ticker-in{animation:none}.vd-rise,.vd-draw{animation:none}}
+@media (prefers-reduced-motion:reduce){[class*="vk-"]{animation:none!important;opacity:1!important}.vd-rise,.vd-draw{animation:none}}
 
 /* ============================================================ platform admin (Orbique PMS look) */
 .pm{--o-brand:#0B5D54;--o-brand-ink:#FFFFFF;--o-brand-hover:#094B44;--o-brand-soft:#E4F1EE;--o-accent:#C9A227;--o-accent-ink:#14181F;

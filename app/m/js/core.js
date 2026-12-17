@@ -592,7 +592,6 @@ var CODES = {
   'maintenance.view': 'Maintenance', 'maintenance.create': 'Log services', 'maintenance.edit': 'Edit services', 'maintenance.delete': 'Delete services', 'maintenance.see_costs': 'Maintenance costs',
   'maintenance.manage_downtime': 'Workshop blocks', 'maintenance.manage_documents': 'Car papers',
   'summons.view': 'Summons', 'summons.upload': 'Add summons', 'summons.charge': 'Charge summons', 'summons.record_payment': 'Record summons payments', 'summons.waive': 'Waive summons',
-  'tracking.view': 'Where cars are', 'tracking.alarms': 'Tracker alarms',
   'expenses.view': 'Expenses', 'expenses.view_all': 'Everyone’s expenses', 'expenses.add': 'Add expenses', 'expenses.add_business': 'Business expenses', 'expenses.edit_own': 'Edit my expenses',
   'expenses.edit_all': 'Edit all expenses', 'expenses.staff_reports_all': 'Everyone’s money', 'expenses.manage_categories': 'Expense kinds',
   'reports.view': 'Reports', 'reports.see_amounts': 'Report amounts', 'reports.export_excel': 'Export reports',
@@ -600,14 +599,15 @@ var CODES = {
   'users.view': 'Team', 'users.create': 'Add people', 'users.edit': 'Edit people', 'users.deactivate': 'Switch logins off', 'users.reset_password': 'Reset passwords',
   'users.manage_roles': 'Roles', 'users.view_audit': 'Activity', 'users.manage': 'Settings',
   'employees.view': 'Field agents', 'employees.view_documents': 'Staff documents',
-  'leads.view': 'Leads', 'leads.manage': 'Handle leads', 'leads.settings': 'Assistant settings'
+  'leads.view': 'Leads', 'leads.manage': 'Handle leads', 'leads.settings': 'Assistant settings',
+  'reviews.view': 'Google reviews', 'reviews.reply': 'Reply to reviews'
 };
 var ROLES = {
   owner: { name: 'Owner', codes: ['*'] },
-  manager: { name: 'Manager', codes: ['bookings.*', 'billing.*', 'deposits.*', 'customers.*', 'customer_notes.*', 'cars.*', 'maintenance.*', 'summons.*', 'tracking.*', 'expenses.view', 'expenses.view_all', 'expenses.add', 'expenses.add_business', 'expenses.edit_own', 'expenses.staff_reports_all', 'reports.*', 'tasks.*', 'leads.*', 'users.view', 'users.view_audit', 'employees.view'] },
-  frontdesk: { name: 'Front desk', codes: ['bookings.view', 'bookings.create', 'bookings.edit', 'bookings.see_amounts', 'bookings.edit_amounts', 'bookings.change_status', 'bookings.view_documents', 'billing.view', 'billing.record_payment', 'billing.issue_receipt', 'billing.issue_invoice', 'billing.send', 'deposits.view', 'customers.view', 'customers.edit', 'customers.view_documents', 'customers.check_ic', 'customers.blacklist_view', 'customer_notes.view', 'customer_notes.add', 'cars.view', 'maintenance.view', 'summons.view', 'tracking.view', 'expenses.view', 'expenses.add', 'expenses.edit_own', 'tasks.view', 'tasks.create', 'tasks.assign', 'leads.view', 'leads.manage', 'users.view'] },
-  fleet: { name: 'Fleet', codes: ['bookings.view', 'cars.*', 'maintenance.*', 'summons.view', 'summons.upload', 'tracking.*', 'expenses.view', 'expenses.add', 'expenses.edit_own', 'tasks.view', 'tasks.create', 'customers.view'] },
-  agent: { name: 'Driver / Agent', codes: ['bookings.view', 'customers.view', 'cars.view', 'tasks.view', 'expenses.view', 'expenses.add', 'expenses.edit_own', 'tracking.view'] },
+  manager: { name: 'Manager', codes: ['bookings.*', 'billing.*', 'deposits.*', 'customers.*', 'customer_notes.*', 'cars.*', 'maintenance.*', 'summons.*', 'reviews.*', 'expenses.view', 'expenses.view_all', 'expenses.add', 'expenses.add_business', 'expenses.edit_own', 'expenses.staff_reports_all', 'reports.*', 'tasks.*', 'leads.*', 'users.view', 'users.view_audit', 'employees.view'] },
+  frontdesk: { name: 'Front desk', codes: ['bookings.view', 'bookings.create', 'bookings.edit', 'bookings.see_amounts', 'bookings.edit_amounts', 'bookings.change_status', 'bookings.view_documents', 'billing.view', 'billing.record_payment', 'billing.issue_receipt', 'billing.issue_invoice', 'billing.send', 'deposits.view', 'customers.view', 'customers.edit', 'customers.view_documents', 'customers.check_ic', 'customers.blacklist_view', 'customer_notes.view', 'customer_notes.add', 'cars.view', 'maintenance.view', 'summons.view', 'expenses.view', 'expenses.add', 'expenses.edit_own', 'tasks.view', 'tasks.create', 'tasks.assign', 'leads.view', 'leads.manage', 'users.view'] },
+  fleet: { name: 'Fleet', codes: ['bookings.view', 'cars.*', 'maintenance.*', 'summons.view', 'summons.upload', 'expenses.view', 'expenses.add', 'expenses.edit_own', 'tasks.view', 'tasks.create', 'customers.view'] },
+  agent: { name: 'Driver / Agent', codes: ['bookings.view', 'customers.view', 'cars.view', 'tasks.view', 'expenses.view', 'expenses.add', 'expenses.edit_own'] },
   accountant: { name: 'Accountant', codes: ['bookings.view', 'bookings.see_amounts', 'bookings.see_revenue', 'bookings.export', 'billing.*', 'deposits.*', 'expenses.*', 'reports.*', 'customers.view', 'cars.view', 'cars.see_instalment', 'maintenance.view', 'maintenance.see_costs', 'summons.view', 'summons.record_payment', 'users.view'] },
   readonly: { name: 'Read-only', codes: ['bookings.view', 'customers.view', 'cars.view', 'maintenance.view', 'summons.view', 'tasks.view', 'reports.view'] }
 };
@@ -619,7 +619,7 @@ function noAccess(code) { return '<div class="empty noaccess">' + I('lock') + '<
 function openTasksOf(staffId) { return (S.tasks || []).filter(function (t) { return (t.staff || []).indexOf(staffId) >= 0 && (t.status === 'Pending' || t.status === 'In Progress'); }).length; }
 
 /* per-person preferences: S.prefs is the signed-in person's object inside S.prefsBy */
-var PREF_DEFAULTS = { new: true, change: true, staff: true, wa: true, pay: true, due: true, job: true, tomorrow: true, lead: true, service: true, alarm: true, startTab: 'home' };
+var PREF_DEFAULTS = { new: true, change: true, staff: true, wa: true, pay: true, due: true, job: true, tomorrow: true, lead: true, service: true, startTab: 'home' };
 function usePrefs(d) { d = d || S; if (!d) return; d.prefsBy = d.prefsBy || {}; var k = d.me || 'guest'; d.prefsBy[k] = Object.assign({}, PREF_DEFAULTS, d.prefsBy[k] || {}); d.prefs = d.prefsBy[k]; }
 
 /* ---------------- logs and activity ---------------- */
@@ -653,8 +653,7 @@ var KINDS = {
   job: { label: 'My job in 30 minutes', desc: 'A pick-up, return or task given to you starts soon', icon: 'key' },
   tomorrow: { label: 'Tomorrow\u2019s schedule', desc: 'An evening summary of what goes out and comes back tomorrow', icon: 'cal' },
   lead: { label: 'New lead waiting', desc: 'A customer on WhatsApp is ready for a person to take over', icon: 'bot' },
-  service: { label: 'Service or paper due', desc: 'A service, road tax, insurance or inspection is due soon', icon: 'wrench' },
-  alarm: { label: 'Tracker alarm', desc: 'A car tracker reports a power cut, tow or a move without a booking', icon: 'warn' }
+  service: { label: 'Service or paper due', desc: 'A service, road tax, insurance or inspection is due soon', icon: 'wrench' }
 };
 /* The inbox is per person: a notification shows only to people whose role allows its kind (kindAllowed in notifs.js), never to the person
    who caused it (n.from), and only to n.to when it is personal. Read and cleared are kept per person (readBy / hiddenFor). */
@@ -796,7 +795,7 @@ function replaceHash(h) { history.replaceState(history.state, '', location.pathn
 var TAB_OF = { home: 'home', inbox: 'home', bookings: 'bookings', booking: 'bookings', availability: 'bookings', calendar: 'bookings', new: 'new', chat: 'chat',
   more: 'more', schedules: 'more', schedule: 'more', tasks: 'more', task: 'more', cars: 'more', car: 'more', carinfo: 'more', customers: 'more', customer: 'more',
   money: 'more', mymoney: 'more', deposits: 'more', deposit: 'more', cash: 'more', invoices: 'more', instalments: 'more', expenses: 'more', expense: 'more', reports: 'more',
-  maintenance: 'more', summons: 'more', transactions: 'more', documents: 'more', tracking: 'more', team: 'more', person: 'more', settings: 'more', activity: 'more', leads: 'chat', notifs: 'more', company: 'more', install: 'more', slip: 'home' };
+  maintenance: 'more', summons: 'more', reviews: 'more', transactions: 'more', documents: 'more', team: 'more', person: 'more', settings: 'more', activity: 'more', leads: 'chat', notifs: 'more', company: 'more', install: 'more', slip: 'home' };
 window.addEventListener('hashchange', function () { closeAllSheets(); render(true); });
 window.addEventListener('scroll', function () { var t = $('.top'); if (t) t.classList.toggle('scrolled', window.scrollY > 4); }, { passive: true });
 

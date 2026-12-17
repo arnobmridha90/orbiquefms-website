@@ -2,7 +2,7 @@
    #cars      the fleet: sticky plate search, status chips with counts, one row per car
    #car/<id>  the car page (health card): photos, papers, service, odometer, rates, owner, instalment, where it is, quick actions
    API: CarPage.open(id), CarPage.edit(id), CarPage.km(id), CarPage.odoHistory(id), CarPage.photos(id)
-   Shared helpers for the M7 files (maintenance.js, summons.js, tracking.js) live in M7 below. */
+   Shared helpers for the M7 files (maintenance.js, summons.js) live in M7 below. */
 
 var M7 = (function () {
   var PAPER_TYPES = ['Road tax', 'Insurance', 'Grant', 'PUSPAKOM', 'Permit'];
@@ -248,12 +248,6 @@ var CarPage = (function () {
       inst = '<div class="sec"><h2>Instalment</h2>' + (can('expenses.view') ? '<a href="#instalments">All instalments</a>' : '') + '</div><div class="kv cr-kv cr-rates"><div><div class="k">Monthly</div><div class="v money">' + rm(c.instalment.monthly) + '</div></div><div><div class="k">Due on</div><div class="v">Day ' + esc(c.instalment.day) + '</div></div><div><div class="k">Bank</div><div class="v">' + esc(c.instalment.bank) + '</div></div></div>' +
         (nextDue ? '<div class="banner ' + (nd < 0 ? 'red' : nd <= 5 ? 'amber' : 'blue') + ' cr-banner">' + I(nd < 0 ? 'warn' : 'info') + '<div>Next payment <b class="money">' + rm(nextDue.amt) + '</b> ' + (nd < 0 ? 'was due ' + (-nd) + ' day' + (nd === -1 ? '' : 's') + ' ago' : nd === 0 ? 'is due today' : 'is due on ' + esc(M7.ymd(nextDue.due))) + '. Ends ' + esc(M7.ymd(c.instalment.endsOn)) + '.</div></div>' : '');
     }
-    var where = '';
-    if (can('tracking.view')) {
-      var tk = (S.tracker || []).filter(function (t) { return t.car === c.id; })[0];
-      where = '<div class="sec"><h2>Where is it now</h2><a href="' + hashWith('tracking', { q: c.plate }) + '">Show on map</a></div>' + (tk ? '<div class="list"><div class="card2"><div class="c2-main"><div class="c2-t1">' + chip(tk.state, { Moving: 'green', Parked: 'blue', Offline: 'grey' }[tk.state]) + ' ' + (tk.state === 'Moving' ? esc(Math.round(tk.speed) + ' km/h') : '') + '</div><div class="c2-t2">Updated <span data-ago="' + esc(tk.at) + '">' + esc(ago(tk.at)) + '</span></div></div>' +
-        '<a class="btn ghost sm cr-maps" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + tk.lat.toFixed(5) + ',' + tk.lng.toFixed(5) + '">' + I('map') + 'Open in Maps</a></div></div>' : '<div class="card cr-none">This car has no tracker.</div>');
-    }
     var sm = (S.summons || []).filter(function (s) { return s.car === c.id; }), smOpen = sm.filter(function (s) { return ['Paid', 'Waived'].indexOf(s.status) < 0; }).length;
     var smHtml = can('summons.view') && sm.length ? '<div class="sec"><h2>Summons</h2></div><a class="card2 list cr-sm" href="' + hashWith('summons', { q: c.plate, f: 'all' }) + '"><div class="c2-main"><div class="c2-t1">' + sm.length + ' summons for this car</div><div class="c2-t2">' + (smOpen ? smOpen + ' still open' : 'All settled') + '</div></div>' + (smOpen ? chip(smOpen + ' open', 'amber') : chip('Settled', 'green')) + '</a>' : '';
     var html = topbar(c.plate, { back: '#cars', sub: c.make + ' ' + c.model, right: right }) + '<main class="cr-page">' + noGoBanner + hero +
@@ -265,9 +259,9 @@ var CarPage = (function () {
       '<div class="sec"><h2>Odometer</h2></div><div class="list">' + odoHtml + '</div>' +
       ((can('reports.view') || can('maintenance.view')) ? useHtml(c) : '') +
       '<div class="sec"><h2>Rates</h2></div>' + rates +
-      '<div class="sec"><h2>Car details</h2></div>' + facts + owner + inst + where + smHtml +
+      '<div class="sec"><h2>Car details</h2></div>' + facts + owner + inst + smHtml +
       (c.note ? '<div class="sec"><h2>Note</h2></div><div class="card cr-note">' + esc(c.note) + '</div>' : '') + '</main>';
-    return { html: html, after: function () { if (window.Track && Track.startAgo && can('tracking.view')) Track.startAgo(); } };
+    return { html: html };
   }
   /* a car whose road tax or insurance has expired: booking it asks first */
   function bookAnyway(id) {

@@ -39,10 +39,10 @@ var MORE_GROUPS = function (bd) {
       ['#documents', 'file', 'Documents', DOC_ROWS().some(function (x) { return x[4]; })]]],
     ['Fleet', [
       ['#cars', 'car', 'Cars', can('cars.view')],
-      ['#maintenance', 'wrench', 'Maintenance', can('maintenance.view'), bd.maint, 'red'],
-      ['#tracking', 'map', 'Where is it now', can('tracking.view')]]],
+      ['#maintenance', 'wrench', 'Maintenance', can('maintenance.view'), bd.maint, 'red']]],
     ['People', [
       ['#customers', 'users', 'Customers', can('customers.view')],
+      ['#reviews', 'star', 'Google reviews', can('reviews.view'), (S.googleReviews || []).filter(function (r) { return !r.reply; }).length || null, 'amber'],
       ['#team', 'user', 'Team', can('users.view') || can('employees.view')]]]
   ];
 };

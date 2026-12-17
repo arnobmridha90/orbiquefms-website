@@ -4,7 +4,7 @@
    may use (23 sections, 128 codes from perms.js), and the role templates.
    Address: #page=team&view=people|access|templates&person=usr-2|emp-3&tab=login|access|profile|activity&action=add|agent
    =================================================================== */
-var TEAM_SEC_ICONS = { dashboard: 'layout-dashboard', bookings: 'calendar-event', customers: 'users', inspections: 'clipboard-check', cars: 'car', damage_packages: 'shield-check', signatures: 'signature', calendar: 'calendar', reports: 'report-analytics', faqs: 'help-circle', reviews: 'star', home_settings: 'settings', employees: 'id-badge-2', tasks: 'checklist', maintenance: 'tool', users: 'lock', billing: 'file-invoice', summons: 'gavel', deposits: 'cash-banknote', customer_notes: 'notes', expenses: 'receipt-2', tracking: 'radar-2', ic_check: 'id', leads: 'brand-whatsapp' };
+var TEAM_SEC_ICONS = { dashboard: 'layout-dashboard', bookings: 'calendar-event', customers: 'users', inspections: 'clipboard-check', cars: 'car', damage_packages: 'shield-check', signatures: 'signature', calendar: 'calendar', reports: 'report-analytics', faqs: 'help-circle', reviews: 'star', home_settings: 'settings', employees: 'id-badge-2', tasks: 'checklist', maintenance: 'tool', users: 'lock', billing: 'file-invoice', summons: 'gavel', deposits: 'cash-banknote', customer_notes: 'notes', expenses: 'receipt-2', ic_check: 'id', leads: 'brand-whatsapp' };
 /* the owner-private car switches: shown as their own group, and only administrators (full access) may change them */
 var TEAM_PRIVATE = ['cars.see_owner_details', 'cars.see_instalment', 'cars.view_owner_docs'];
 var TEAM_GUARD = 'This would leave nobody with full access. Give full access to someone else first.';

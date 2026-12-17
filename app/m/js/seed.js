@@ -560,6 +560,16 @@ function seedExtras(d) {
     d.alarms = [{ id: uid(), car: d.cars[4].id, kind: 'Power cut', at: iso(now - 190 * MIN) }, { id: uid(), car: d.cars[9].id, kind: 'Tow alarm', at: iso(now - 26 * HOUR) }];
   }
   d.alarms = d.alarms || [];
+  /* Google reviews (sample): what the google-reviews function copies in from Google */
+  if (!d.googleReviews) {
+    var GR = [['Nur Aisyah', 5, 'Very easy process from booking to return. The car was clean and the staff explained everything.', 10, null],
+      ['Daniel Wong', 4, 'Good car and fair price. Pick-up took a bit longer than planned but they kept me updated on WhatsApp.', 48, null],
+      ['Priya S.', 2, 'The deposit refund took 5 days, longer than I was told. The car itself was fine.', 75, null],
+      ['Hafiz Rahman', 5, 'Third time renting with them. Always on time, and the car is always full of petrol.', 150, 'Thank you Hafiz! Always a pleasure, see you on your next trip.'],
+      ['Sarah T.', 3, 'Car had a small scratch that was not on the form. They sorted it out when I showed the photo.', 290, 'Thank you for telling us, Sarah. We now take photos at every hand-over.'],
+      ['Kavitha M.', 1, 'Nobody answered the phone when I called on Sunday.', 800, null]];
+    d.googleReviews = GR.map(function (r, k) { return { id: 'g' + (k + 1), name: r[0], rating: r[1], text: r[2], at: iso(now - r[3] * HOUR), photo: null, source: 'google', reply: r[4] ? { text: r[4], at: iso(now - (r[3] - 6) * HOUR), by: null } : null }; });
+  }
   /* lead fields on WhatsApp threads */
   (d.wa || []).forEach(function (w) { if (!w.lead) w.lead = { state: w.status === 'Booked' ? 'booked' : w.handled === 'bot' ? 'assistant' : 'waiting', start: null, end: null, car: null, takenBy: null, question: '', at: (w.msgs[0] || {}).at }; });
   d.assistant = d.assistant || { on: true, by: 's1', at: iso(now - 5 * DAY) };

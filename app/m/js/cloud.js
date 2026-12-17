@@ -15,7 +15,8 @@ var FMS_CLOUD = (function () {
   var RECOVERY = /type=recovery/.test(location.hash);
   var sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'fms.auth' } });
   var COLLS = ['staff', 'quotes', 'cars', 'customers', 'bookings', 'notes', 'downtime', 'jobs', 'vendors', 'papers', 'odometer', 'summons', 'tasks', 'autoRules',
-    'deductions', 'refunds', 'bankIns', 'expenses', 'instalments', 'tracker', 'alarms', 'wa', 'staffChat', 'invoices', 'receipts', 'audit', 'schedules', 'answers'];
+    'deductions', 'refunds', 'bankIns', 'expenses', 'instalments', 'tracker', 'alarms', 'wa', 'staffChat', 'invoices', 'receipts', 'audit', 'schedules', 'answers', 'googleReviews'];
+  var READ_ONLY = { googleReviews: 1 };                   /* written only by a server function (google-reviews); the app never saves them */
   var APPEND_ONLY = { audit: 1, staffChat: 1 };          /* the app trims these lists in memory; trimming never deletes rows */
   var LOCAL_ONLY = ['notifs', 'recentCars', 'recentBookings', 'dueSeen'];
   var ws = null, user = null, snap = {}, blobSnap = {}, timer = null, flushing = false, again = false, dirtyRemote = false, failedOnce = {};
@@ -233,6 +234,7 @@ var FMS_CLOUD = (function () {
   }
   function canEdit(c) { return !MIRROR || (MIRROR.writable || []).indexOf(c) >= 0; }
   function collChanged(c) {
+    if (READ_ONLY[c]) return false;
     var ids = {}; (S[c] || []).forEach(function (r) { ids[r.id] = 1; });
     return (S[c] || []).some(function (r) { return snap[c][r.id] !== JSON.stringify(r); }) || Object.keys(snap[c]).some(function (id) { return !ids[id]; });
   }
@@ -267,6 +269,7 @@ var FMS_CLOUD = (function () {
     flushing = true;
     var ups = [], prefsKey = 'prefs:' + S.me;
     COLLS.forEach(function (c) {
+      if (READ_ONLY[c]) return;
       var list = S[c] || [], seen = {};
       list.forEach(function (r) {
         if (!r || !r.id) return; seen[r.id] = 1;
@@ -495,5 +498,13 @@ var FMS_CLOUD = (function () {
     before.then(leave, leave);
   }
 
-  return { boot: boot, client: sb, ws: function () { return ws; }, flush: flush, on: true };
+  /* call one of the company's server functions (google-reviews and others) as the signed-in person; answers the JSON, or fails with its error */
+  function fn(name, body) {
+    return sb.auth.getSession().then(function (r) {
+      var tok = r.data && r.data.session ? r.data.session.access_token : '';
+      return fetch(cfg.url + '/functions/v1/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ org: ws && ws.id }, body || {})) });
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'No answer from the server. Try again.'); return j; }); },
+      function (e) { throw e && e.message && !/fetch/i.test(e.message) ? e : new Error('No connection. Try again.'); });
+  }
+  return { boot: boot, client: sb, ws: function () { return ws; }, flush: flush, fn: fn, on: true };
 })();
