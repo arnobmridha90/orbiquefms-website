@@ -54,10 +54,26 @@ VIEWS.calendar = function (r) {
     var g = $('#calgoto');
     g.addEventListener('change', function () { if (!/^\d{4}-\d{2}-\d{2}$/.test(g.value)) return; var d = fromInputs(g.value, '00:00'); calFrom = calDay(d, -14); calN = 70; calDraw(); calScrollTo(calDay(d, -1)); });
     var busy = false;
-    wrap.addEventListener('scroll', function () { if (busy) return; busy = true; requestAnimationFrame(function () { busy = false; calEdges(); calLabel(); }); }, { passive: true });
+    wrap.addEventListener('scroll', function () { if (busy) return; busy = true; requestAnimationFrame(function () { busy = false; calEdges(); calLabel(); calStick(); }); }, { passive: true });
+    calFit(); window.addEventListener('resize', calFit);
   } };
 };
-function calDraw() { var g = $('#calgrid'); if (!g) return; g.innerHTML = calGrid(calFrom, calDay(calFrom, calN), calN); calLabel(); }
+function calDraw() { var g = $('#calgrid'); if (!g) return; g.innerHTML = calGrid(calFrom, calDay(calFrom, calN), calN); calLabel(); calStick(); }
+/* the grid ends above the bottom bar, so the last car row can always be scrolled into view */
+function calFit() {
+  var w = $('#calwrap'); if (!w || !w.isConnected) { window.removeEventListener('resize', calFit); return; }
+  var nav = document.querySelector('.nav'), navH = nav ? nav.offsetHeight : 62;
+  w.style.maxHeight = Math.max(240, window.innerHeight - w.getBoundingClientRect().top - window.scrollY - navH - 10) + 'px';
+}
+/* a long booking keeps its name in view: the label slides along the bar as the days scroll */
+function calStick() {
+  var w = $('#calwrap'); if (!w) return;
+  var sl = w.scrollLeft;
+  [].forEach.call(w.querySelectorAll('.cal-bar.long'), function (b) {
+    var t = b.firstChild, left = b.parentNode.offsetLeft + b.offsetLeft, room = b.offsetWidth - t.offsetWidth - 16;
+    var x = Math.max(0, Math.min(room, sl - left)); t.style.transform = x ? 'translateX(' + x + 'px)' : '';
+  });
+}
 function calScrollTo(d) { var w = $('#calwrap'); if (!w) return; w.scrollLeft = Math.max(0, Math.round((d - calFrom) / DAY) * CAL_W); calEdges(); calLabel(); }
 /* near an edge: add days there (and let the far side go once the strip is long) */
 function calEdges(dx) {
@@ -115,7 +131,7 @@ function calGrid(s, e, N) {
       /* the tap area is at least 40 px wide, centred on the bar and kept inside the row */
       var hw = Math.max(40, w), hl = Math.max(0, Math.min(N * CAL_W - hw, a - (hw - w) / 2));
       return '<button type="button" class="cal-hit" style="left:' + hl + 'px;width:' + hw + 'px" onclick="location.hash=\'#booking/' + b.id + '\'" aria-label="' + esc(b.code + ', ' + cu.name + ', ' + liveStatus(b) + ', ' + durationText(b.start, b.end)) + '">' +
-        '<span class="cal-bar tone-' + tone + (late ? ' late' : '') + (b.bookingStatus === 'Completed' ? ' done' : '') + (new Date(b.start).getTime() < S0 ? ' cut-l' : '') + (new Date(b.end).getTime() > E0 ? ' cut-r' : '') + '" style="left:' + (a - hl) + 'px;width:' + w + 'px"><span>' + esc(firstName(cu.name)) + ' · ' + len + '</span></span></button>';
+        '<span class="cal-bar tone-' + tone + (w < 100 ? ' narrow' : ' long') + (late ? ' late' : '') + (b.bookingStatus === 'Completed' ? ' done' : '') + (new Date(b.start).getTime() < S0 ? ' cut-l' : '') + (new Date(b.end).getTime() > E0 ? ' cut-r' : '') + '" style="left:' + (a - hl) + 'px;width:' + w + 'px"><span>' + esc(firstName(cu.name)) + ' · ' + len + '</span></span></button>';
     }).join('');
     rows += '<div class="cal-row"><a class="cal-car" href="#car/' + c.id + '"><span class="cal-pic">' + carPic(c) + '</span><b>' + esc(c.plate) + '</b><small>' + esc(c.model) + (c.status !== 'active' ? ' · ' + (c.status === 'sold' ? 'Sold' : 'Not in use') : '') + '</small></a><div class="cal-track" style="width:' + N * CAL_W + 'px">' + cells + bars + '</div></div>';
   });
