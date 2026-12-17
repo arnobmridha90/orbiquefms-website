@@ -9,7 +9,7 @@ var SET_SECTIONS = [
   { id: 'start', label: 'Getting started', icon: 'rocket', group: 'Set up', need: 'billing.settings' },
   { id: 'startpage', label: 'Start page', icon: 'home', group: 'Just for you', need: null },
   { id: 'company', label: 'Company profile', icon: 'building', group: 'For everyone', need: 'billing.settings' },
-  { id: 'brand', label: 'Brand colours', icon: 'palette', group: 'For everyone', need: 'billing.settings' },
+  { id: 'brand', label: 'Brand identity', icon: 'palette', group: 'For everyone', need: 'billing.settings' },
   { id: 'rules', label: 'Rules and amounts', icon: 'list-check', group: 'For everyone', need: 'billing.settings' },
   { id: 'locations', label: 'Our locations', icon: 'map-pin', group: 'For everyone', need: 'bookings.manage_locations' },
   { id: 'places', label: 'Other places', icon: 'plane', group: 'For everyone', need: 'bookings.manage_locations' },
@@ -35,7 +35,7 @@ function setGuide(b, d) {
   var done = (d.settings.gsDone = d.settings.gsDone || {}), pub = S.ws.published[b.id];
   var list = [
     { id: 'company', t: 'Fill in your company details', d: 'Name, registration number, address, phone and email. They print on invoices, receipts and the agreement.', ok: !!(b.legal && b.reg && b.address && b.phone && b.email), act: ['Company profile', function (ctx) { setGoSec(ctx, 'company'); }] },
-    { id: 'logo', t: 'Add your logo and colours', d: 'Every page, the booking form, the documents and the website use them.', ok: !!(b.logoImg || b.mark), act: ['Brand colours', function (ctx) { setGoSec(ctx, 'brand'); }] },
+    { id: 'logo', t: 'Add your logo and colours', d: 'Every page, the booking form, the documents and the website use them.', ok: !!(b.logoImg || b.mark), act: ['Brand identity', function (ctx) { ctx.go('brand'); }] },
     { id: 'bank', t: 'Add your bank details', d: 'Customers see them on invoices so they can pay by transfer.', ok: !!(d.company && d.company.bank && d.company.bank.accNo), act: ['Bank details', function (ctx) { setGoSec(ctx, 'bank'); }] },
     { id: 'rules', t: 'Check the rules and amounts', d: 'Fines, the usual deposit and the hours in the rental terms the customer signs.', ok: !!d.settings.rulesChecked, act: ['Rules and amounts', function (ctx) { setGoSec(ctx, 'rules'); }] },
     { id: 'locations', t: 'Add where customers pick up and drop off', d: 'Each place becomes a choice in the booking form.', ok: b.locations.length > 0, act: ['Our locations', function (ctx) { setGoSec(ctx, 'locations'); }] },
@@ -91,7 +91,7 @@ PAGES['settings'] = {
   search: [
     { label: 'Getting started', icon: 'rocket', keywords: 'setup checklist', run: function (ctx) { setGoSec(ctx, 'start'); } },
     { label: 'Company profile', icon: 'building', keywords: 'name address registration', run: function (ctx) { setGoSec(ctx, 'company'); } },
-    { label: 'Brand colours and logo', icon: 'palette', keywords: 'colors logo theme', run: function (ctx) { setGoSec(ctx, 'brand'); } },
+    { label: 'Brand identity (logo and colours)', icon: 'palette', keywords: 'colors logo theme brand identity', run: function (ctx) { ctx.go('brand'); } },
     { label: 'Rules and amounts', icon: 'list-check', keywords: 'fines deposit', run: function (ctx) { setGoSec(ctx, 'rules'); } },
     { label: 'Our locations', icon: 'map-pin', keywords: 'pick-up drop-off agents', run: function (ctx) { setGoSec(ctx, 'locations'); } },
     { label: 'Other places (airport, station)', icon: 'plane', keywords: 'airport jetty delivery fee', run: function (ctx) { setGoSec(ctx, 'places'); } },
@@ -118,7 +118,7 @@ SET_DRAW.start = function (el, ctx, redraw) {
         (!x.ok ? UI.btn(x.byHand ? 'Not done' : 'Mark done', { kind: 't', size: 'sm', attrs: { 'data-gs-mark': x.id } }) : '') + UI.btn(x.act[0], { kind: x.done ? 'o' : 'c', size: 'sm', icon: 'arrow-right', attrs: { 'data-gs-go': x.id } }) + '</div></li>';
     }).join('') + '</ol></div></div>' +
     setCard('Set up a new company', 'The first-time setup a new business goes through: upload the logo, the name and colours are picked from it, and the dashboard is ready. In this sample it adds your company next to the three made-up ones.',
-      '<div class="row wrap gap16"><span class="set-logo-ph">' + i('photo-plus') + '</span><div class="grow b2">PNG, JPG or SVG. A square logo works best. The colours can be changed afterwards in Brand colours.</div><label class="btn c">' + i('upload') + 'Start setup with a logo<input type="file" accept="image/*" data-file="logo" hidden></label></div>');
+      '<div class="row wrap gap16"><span class="set-logo-ph">' + i('photo-plus') + '</span><div class="grow b2">PNG, JPG or SVG. A square logo works best. The colours can be changed afterwards on the Brand identity page.</div><label class="btn c">' + i('upload') + 'Start setup with a logo<input type="file" accept="image/*" data-file="logo" hidden></label></div>');
   el.querySelectorAll('[data-gs-go]').forEach(function (x) { x.addEventListener('click', function () { var it = list.filter(function (z) { return z.id === x.getAttribute('data-gs-go'); })[0]; it.act[1](ctx); }); });
   el.querySelectorAll('[data-gs-mark]').forEach(function (x) { x.addEventListener('click', function () { var id = x.getAttribute('data-gs-mark'), dn = d.settings.gsDone; dn[id] = !dn[id]; setLog(me().name + (dn[id] ? ' marked "' : ' unmarked "') + list.filter(function (z) { return z.id === id; })[0].t + '" in Getting started'); redraw(); }); });
 };
@@ -162,35 +162,12 @@ SET_DRAW.company = function (el, ctx, redraw) {
     render(); UI.toast('Company profile saved. The menu, documents and website now use it.');
   });
 };
-/* ---------- Brand colours ---------- */
-SET_DRAW.brand = function (el, ctx, redraw) {
-  var b = ctx.brand, d = ctx.data;
-  var sw = function (k, label, help) { return '<div class="set-sw"><label class="set-swatch" style="background:' + b[k] + '"><input type="color" value="' + b[k].toLowerCase() + '" data-col="' + k + '" aria-label="' + label + '"></label><div class="grow"><div class="t1c fw5">' + label + ' <span class="b2 num">' + b[k] + '</span></div><div class="b2">' + help + '</div></div></div>'; };
-  var orig = SET_ORIG[b.id], changed = orig && (orig[0] !== b.primary || orig[1] !== b.secondary || orig[2] !== b.accent);
-  el.innerHTML = '<div class="set-brand">' + setCard('Brand colours', 'Picked from your logo. Change any of them; every page, the booking form, the agreement, invoices and the website follow.',
-    '<div class="row wrap gap16 set-logo-row"><div class="set-logo">' + (b.logoImg ? '<img src="' + b.logoImg + '" alt="Logo">' : b.mark || i('photo')) + '</div><div class="col gap8"><div class="t1c fw5">Logo</div><div class="b2">PNG, JPG or SVG. A square logo works best.</div><div class="row wrap gap8"><label class="btn o sm">' + i('upload') + 'Upload new logo<input type="file" accept="image/*" data-set-logo hidden></label>' + UI.btn('Pick colours from logo again', { kind: 't', size: 'sm', icon: 'color-picker', attrs: { 'data-repick': '1' } }) + '</div></div></div>' +
-      '<div class="set-sws">' + sw('primary', 'Main colour', 'Buttons, the selected menu item, links, money coming in, the booking form buttons.') + sw('secondary', 'Dark colour', 'The big income card, table header bands on Excel files and PDFs, the plate badge, the rule pictures.') + sw('accent', 'Second colour', 'Small highlights and some website designs.') + '</div>' +
-      UI.alert('Only the colours and the logo change. Pages, layout and functions stay the same for every company.', 'pri'),
-    '<span class="b2 grow">' + esc(b.colorsLabel || '') + '</span>' + UI.btn('Back to the original colours', { kind: 'o', icon: 'arrow-back-up', disabled: !changed, attrs: { 'data-col-reset': '1' } })) +
-    setCard('Preview', 'How the colours look in use', '<div class="col gap16"><div class="row wrap gap8">' + UI.btn('Add Booking', { icon: 'plus' }) + UI.btn('Export', { kind: 'o' }) + UI.chip('Selected', 'pri') + '</div><div class="d-item set-pv-nav" aria-current="page">' + i('calendar-event') + '<span>Bookings</span></div>' +
-      '<div class="set-pv-hero"><span>Income</span><b>' + UI.fmt.money(sum(d.days), { dp: 0 }) + '</b></div><div class="set-pv-bf"><div class="row gap8">' + mark(b) + '<b>' + esc(b.short) + '</b></div><div class="b2">Step 1 of 4 · Check your booking</div><span class="set-pv-btn">Yes, this is correct</span></div></div>') + '</div>';
-  /* saved for the company (the real app: its identity, which the phone app, the documents and the website read) */
-  var keep = function (logo) { if (window.fmsSaveBrand) window.fmsSaveBrand({ primary: b.primary, dark: b.secondary, accent: b.accent, label: b.colorsLabel || '', logo: logo || null }); };
-  var apply = function (label, logo) { b.colorsLabel = label; applyTheme(b); keep(logo); };
-  el.querySelectorAll('[data-col]').forEach(function (inp) {
-    inp.addEventListener('input', function () { var k = inp.getAttribute('data-col'); b[k] = inp.value.toUpperCase(); inp.parentNode.style.background = inp.value; applyTheme(b); });
-    inp.addEventListener('change', function () { var k = inp.getAttribute('data-col'); apply('Your own colours'); setLog(me().name + ' changed the ' + { primary: 'main', secondary: 'dark', accent: 'second' }[k] + ' colour to ' + b[k]); render(); UI.toast('Colour saved. Every page now uses ' + b[k] + '.'); });
-  });
-  el.querySelector('[data-col-reset]').addEventListener('click', function () { b.primary = orig[0]; b.secondary = orig[1]; b.accent = orig[2]; apply('Original colours'); setLog(me().name + ' went back to the original colours'); render(); UI.toast('Back to the original colours.'); });
-  el.querySelector('[data-set-logo]').addEventListener('change', function (ev) {
-    var f = ev.target.files[0]; if (!f) return;
-    if (!/^image\//.test(f.type)) { UI.toast('Choose an image file (PNG, JPG or SVG).', { tone: 'warn' }); return; }
-    UI.readImage(f, { max: 1200, png: true }).then(function (r) { var img = new Image(); img.onload = function () { var c = colorsFromImage(img); b.logoImg = r.dataUrl; b.primary = c.primary; b.secondary = c.secondary; b.accent = c.accent; apply('Picked from your logo', r.dataUrl); setLog(me().name + ' uploaded a new logo'); render(); UI.toast('Logo saved. Colours picked from it: ' + c.primary + ' and ' + c.secondary + '.'); }; img.src = r.dataUrl; });
-  });
-  el.querySelector('[data-repick]').addEventListener('click', function () {
-    if (b.logoImg) { var img = new Image(); img.onload = function () { var c = colorsFromImage(img); b.primary = c.primary; b.secondary = c.secondary; b.accent = c.accent; apply('Picked from your logo'); render(); UI.toast('Colours picked from your logo again.'); }; img.src = b.logoImg; return; }
-    if (orig) { b.primary = orig[0]; b.secondary = orig[1]; b.accent = orig[2]; apply('Picked from the logo'); render(); UI.toast('Colours picked from the logo: ' + orig[0] + ' and ' + orig[1] + '.'); }
-  });
+/* ---------- Brand identity (its own page) ---------- */
+SET_DRAW.brand = function (el, ctx) {
+  /* the logo and colours have their own page now (Brand identity) */
+  el.innerHTML = setCard('Brand identity', 'Your logo and colours have their own page: upload the logo, the colours are picked from it, and the app and documents follow.',
+    '<div class="row wrap gap16 set-logo-row"><div class="set-logo">' + (ctx.brand.logoImg ? '<img src="' + ctx.brand.logoImg + '" alt="Logo">' : ctx.brand.mark || i('photo')) + '</div>' + UI.btn('Open Brand identity', { icon: 'palette', attrs: { 'data-go-brand': '1' } }) + '</div>');
+  el.querySelector('[data-go-brand]').addEventListener('click', function () { ctx.go('brand'); });
 };
 /* ---------- Rules and amounts ---------- */
 var SET_RULES = [['smoking', 'Smoking fine', 'RM'], ['dashcam', 'Touching the dashcam', 'RM'], ['key', 'Lost car key', 'RM'], ['late', 'Late return, each started hour', 'RM'], ['toll', 'Lost toll card', 'RM'], ['deposit', 'Usual deposit', 'RM'], ['extendHours', 'Ask to extend at least', 'hours before return'], ['refundHours', 'Deposit refunded within', 'hours after return']];

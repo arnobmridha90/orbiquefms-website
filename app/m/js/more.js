@@ -63,6 +63,7 @@ VIEWS.more = function () {
     groups +
     '<div class="sec"><h2>Set-up</h2></div><div class="list mo-set">' +
     row('#settings', 'gear', 'Settings', can('users.manage') ? 'Company, places, fees, signature' : 'Company details and my start tab') +
+    row('#brand', 'paint', 'Brand identity', 'Your logo and colours') +
     row('#notifs', 'bell', 'Notifications', PUSH.sub ? 'Phone notifications on' : 'Choose what you get') +
     (can('users.view_audit') ? row('#activity', 'activity', 'Activity', 'Who did what, and when') : '') +
     row('#install', 'install', 'Install app', standalone() ? 'Installed' : 'Add to Home Screen') +

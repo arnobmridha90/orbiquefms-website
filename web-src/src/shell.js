@@ -32,13 +32,14 @@ var PAGE_META = {
   'faqs': ['FAQs', 'help-circle', 'faqs.view'],
   'reviews': ['Reviews', 'star', 'reviews.view'],
   'home-settings': ['Home Settings', 'settings', 'home_settings.view'],
+  'brand': ['Brand identity', 'palette', null],
   'team': ['Team', 'users-group', 'users.view'],
   'activity': ['Activity log', 'history', 'users.view_audit'],
   'settings': ['Settings', 'adjustments', null],
   'website': ['Website', 'world', 'home_settings.view']
 };
 /* old addresses that still work */
-var PAGE_ALIASES = { 'staff-report': ['staff-reports'], staffreports: ['staff-reports'], assistant: ['leads'], 'booking-assistant': ['leads'], employees: ['team', { view: 'people' }], users: ['team', { view: 'people' }], roles: ['team', { view: 'templates' }], overview: ['dashboard'], damage: ['damage-packages'], installments: ['instalments'], home: ['home-settings'], 'apps/calendar': ['calendar'], login: ['dashboard'] };
+var PAGE_ALIASES = { 'staff-report': ['staff-reports'], staffreports: ['staff-reports'], assistant: ['leads'], 'booking-assistant': ['leads'], employees: ['team', { view: 'people' }], users: ['team', { view: 'people' }], roles: ['team', { view: 'templates' }], overview: ['dashboard'], damage: ['damage-packages'], installments: ['instalments'], home: ['home-settings'], branding: ['brand'], 'brand-identity': ['brand'], 'apps/calendar': ['calendar'], login: ['dashboard'] };
 function pageAllowed(id) { var m = PAGE_META[id]; if (!m) return true; var need = m[2]; if (!need) return true; return [].concat(need).every(function (c) { return can(c); }); }
 function pageTitle(id) { var p = PAGES[id]; return (p && p.title) || (PAGE_META[id] ? PAGE_META[id][0] : 'Page'); }
 

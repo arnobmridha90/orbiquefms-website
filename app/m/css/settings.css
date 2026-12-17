@@ -73,3 +73,23 @@
 #stTab button { flex: 1; padding: 0 4px; min-height: 42px; }
 .st-pct { position: relative; }
 .st-pct i { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-style: normal; font-weight: 650; color: var(--muted); pointer-events: none; }
+
+/* Brand identity (#brand, brand.js) */
+.br-lead { margin: 4px 2px 12px; }
+.br-logo { display: flex; flex-direction: column; gap: 12px; align-items: stretch; padding: 14px; }
+.br-stage { height: 120px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); display: flex; align-items: center; justify-content: center; }
+.br-stage img { max-height: 84px; max-width: 80%; object-fit: contain; }
+.br-mk { width: 64px; height: 64px; }
+.br-mk svg, .br-mk img { width: 100%; height: 100%; }
+.br-found { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 2px 4px; }
+.br-found span { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--muted, #6b7280); width: 52px; }
+.br-found i { display: block; width: 52px; height: 36px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+.br-role { padding: 12px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.br-chip { height: 44px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
+.br-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.br-pick button { width: 34px; height: 34px; border-radius: 9px; border: 1px solid rgba(0, 0, 0, .15); padding: 0; }
+.br-pick button.on { outline: 2px solid #111; outline-offset: 2px; }
+.br-own { position: relative; width: 34px; height: 34px; border-radius: 9px; border: 1px dashed #c4c8d0; display: grid; place-items: center; color: #6b7280; }
+.br-own svg { width: 18px; height: 18px; }
+.br-own input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
+#brDoc .bill-page, #brDoc svg { display: block; width: 100%; height: auto; background: #fff; }
