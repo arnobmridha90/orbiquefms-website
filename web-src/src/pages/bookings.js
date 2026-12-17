@@ -923,7 +923,7 @@ function bkOpenBooking(code, prefill) {
        shorter or cheaper booking that leaves the customer paid more than the new total */
     var stTo = chSt ? f.status : null, stW = x && stTo && stTo !== x.status ? bkStatusWarn(x, stTo) : {};
     if (stW.block) { UI.toast(stW.block, { tone: 'warn', ms: 6000 }); showErrors([['status', 'Not yet: the pick-up is still to come']]); return false; }
-    var payNew = !x ? 0 : amt ? r.c.payable : bkCalc({ start: r.s, end: r.e, rate: x.rate, hourly: x.hourly, dep: x.dep, disc: x.disc, deliv: x.deliv, ret: x.ret, others: x.others, covDaily: r.pk ? r.pk.daily : 0 }).payable;
+    var payNew = !x ? 0 : amt ? r.c.payable : bkCalc({ start: r.s, end: r.e, rate: x.rate, hourly: x.hourly, dep: x.dep, disc: x.disc, deliv: x.deliv, ret: x.ret, others: x.others, covDaily: r.pk ? r.pk.daily : r.f.pkg === 'manual' ? +r.f.covDaily || 0 : 0 }).payable;
     var overNew = x ? bookingOverpaid(x, payNew) : 0, overGrew = overNew > bookingOverpaid(x || '') + 0.004;
     var again = function (extra) { return function (ch) { return ch ? save(sure, Object.assign({}, how, extra(ch))) : false; }; };
     /* who the booking is for. Typed details that match a customer on file (phone or IC), without picking them, ask first:
@@ -987,7 +987,7 @@ function bkOpenBooking(code, prefill) {
       pkg: pk ? pk.id : null, cov: f.pkg === 'manual' ? { name: f.covName || 'Cover', daily: +f.covDaily || 0, max: +f.covMax || 0 } : null,
       startOpt: so[0], pickup: so[1] || (x ? x.pickup : (B().locations[0] || {}).n), startPlace: sOpt && sOpt.place ? sOpt.place : null, endOpt: eo[0], drop: eo[1] || (x ? x.drop : (B().locations[0] || {}).n), endPlace: eOpt && eOpt.place ? eOpt.place : null, delNote: f.delNote, retNote: f.retNote,
       method: f.method, signature: f.signature || null, filledByAdmin: !!f.filledByAdmin, submitted: !!f.submitted, cust: person, docs: docs, updated: NOW() };
-    if (!amt) { if (x) ['rate', 'hourly', 'dep', 'disc', 'deliv', 'ret', 'others'].forEach(function (k) { rec[k] = x[k]; }); var c2 = bkCalc({ start: r.s, end: r.e, rate: rec.rate, hourly: rec.hourly, dep: rec.dep, disc: rec.disc, deliv: rec.deliv, ret: rec.ret, others: rec.others, covDaily: pk ? pk.daily : 0 }); rec.rent = c2.rent; rec.payable = c2.payable; rec.dmg = c2.cover; rec.days = c2.days; }
+    if (!amt) { if (x) ['rate', 'hourly', 'dep', 'disc', 'deliv', 'ret', 'others'].forEach(function (k) { rec[k] = x[k]; }); var c2 = bkCalc({ start: r.s, end: r.e, rate: rec.rate, hourly: rec.hourly, dep: rec.dep, disc: rec.disc, deliv: rec.deliv, ret: rec.ret, others: rec.others, covDaily: pk ? pk.daily : rec.cov ? rec.cov.daily : 0 }); rec.rent = c2.rent; rec.payable = c2.payable; rec.dmg = c2.cover; rec.days = c2.days; }
     rec.status = chSt ? f.status : (x ? x.status : 'Pending'); rec.pay = chSt ? f.pay : (x ? x.pay : '');
     if (chSt && rec.pay === 'Deposit Refunded' && !(x && x.pay === 'Deposit Refunded') && !canPickRefunded({ end: r.e, pay: x ? x.pay : '' })) rec.pay = x ? x.pay : '';
     var rules = applyStatusRules(x, rec), notes = rules.notes || []; rec.status = rules.status; rec.pay = rules.pay; rec.submitted = !!rules.submitted;
@@ -1301,22 +1301,22 @@ PAGES['bookings'] = {
     };
     var docsCell = function (x) {
       var inv = bkInvoice(x.code), nr = bkReceipts(x.code).length;
-      return UI.iconBtn('copy', 'Copy Link (booking form)', { size: 'sm', attrs: { 'data-bk': 'copy' } }) +
-        (can2('bookings.view_documents') ? UI.iconBtn('file-type-pdf', x.submitted ? 'View PDF (signed agreement)' : 'Agreement not signed yet', { size: 'sm', cls: x.submitted ? '' : 'bkx-dim', attrs: { 'data-bk': 'pdf' } }) : '') +
+      /* the booking form link is under Links (Handover column) only */
+      return (can2('bookings.view_documents') ? UI.iconBtn('file-type-pdf', x.submitted ? 'View PDF (signed agreement)' : 'Agreement not signed yet', { size: 'sm', cls: x.submitted ? '' : 'bkx-dim', attrs: { 'data-bk': 'pdf' } }) : '') +
         UI.iconBtn('file-invoice', 'Invoice and receipts' + (inv ? ': ' + inv.no : ': no invoice yet') + (nr ? ', ' + plural(nr, 'receipt') : ''), { size: 'sm', cls: inv ? 'bkx-has' : '', attrs: { 'data-bk': 'bill' } });
     };
     var insCell = function (x) { var ok = d.inspections.some(function (z) { return z.booking === x.code; }); return '<button type="button" class="bkx-ins' + (ok ? ' done' : '') + '" data-bk="ins" title="Inspection: view the data, copy the agent or customer link">' + i(ok ? 'circle-check' : 'circle-dashed') + (ok ? 'Done' : 'Links') + i('chevron-down', 'bkx-caret') + '</button>'; };
     var cols = [
       { key: 'n', label: 'Booking ID', sort: true, nowrap: true, render: function (x) { return '<b class="bkx-id">' + x.code + '</b><small class="bkx-sub">' + plural(x.days, 'day') + '</small>'; } },
       { key: 'cust', label: 'Customer', sort: function (x) { return x.cust.name; }, render: function (x) { var fl = (x.cust.blacklist ? 'bad' : cuFlags(x.cust).careful ? 'warn' : cuFlags(x.cust).vip ? 'info' : ''); return '<div class="bkx-cu"><b class="ellip" title="' + esc(x.cust.name) + '">' + (fl && can2('customer_notes.view') ? '<span class="bkx-fl ' + fl + '" title="' + (fl === 'bad' ? 'Blacklisted' : fl === 'warn' ? 'Be careful' : 'VIP') + '"></span>' : '') + esc(x.cust.name) + '</b>' + UI.phone(x.cust.phone) + '</div>'; } },
-      { key: 'car', label: 'Car & period', sort: function (x) { return x.start; }, render: function (x) { return '<div class="bkx-carw">' + carsThumb(x.car, 'bkx-carph') + '<div class="bkx-car"><div><b>' + esc(x.car.plate) + '</b> <span>' + esc(x.car.model.split(' ')[0]) + ' · ' + esc(x.car.color) + '</span></div><div class="bkx-per" title="Pick-up ' + UI.fmt.dateTime(x.start) + ', return ' + UI.fmt.dateTime(x.end) + '">' + bkWhen(x.start) + i('arrow-right') + bkWhen(x.end) + '</div></div></div>'; } },
+      { key: 'car', label: 'Car & period', sort: function (x) { return x.start; }, render: function (x) { return '<div class="bkx-carw">' + carsThumb(x.car, 'bkx-carph') + '<div class="bkx-car"><div><b>' + esc(x.car.plate) + '</b> <span>' + esc(x.car.model.split(' ')[0]) + ' · ' + esc(x.car.color) + '</span></div><div class="bkx-per" title="Pick-up ' + UI.fmt.dateTime(x.start) + ', return ' + UI.fmt.dateTime(x.end) + '"><span>' + bkWhen(x.start) + '</span><span>' + i('arrow-right') + bkWhen(x.end) + '</span></div></div></div>'; } },
       { key: 'status', label: 'Status', sort: function (x) { return LISTS.bookingStatus.indexOf(x.status); }, render: function (x) { return '<div class="bkx-sts2">' + stChip(x, 'st') + stChip(x, 'pay') + '</div>'; } },
       { key: 'payable', label: seeAmt ? 'Amount' : 'Paid and due', money: true, sort: seeAmt ? true : function (x) { return x.status === 'Cancelled' ? -1 : bkMoney(x).due; }, render: amount },
       { key: 'agent', label: 'Handover', sort: function (x) { return bkAgents(x).join(', '); }, render: function (x) { var a = bkAgents(x); return '<div class="bkx-ho">' + (can2('inspections.view') ? insCell(x) : '') + (a.length ? '<span class="bkx-ag ellip" title="Agent: ' + esc(a.join(', ')) + '">' + i('user') + esc(a.map(function (n) { return n.split(' ')[0]; }).join(', ')) + '</span>' : '<span class="bkx-ag faint">' + i('user') + 'No agent yet</span>') + '</div>'; } },
       { key: 'docs', label: 'Documents', render: function (x) { return '<div class="bkx-ics">' + docsCell(x) + (can2('tasks.create') ? UI.iconBtn('calendar-plus', 'Assign Task', { size: 'sm', attrs: { 'data-bk': 'task' } }) : '') + '</div>'; } }
     ];
     var t = UI.table(root.querySelector('#bkx-t'), {
-      columns: cols, rows: rows, rowKey: 'code', minWidth: 1080, selectable: can2('bookings.edit') || can2('bookings.delete') || can2('bookings.view'), selected: st.sel, noun: 'booking', selLabel: 'selected',
+      columns: cols, rows: rows, rowKey: 'code', minWidth: 820, selectable: can2('bookings.edit') || can2('bookings.delete') || can2('bookings.view'), selected: st.sel, noun: 'booking', selLabel: 'selected',
       sort: st.sort, onSort: function (s) { st.sort = s; }, page: st.page, onPage: function (pg) { st.page = pg; }, pageSize: st.size || 10, pageSizes: [10, 25, 50, 100], maxHeight: 'min(74vh,900px)',
       rowClass: function (x) { return 'bkx-r' + (x.status === 'Cancelled' ? ' bkx-cx' : ''); },
       /* Edit and Delete only show here, once rows are ticked */

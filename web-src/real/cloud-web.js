@@ -396,7 +396,9 @@
       return { n: b.no, code: b.code, car: car, cust: cust, start: s, end: e, days: days, rent: rent, dep: dep, deliv: deliv, ret: ret, dmg: dmg, disc: disc, others: others,
         payable: rent + deliv + ret + dmg + others - disc + dep, received: received, status: b.bookingStatus || 'Pending', pay: PAY_FIX[String(b.paymentStatus || '').toLowerCase()] || '',
         agent: '', pickup: locName(b.pickLoc), drop: locName(b.retLoc), created: DT(b.created), inspected: !!(ins.agent || ins.customer), id: b.code, formId: b.formId || '', agentToken: b.agentToken || '',
-        hourly: hourly, rate: daily, pkg: b.cover ? b.cover.packageId || null : null, pkgName: b.cover ? b.cover.name || '' : '', method: b.method || '', startPlace: b.pickKind === 'place' ? b.pickLoc : null, endPlace: b.retKind === 'place' ? b.retLoc : null,
+        hourly: hourly, rate: daily, pkg: b.cover ? b.cover.packageId || null : null, pkgName: b.cover ? b.cover.name || '' : '',
+        /* a cover set by hand (no package): the booking opens with it, so it is not lost on the next save */
+        cov: b.cover && !b.cover.packageId ? { name: b.cover.name || '', daily: +b.cover.daily || 0, max: +b.cover.max || 0 } : null, method: b.method || '', startPlace: b.pickKind === 'place' ? b.pickLoc : null, endPlace: b.retKind === 'place' ? b.retLoc : null,
         startOpt: startOpt, endOpt: endOpt, delNote: b.deliveryNote || b.pickNote || '', retNote: b.retNote || '', signature: b.authoritySignature || null, filledByAdmin: b.source === 'Staff',
         submitted: !!b.submitted, submittedAt: DT(b.submittedAt), ip: '', updated: DT(b.updated || b.created), agentIds: (b.assigned || []).filter(function (a) { return staffBy[a]; }),
         docs: { icFront: fileObj(docs.icFront), icBack: fileObj(docs.icBack), dl: fileObj(docs.licence), poa: fileObj(docs.poa), other: (docs.other || []).map(function (x) { return fileObj(x); })[0] || null, others: (docs.other || []).map(function (x) { return fileObj(x); }) },

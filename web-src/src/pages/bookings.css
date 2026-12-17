@@ -327,3 +327,16 @@
 .ui-tbl tr.bkx-tap1 td{background:rgb(var(--primary-rgb) / .10)}
 .ui-card.bkx-tap1{box-shadow:0 0 0 2px var(--primary)}
 .ui-tbl tr[data-k],.ui-card[data-k]{touch-action:manipulation}
+/* the bookings table fits the screen: car, dates and names wrap instead of making the row scroll sideways */
+.pg-bookings #bkx-t .ui-t th,.pg-bookings #bkx-t .ui-t td{padding-left:8px;padding-right:8px}
+.pg-bookings #bkx-t .bkx-car{white-space:normal;min-width:150px}
+.pg-bookings #bkx-t .bkx-car b{white-space:nowrap}
+.pg-bookings #bkx-t .bkx-per > span{display:inline-flex;align-items:center;gap:4px}
+.pg-bookings #bkx-t .bkx-carw{min-width:0}
+.pg-bookings #bkx-t .bkx-per{white-space:normal;flex-wrap:wrap}
+.pg-bookings #bkx-t .bkx-per > *{white-space:nowrap}
+.pg-bookings #bkx-t .bkx-cu{max-width:170px;min-width:110px}
+.pg-bookings #bkx-t .bkx-cu b{white-space:normal}
+.pg-bookings #bkx-t .ui-t th{white-space:normal}
+.pg-bookings #bkx-t .bkx-car{min-width:130px}
+@media (max-width:1500px){.pg-bookings #bkx-t .bkx-carph{width:46px;height:32px}}
