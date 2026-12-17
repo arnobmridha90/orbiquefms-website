@@ -1751,14 +1751,15 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .bkx-stb:hover .ui-st{filter:brightness(.95);box-shadow:0 0 0 2px rgb(var(--primary-rgb) / .18)}
 .bkx-stb:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .bkx-stb > i{font-size:15px}
-.bkx-amt{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:92px;--c:var(--grey-rgb)}
+.bkx-amt{display:inline-flex;flex-direction:row;align-items:center;gap:10px;min-width:92px;--c:var(--grey-rgb)}
+.bkx-amt-m{display:flex;flex-direction:column;align-items:center;gap:2px}
 .bkx-amt b{font-weight:600;color:var(--text);font-size:13.5px;white-space:nowrap}
 .bkx-amt small{font-size:11.5px;font-weight:600;color:rgb(var(--c));white-space:nowrap}
 .bkx-amt.t-ok{--c:var(--success-rgb)}.bkx-amt.t-warn{--c:var(--warning-rgb)}.bkx-amt.t-bad{--c:var(--error-rgb)}.bkx-amt.t-info{--c:var(--info-rgb)}
 .bkx-amt.t-ok small{color:rgb(var(--success-rgb))}
-.bkx-amt .bkx-pay{margin:4px 0 2px}
-.bkx-amt .bkx-pay .btn{white-space:nowrap;height:28px;min-height:28px;padding:0 10px;font-size:12.5px;gap:5px}
-.bkx-amt .bkx-pay .btn i{font-size:15px}
+.bkx-sts2 .bkx-pay{margin-top:3px}
+.bkx-sts2 .bkx-pay .btn{white-space:nowrap;height:28px;min-height:28px;padding:0 10px;font-size:12.5px;gap:5px}
+.bkx-sts2 .bkx-pay .btn i{font-size:15px}
 .bkx-amt .bkx-paid{font-size:11.5px;font-weight:500;color:var(--text2);white-space:nowrap}
 .bkx-bar{display:block;width:92px;height:4px;border-radius:4px;background:var(--track);overflow:hidden}
 .bkx-bar i{display:block;height:100%;border-radius:4px;background:rgb(var(--c))}
@@ -2041,7 +2042,7 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .bkx-made h3{margin:0 0 2px;font-size:20px}
 .bkx-made-card{text-align:left;border:1px solid var(--divider);border-radius:12px;padding:6px 14px;margin:14px 0 10px}
 /* amount parts under the total on the list */
-.bkx-brk{display:flex;flex-direction:column;align-items:center;gap:1px;margin-top:4px;padding-top:4px;border-top:1px dashed var(--divider);font-size:11px;color:var(--text3);white-space:nowrap}
+.bkx-brk{display:flex;flex-direction:column;align-items:flex-end;gap:1px;padding-left:10px;border-left:1px dashed var(--divider);font-size:11px;color:var(--text3);white-space:nowrap}
 .bkx-brk b{font-size:11px;font-weight:600;color:var(--text2)}
 
 /* double click / double tap opens a booking: first tap marks the row */
@@ -2061,6 +2062,18 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .pg-bookings #bkx-t .ui-t th{white-space:normal}
 .pg-bookings #bkx-t .bkx-car{min-width:130px}
 @media (max-width:1500px){.pg-bookings #bkx-t .bkx-carph{width:46px;height:32px}}
+
+/* Arnob 17 Dec: amounts and their breakdown side by side (shorter rows); on narrower screens the car photo goes so the table still fits */
+.pg-bookings .bkx-list{container-type:inline-size}
+@container (max-width:1060px){
+  .pg-bookings #bkx-t .bkx-carph{display:none}
+  .pg-bookings #bkx-t .bkx-car{min-width:120px}
+}
+/* too narrow for side by side (small laptop with the menu open): the breakdown goes under again, never a sideways scroll */
+@container (max-width:1010px){
+  .pg-bookings #bkx-t .bkx-amt{flex-direction:column;gap:2px}
+  .pg-bookings #bkx-t .bkx-brk{border-left:0;padding-left:0;border-top:1px dashed var(--divider);padding-top:4px;margin-top:2px;align-items:center}
+}
 
 /* ---- pages/brand.css ---- */
 .pg-brand{display:flex;flex-direction:column;gap:24px}
@@ -14580,9 +14593,9 @@ PAGES['bookings'] = {
       if (x.status === 'Cancelled') return '<span class="faint">Cancelled</span>';
       var m = bkMoney(x), tip = 'Total ' + UI.fmt.money(m.total) + ' · Received ' + UI.fmt.money(m.rec) + ' · ' + (m.due > 0 ? 'Still due ' + UI.fmt.money(m.due) : m.over > 0 ? 'Paid ' + UI.fmt.money(m.over) + ' more than the total: give it back' : m.due < 0 ? 'Paid in full, plus ' + UI.fmt.money(-m.due) + ' of extra charges' : 'Paid in full');
       if (!seeAmt) tip = 'Received ' + UI.fmt.money(m.rec) + ' · ' + bkDueText(m);
-      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small>' + payBtn(x, m) + (seeAmt ? bkBreak(x) : '') + '</div>';
+      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '"><div class="bkx-amt-m">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small></div>' + (seeAmt ? bkBreak(x) : '') + '</div>';
     };
-    /* Arnob 17 Dec: Record payment right on each booking row (it was only inside the invoice icon's menu) */
+    /* Arnob 17 Dec: Record payment right on each booking row, under the payment status (it was only inside the invoice icon's menu) */
     var payBtn = function (x, m) {
       if (!can2('billing.record_payment') || x.status === 'Cancelled') return '';
       var due = m.due > 0.004;
@@ -14599,14 +14612,14 @@ PAGES['bookings'] = {
       { key: 'n', label: 'Booking ID', sort: true, nowrap: true, render: function (x) { return '<b class="bkx-id">' + x.code + '</b><small class="bkx-sub">' + plural(x.days, 'day') + '</small>'; } },
       { key: 'cust', label: 'Customer', sort: function (x) { return x.cust.name; }, render: function (x) { var fl = (x.cust.blacklist ? 'bad' : cuFlags(x.cust).careful ? 'warn' : cuFlags(x.cust).vip ? 'info' : ''); return '<div class="bkx-cu"><b class="ellip" title="' + esc(x.cust.name) + '">' + (fl && can2('customer_notes.view') ? '<span class="bkx-fl ' + fl + '" title="' + (fl === 'bad' ? 'Blacklisted' : fl === 'warn' ? 'Be careful' : 'VIP') + '"></span>' : '') + esc(x.cust.name) + '</b>' + UI.phone(x.cust.phone) + '</div>'; } },
       { key: 'car', label: 'Car & period', sort: function (x) { return x.start; }, render: function (x) { return '<div class="bkx-carw">' + carsThumb(x.car, 'bkx-carph') + '<div class="bkx-car"><div><b>' + esc(x.car.plate) + '</b> <span>' + esc(x.car.model.split(' ')[0]) + ' · ' + esc(x.car.color) + '</span></div><div class="bkx-per" title="Pick-up ' + UI.fmt.dateTime(x.start) + ', return ' + UI.fmt.dateTime(x.end) + '"><span>' + bkWhen(x.start) + '</span><span>' + i('arrow-right') + bkWhen(x.end) + '</span></div></div></div>'; } },
-      { key: 'status', label: 'Status', sort: function (x) { return LISTS.bookingStatus.indexOf(x.status); }, render: function (x) { return '<div class="bkx-sts2">' + stChip(x, 'st') + stChip(x, 'pay') + '</div>'; } },
+      { key: 'status', label: 'Status', sort: function (x) { return LISTS.bookingStatus.indexOf(x.status); }, render: function (x) { return '<div class="bkx-sts2">' + stChip(x, 'st') + stChip(x, 'pay') + payBtn(x, bkMoney(x)) + '</div>'; } },
       { key: 'payable', label: seeAmt ? 'Amount' : 'Paid and due', money: true, sort: seeAmt ? true : function (x) { return x.status === 'Cancelled' ? -1 : bkMoney(x).due; }, render: amount },
       { key: 'agent', label: 'Handover', sort: function (x) { return bkAgents(x).join(', '); }, render: function (x) { var a = bkAgents(x); return '<div class="bkx-ho">' + (can2('inspections.view') ? insCell(x) : '') + (a.length ? '<span class="bkx-ag ellip" title="Agent: ' + esc(a.join(', ')) + '">' + i('user') + esc(a.map(function (n) { return n.split(' ')[0]; }).join(', ')) + '</span>' : '<span class="bkx-ag faint">' + i('user') + 'No agent yet</span>') + '</div>'; } },
       { key: 'docs', label: 'Documents', render: function (x) { return '<div class="bkx-ics">' + docsCell(x) + (can2('tasks.create') ? UI.iconBtn('calendar-plus', 'Assign Task', { size: 'sm', attrs: { 'data-bk': 'task' } }) : '') + '</div>'; } }
     ];
     var t = UI.table(root.querySelector('#bkx-t'), {
       columns: cols, rows: rows, rowKey: 'code', minWidth: 820, selectable: can2('bookings.edit') || can2('bookings.delete') || can2('bookings.view'), selected: st.sel, noun: 'booking', selLabel: 'selected',
-      sort: st.sort, onSort: function (s) { st.sort = s; }, page: st.page, onPage: function (pg) { st.page = pg; }, pageSize: st.size || 10, pageSizes: [10, 25, 50, 100], maxHeight: 'min(74vh,900px)',
+      sort: st.sort, onSort: function (s) { st.sort = s; }, page: st.page, onPage: function (pg) { st.page = pg; }, pageSize: st.size || 50, /* Arnob 17 Dec: 50 bookings a page */ pageSizes: [10, 25, 50, 100], maxHeight: 'min(74vh,900px)',
       rowClass: function (x) { return 'bkx-r' + (x.status === 'Cancelled' ? ' bkx-cx' : ''); },
       /* Edit and Delete only show here, once rows are ticked */
       bulk: function (keys) {
