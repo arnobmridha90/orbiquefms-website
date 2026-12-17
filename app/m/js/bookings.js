@@ -283,7 +283,7 @@ function bkDepositLeftLine(b, p) {
 }
 function bkDocRow(b, kind, cu) {
   var url, title, sub, icon, ok = true;
-  if (kind === 'form') { url = Links.form(b); title = 'Customer form'; icon = 'file'; sub = b.submitted ? 'Form signed on ' + dFull(b.submittedAt || b.created) : 'Form not signed yet'; }
+  if (kind === 'form') { url = Links.form(b); title = 'Booking form link'; icon = 'file'; sub = b.submitted ? 'Form signed on ' + dFull(b.submittedAt || b.created) : 'Form not signed yet'; }
   else if (kind === 'pdf') { url = Links.pdf(b); title = 'Agreement PDF'; icon = 'receipt'; ok = !!b.submitted; sub = ok ? 'Signed agreement, ready to send' : 'Form not signed yet'; }
   else if (kind === 'agent') { url = Links.agent(b); title = 'Agent inspection link'; icon = 'camera'; ok = !!url; sub = ok ? 'For the staff who hands over the car' : 'No link yet for this booking'; }
   else { url = Links.customer(b); title = 'Customer inspection link'; icon = 'image'; sub = 'The customer takes photos before driving off'; }
@@ -307,7 +307,7 @@ function bkShareTo(b, kind) {
 function bkShare(id, kind, how) {
   var b = bk(id), text = bkShareText(b, kind), url = { form: Links.form, pdf: Links.pdf, agent: Links.agent, customer: Links.customer }[kind](b);
   if (kind === 'form') { bkFormSent(b, how); if (how === 'wa') Share.wa(bkShareTo(b, kind), text); else if (how === 'share') Share.native({ title: b.code, text: text.replace(url, '').trim(), url: url }); else Share.copy(url, 'Link copied'); return; }
-  if (how === 'wa') { Share.wa(bkShareTo(b, kind), text); bLog(b, { form: 'Customer form', pdf: 'Agreement PDF', agent: 'Agent inspection link', customer: 'Customer inspection link' }[kind] + ' sent on WhatsApp'); save(); say('WhatsApp opened with the message'); return; }
+  if (how === 'wa') { Share.wa(bkShareTo(b, kind), text); bLog(b, { form: 'Booking form link', pdf: 'Agreement PDF', agent: 'Agent inspection link', customer: 'Customer inspection link' }[kind] + ' sent on WhatsApp'); save(); say('WhatsApp opened with the message'); return; }
   if (how === 'share') { Share.native({ title: b.code, text: text.replace(url, '').trim(), url: url }); return; }
   Share.copy(url, 'Link copied');
 }
@@ -454,7 +454,9 @@ VIEWS.booking = function (r) {
     }).join('') + '</div>' : '') +
     '<div class="sec"><h2>Customer</h2></div>' + bkCustCard(b, cu) +
     '<div class="sec" id="bkdocs"><h2>Documents</h2><span class="small ' + (b.submitted ? 'tone-green-text' : 'muted') + '">' + (b.submitted ? 'Form signed on ' + dShort(b.submittedAt || b.created) : 'Form not signed yet') + '</span></div><div class="list">' +
-    bkDocRow(b, 'form', cu) + bkDocRow(b, 'pdf', cu) + bkDocRow(b, 'agent', cu) + bkDocRow(b, 'customer', cu) + '</div>' +
+    bkDocRow(b, 'pdf', cu) + '</div>' +
+    '<div class="sec"><h2>Links</h2></div><div class="list">' +
+    bkDocRow(b, 'form', cu) + bkDocRow(b, 'agent', cu) + bkDocRow(b, 'customer', cu) + '</div>' +
     '<div class="sec"><h2>Inspection</h2></div>' + bkInspection(b) +
     (window.Summons && Summons.forBooking ? Summons.forBooking(b.id) || '' : '') +
     '<div class="sec"><h2>Staff</h2></div>' + bkStaff(b) +
