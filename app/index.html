@@ -13452,8 +13452,8 @@ function bkOpenBooking(code, prefill) {
     var recAfter = function (code) { if (how.recordPay) setTimeout(function () { API.recordPayment(code); }, 250); };
     var tail2 = notes.length ? ' ' + notes.join(' ') : '';
     if (x) { DB.update('bookings', x, rec, { text: DB.actor() + ' changed booking ' + x.code }); UI.toast('Booking ' + x.code + ' updated.' + tail2, { ms: notes.length ? 6000 : 3500 }); recAfter(x.code); return true; }
-    var n = Math.max.apply(0, d.bookings.map(function (z) { return z.n; }).concat([B().startNo || 0])) + 1, code2 = B().code + '-' + String(n).padStart(5, '0'), hx = function () { return Math.random().toString(16).slice(2, 10); };
-    var nb = Object.assign({ n: n, code: code2, id: code2, received: 0, agent: '', created: NOW(), inspected: false, formId: B().id.slice(0, 3) + '-' + hx(), agentToken: 'agt-' + hx(), submittedAt: rec.submitted ? NOW() : null, ip: '', agentIds: agents.slice() }, rec);
+    var n = Math.max.apply(0, d.bookings.map(function (z) { return z.n; }).concat([B().startNo || 0])) + 1, code2 = B().code + '-' + String(n).padStart(5, '0'), hx = function (k) { var a = new Uint8Array(k || 12), o = ''; crypto.getRandomValues(a); for (var i = 0; i < a.length; i++) o += (a[i] % 36).toString(36); return o; };
+    var nb = Object.assign({ n: n, code: code2, id: code2, received: 0, agent: '', created: NOW(), inspected: false, formId: B().id.slice(0, 3) + '-' + hx(14), agentToken: 'agt-' + hx(20), submittedAt: rec.submitted ? NOW() : null, ip: '', agentIds: agents.slice() }, rec);
     if (nb.submitted) nb.custSig = { typed: person.name };
     if (leadId) nb.lead = leadId;
     DB.add('bookings', nb, { text: DB.actor() + ' created booking ' + code2 + ' (' + car.plate + ')' });

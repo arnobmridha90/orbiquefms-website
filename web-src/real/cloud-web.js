@@ -887,6 +887,9 @@
       o.locations = shown.concat(hidden);
       return o;
     }
+    /* the customer's booking-form link and the agent's handover link: made once with the booking and never changed after,
+       so a link already sent keeps working whatever is changed later (the page shows the latest details on refresh) */
+    function linkId(n) { var a = new Uint8Array(n), c = 'abcdefghijkmnopqrstuvwxyz23456789', o = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) o += c[a[i] % c.length]; return o; }
     function flush() {
       timer = null;
       if (busy) { again = true; return; }
@@ -905,7 +908,7 @@
           var id = idOfCode(x.code), old = id ? RAW.bookings[id] : null, r = old ? cp(old) : null;
           if (!r) {
             id = 'bw' + Date.now().toString(36) + Math.floor(Math.random() * 1e3);
-            r = { id: id, no: x.n, code: x.code, created: isoMY(x.created || new Date()), source: 'Staff', createdBy: meName(), formId: null, agentToken: null, log: [], payments: [], assigned: [], summonsIds: [],
+            r = { id: id, no: x.n, code: x.code, created: isoMY(x.created || new Date()), source: 'Staff', createdBy: meName(), formId: x.formId || linkId(16), agentToken: x.agentToken || linkId(24), log: [], payments: [], assigned: [], summonsIds: [],
               placeUnknown: false, submitted: !!x.submitted, submittedAt: isoMY(x.submittedAt), bookingStatus: 'Pending', paymentStatus: '', rates: {}, cover: null, isNew: true };
           }
           if (was !== vb) applyBooking(x, r, was ? JSON.parse(was) : null);
