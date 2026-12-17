@@ -98,3 +98,11 @@
 .cal-bar { top: 6px; height: 32px; }
 .cal-head .cal-car { min-height: 40px; }
 .cal-head .cal-track { min-height: 44px; }
+
+/* names on bookings (Arnob 17 Dec): a short booking's name runs past its bar as a pill of the same colour;
+   a long booking's name slides into view (calStick) */
+.calpage { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 8px); }
+.cal-bar.narrow { overflow: visible; padding: 0 4px; font-size: 11px; }
+.cal-bar.narrow > span { overflow: visible; text-overflow: clip; background: inherit; border-radius: 0 8px 8px 0; padding: 7px 7px 7px 0; margin: -7px 0; position: relative; z-index: 1; pointer-events: none; }
+.cal-bar.late.narrow > span { background: var(--t-red-bg); }
+.cal-bar.long > span { will-change: transform; }
