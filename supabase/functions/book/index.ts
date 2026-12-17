@@ -12,6 +12,12 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+// saves made for the customer or the agent say so, so the booking's history (booking_changes, migration 0009) names them
+const dbAs: Record<string, ReturnType<typeof createClient>> = {};
+function dbFor(actor?: string) {
+  if (!actor) return db;
+  return dbAs[actor] = dbAs[actor] || createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false }, global: { headers: { 'x-fms-actor': actor } } });
+}
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info, x-region', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const out = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const BUCKET = 'company-files';
@@ -42,8 +48,8 @@ async function findBooking(org: string, kind: string, key: string) {
   const { data } = await db.from('records').select('id, data').eq('org_id', org).eq('coll', 'bookings').eq('deleted', false).eq('data->>' + field, key).limit(1);
   return data && data[0] ? data[0].data as Rec : null;
 }
-async function save(org: string, coll: string, data: Rec) {
-  const { error } = await db.from('records').update({ data }).eq('org_id', org).eq('coll', coll).eq('id', data.id);
+async function save(org: string, coll: string, data: Rec, actor?: 'customer' | 'agent') {
+  const { error } = await dbFor(actor).from('records').update({ data }).eq('org_id', org).eq('coll', coll).eq('id', data.id);
   if (error) throw error;
 }
 async function sign(org: string, ref: unknown, secs = 3600): Promise<string | null> {
@@ -195,10 +201,11 @@ async function submitForm(org: Rec, b: Rec, x: Rec, ip: string) {
     if (s(em.name) || s(em.phone)) cu.emergency = { name: s(em.name, 120), phone: s(em.phone, 40), relation: s(em.relation, 40) };
     cu.docs = cu.docs || {};
     for (const k of ['icFront', 'icBack', 'licence']) { const r = mine(b, docs[k]); if (r) cu.docs[k] = r; }
-    await save(org.id, 'customers', cu);
+    await save(org.id, 'customers', cu, 'customer');
   }
   b.docs = b.docs || {};
   for (const k of ['icFront', 'icBack', 'licence']) { const r = mine(b, docs[k]); if (r) b.docs[k] = r; }
+  const resigned = !!b.submitted;
   if (b.submitted) { // signing again after a change: the earlier signature is kept with what it was for
     b.signHistory = [{ submittedAt: b.submittedAt || null, signature: b.signature || null, signatureTyped: b.signatureTyped || null, signIp: b.signIp || null, terms: b.signedTerms || null }].concat(b.signHistory || []).slice(0, 10);
   }
@@ -208,7 +215,8 @@ async function submitForm(org: Rec, b: Rec, x: Rec, ip: string) {
     b.bookingStatus = 'Agreement Signed';
     if (!PAID.includes(b.paymentStatus)) b.paymentStatus = 'Deposit due';
   }
-  await save(org.id, 'bookings', b);
+  (b.log = Array.isArray(b.log) ? b.log : []).push({ at, by: null, byName: 'Customer', text: resigned ? 'Customer signed the booking form again after changes' : 'Customer signed the booking form' });
+  await save(org.id, 'bookings', b, 'customer');
   return { ok: true };
 }
 
@@ -218,7 +226,8 @@ async function submitCustomer(org: Rec, b: Rec, x: Rec) {
   const photos = (Array.isArray(x.photos) ? x.photos : []).slice(0, 30).map((p: Rec) => ({ ref: mine(b, p && p.ref), note: s(p && p.note, 300) })).filter((p: Rec) => p.ref);
   if (photos.length < 4) throw new Error('Please add at least 4 photos of the car.');
   ins.customer = { photos: photos.map((p: Rec) => p.ref), notes: photos.map((p: Rec) => p.note), at: nowMy() };
-  await save(org.id, 'bookings', b);
+  (b.log = Array.isArray(b.log) ? b.log : []).push({ at: ins.customer.at, by: null, byName: 'Customer', text: 'Customer sent ' + photos.length + ' photos of the car' });
+  await save(org.id, 'bookings', b, 'customer');
   return { ok: true };
 }
 
@@ -233,7 +242,8 @@ async function submitAgent(org: Rec, b: Rec, x: Rec) {
   if ((!id || !lic) && !(await returning(org.id, b))) throw new Error('Please add the photos of the customer’s IC or passport and driving licence.');
   const g = x.gps && isFinite(+x.gps.lat) && isFinite(+x.gps.lng) ? { lat: +x.gps.lat, lng: +x.gps.lng } : null;
   ins.agent = { photos: { handover: [hand], id, licence: lic, odometer: odo }, km, note: s(x.note, 1000), at: nowMy(), gps: g, by: null };
-  await save(org.id, 'bookings', b);
+  (b.log = Array.isArray(b.log) ? b.log : []).push({ at: ins.agent.at, by: null, byName: 'Agent', text: 'Agent handover check done (odometer ' + km + ' km)' });
+  await save(org.id, 'bookings', b, 'agent');
   return { ok: true };
 }
 
