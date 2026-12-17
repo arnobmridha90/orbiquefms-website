@@ -3,7 +3,7 @@
    A notification whose link goes nowhere (empty or '#inbox') is only marked read. */
 var INBOX = { f: 'all' };
 VIEW_STATE.push(function () { INBOX = { f: 'all' }; });
-var INBOX_GROUPS = [['all', 'All', null], ['bookings', 'Bookings', ['new', 'change']], ['payments', 'Payments', ['pay']], ['chat', 'Chat', ['staff', 'wa', 'lead']], ['handovers', 'Handovers', ['due', 'job', 'tomorrow']], ['fleet', 'Fleet', ['service', 'alarm']]];
+var INBOX_GROUPS = [['all', 'All', null], ['bookings', 'Bookings', ['new', 'change']], ['payments', 'Payments', ['pay']], ['chat', 'Chat', ['staff', 'wa', 'lead']], ['handovers', 'Handovers', ['due', 'job', 'tomorrow']], ['fleet', 'Fleet', ['service']]];
 function notifLinkOk(l) { l = String(l || ''); return !!l && l !== '#' && l !== '#inbox'; }
 function notifRow(n) {
   return '<button type="button" class="notif ' + (notifRead(n) ? '' : 'unread') + '" data-nid="' + esc(n.id) + '" onclick="openNotif(\'' + esc(n.id) + '\')">' + kindIcon(n.kind) + '<div style="flex:1;min-width:0"><b>' + esc(n.title) + '</b><p>' + esc(n.body) + '</p><time>' + ago(n.at) + '</time></div></button>';

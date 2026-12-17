@@ -100,7 +100,7 @@ PAGES['settings'] = {
     { label: 'Handover fees', icon: 'coins', keywords: 'agent fee delivery return companion rate', run: function (ctx) { setGoSec(ctx, 'fees'); } },
     { label: 'Bank details', icon: 'building-bank', keywords: 'account duitnow transfer', run: function (ctx) { setGoSec(ctx, 'bank'); } },
     { label: 'Card fee', icon: 'credit-card', keywords: 'card charge percent', run: function (ctx) { setGoSec(ctx, 'card'); } },
-    { label: 'Fleet settings', icon: 'car', keywords: 'summons admin fee speed tracker reminder papers', run: function (ctx) { setGoSec(ctx, 'fleet'); } },
+    { label: 'Fleet settings', icon: 'car', keywords: 'summons admin fee dashcam reminder papers', run: function (ctx) { setGoSec(ctx, 'fleet'); } },
     { label: 'Booking assistant rules', icon: 'brand-whatsapp', keywords: 'hours turnaround hold delivery tiers', run: function (ctx) { setGoSec(ctx, 'assistant'); } },
     { label: 'Staff messages', icon: 'message-2', keywords: 'nightly schedule reminder whatsapp', run: function (ctx) { setGoSec(ctx, 'staffmsg'); } },
     { label: 'Menu layout', icon: 'menu-2', keywords: 'sidebar groups', run: function (ctx) { setGoSec(ctx, 'menu'); } },
@@ -498,35 +498,32 @@ SET_DRAW.card = function (el, ctx, redraw) {
 /* ---------- Fleet ---------- */
 SET_DRAW.fleet = function (el, ctx, redraw) {
   var co = ctx.data.company, fl = co.fleet || (co.fleet = { warnDays: {} });
-  var cur = { summonsAdminFee: co.summonsAdminFee, overspeed: fl.overspeed, historyDays: fl.historyDays, recipients: (fl.reminderRecipients || []).slice(), time: fl.reminderTime || '09:00', warn: Object.assign({}, fl.warnDays || {}), platforms: (co.trackerPlatforms || []).slice(), cams: (co.dashcamPlatforms || []).slice() };
+  var cur = { summonsAdminFee: co.summonsAdminFee, recipients: (fl.reminderRecipients || []).slice(), time: fl.reminderTime || '09:00', warn: Object.assign({}, fl.warnDays || {}), cams: (co.dashcamPlatforms || []).slice() };
   var platHtml = function (dr, list, title, ph) { return '<div class="set-tg">' + title + '</div><div class="row wrap gap6">' + dr[list].map(function (p, k) { return '<span class="chip grey">' + esc(p) + '<button type="button" class="set-x" data-plat-del="' + k + '" data-plat-list="' + list + '" aria-label="Remove ' + esc(p) + '">' + i('x') + '</button></span>'; }).join('') + '</div><div class="row gap8 mt8"><div class="inp grow" style="max-width:280px"><input data-plat-new="' + list + '" placeholder="' + ph + '" aria-label="' + ph + '" maxlength="40"></div>' + UI.btn('Add', { kind: 'o', size: 'sm', attrs: { 'data-plat-add': list } }) + '</div>'; };
   var papers = Object.keys(cur.warn);
   setFormCard(el, ctx, redraw, 'fleet', cur, {
-    title: 'Fleet', desc: 'Summons, speed alarms, tracking history and the paper reminders (road tax, insurance and the rest).',
+    title: 'Fleet', desc: 'Summons and the paper reminders (road tax, insurance and the rest).',
     body: function (dr) {
-      return '<div class="set-tg">Summons and tracking</div><div class="grid g3 set-form">' + UI.input({ key: 'summonsAdminFee', label: 'Summons admin fee', type: 'number', min: 0, step: '0.01', prefix: 'RM', value: dr.summonsAdminFee, help: 'Added to a summons the customer pays.' }) +
-        UI.input({ key: 'overspeed', label: 'Over-speed alarm above', type: 'number', min: 40, max: 250, value: dr.overspeed, help: 'km/h' }) + UI.input({ key: 'historyDays', label: 'Keep tracking history for', type: 'number', min: 1, max: 365, value: dr.historyDays, help: 'days' }) + '</div>' +
+      return '<div class="set-tg">Summons</div><div class="grid g3 set-form">' + UI.input({ key: 'summonsAdminFee', label: 'Summons admin fee', type: 'number', min: 0, step: '0.01', prefix: 'RM', value: dr.summonsAdminFee, help: 'Added to a summons the customer pays.' }) + '</div>' +
         '<div class="set-tg">Paper reminders</div><div class="grid g2 set-form"><div class="set-rcp"></div>' + UI.select({ key: 'time', label: 'Send the reminders at', value: dr.time, options: setTimes(30) }) + '</div>' +
         '<p class="b2">Warn this many days before a paper runs out (0 = no warning):</p><div class="grid g3 set-form">' + papers.map(function (k) { return UI.input({ key: 'w-' + k, label: k, type: 'number', min: 0, max: 365, value: dr.warn[k], help: 'days before' }); }).join('') + '</div>' +
-        platHtml(dr, 'platforms', 'Tracker platforms', 'Add a tracker platform') + platHtml(dr, 'cams', 'Dashcam platforms', 'Add a dashcam platform');
+        platHtml(dr, 'cams', 'Dashcam platforms', 'Add a dashcam platform');
     },
     read: function (f, dr) {
-      ['summonsAdminFee', 'overspeed', 'historyDays'].forEach(function (k) { if (k in f) dr[k] = setNB(f[k]); });
+      ['summonsAdminFee'].forEach(function (k) { if (k in f) dr[k] = setNB(f[k]); });
       if (f.time) dr.time = f.time; if ('rcp' in f) dr.recipients = String(f.rcp || '').split(',').filter(Boolean);
       papers.forEach(function (k) { if (('w-' + k) in f) dr.warn[k] = setNB(f['w-' + k]); });
     },
     check: function (dr) {
-      if ([dr.summonsAdminFee, dr.overspeed, dr.historyDays].some(function (v) { return v === '' || isNaN(v) || v < 0; })) return 'Type the admin fee, the speed and the days.';
-      if (dr.overspeed < 40) return 'An over-speed alarm below 40 km/h would ring all day.';
-      if (dr.historyDays < 1 || dr.historyDays > 365) return 'Keep the tracking history for 1 to 365 days.';
+      if ([dr.summonsAdminFee].some(function (v) { return v === '' || isNaN(v) || v < 0; })) return 'Type the summons admin fee.';
       if (papers.some(function (k) { return dr.warn[k] === '' || dr.warn[k] < 0; })) return 'Type the days for every paper (0 is fine).';
       if (!dr.recipients.length) return 'Choose at least one person to get the paper reminders.';
       return '';
     },
     save: function (dr) {
-      var ch = [].concat(setDiff('Summons admin fee', co.summonsAdminFee, dr.summonsAdminFee), setDiff('Over-speed', fl.overspeed, dr.overspeed), setDiff('Tracking history days', fl.historyDays, dr.historyDays), setDiff('Reminder time', fl.reminderTime, dr.time), setDiff('Reminder recipients', (fl.reminderRecipients || []).map(function (u) { return staffName(u); }).join(', '), dr.recipients.map(function (u) { return staffName(u); }).join(', ')), setDiff('Tracker platforms', (co.trackerPlatforms || []).join(', '), dr.platforms.join(', ')), setDiff('Dashcam platforms', (co.dashcamPlatforms || []).join(', '), dr.cams.join(', ')));
+      var ch = [].concat(setDiff('Summons admin fee', co.summonsAdminFee, dr.summonsAdminFee), setDiff('Reminder time', fl.reminderTime, dr.time), setDiff('Reminder recipients', (fl.reminderRecipients || []).map(function (u) { return staffName(u); }).join(', '), dr.recipients.map(function (u) { return staffName(u); }).join(', ')), setDiff('Dashcam platforms', (co.dashcamPlatforms || []).join(', '), dr.cams.join(', ')));
       papers.forEach(function (k) { ch = ch.concat(setDiff(k + ' warning days', (fl.warnDays || {})[k], dr.warn[k])); });
-      co.summonsAdminFee = setNum(dr.summonsAdminFee); fl.overspeed = +dr.overspeed; fl.historyDays = +dr.historyDays; fl.reminderTime = dr.time; fl.reminderRecipients = dr.recipients.slice(); fl.warnDays = Object.assign({}, dr.warn); co.trackerPlatforms = dr.platforms.slice(); co.dashcamPlatforms = dr.cams.slice();
+      co.summonsAdminFee = setNum(dr.summonsAdminFee); fl.reminderTime = dr.time; fl.reminderRecipients = dr.recipients.slice(); fl.warnDays = Object.assign({}, dr.warn); co.dashcamPlatforms = dr.cams.slice();
       return ch;
     },
     saved: 'Fleet settings saved.',

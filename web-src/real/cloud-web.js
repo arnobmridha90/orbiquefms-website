@@ -11,7 +11,15 @@
   var sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'fms.auth' } });
   var host = document.getElementById('app');
   var esc0 = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  window.FMS_CLOUD = { sb: sb };
+  /* call one of the company's server functions (google-reviews and others) as the signed-in person; answers the JSON, or fails with its error */
+  var callFn = function (name, body) {
+    return sb.auth.getSession().then(function (r) {
+      var tok = r.data && r.data.session ? r.data.session.access_token : '';
+      return fetch(cfg.url + '/functions/v1/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ org: ORG }, body || {})) });
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'No answer from the server. Try again.'); return j; }); },
+      function (e) { throw e && e.message && !/fetch/i.test(e.message) ? e : new Error('No connection. Try again.'); });
+  };
+  window.FMS_CLOUD = { sb: sb, fn: callFn };
 
   /* ---------- which company: the first part of the address, or ?co= ---------- */
   var RESERVED = ['app', 'www', 'staff-preview'];
@@ -495,6 +503,9 @@
     /* dashboard history and sample-only lists */
     d.dashHist = []; d.dashHistExp = [];
     d.reviews = []; d.faqs = d.faqs || [];
+    /* Google reviews: copied in by the google-reviews function (coll googleReviews); replies go through that function too */
+    d.googleReviews = (colls.googleReviews || []).map(function (r) { return { id: r.id, name: r.name || 'A Google user', rating: +r.rating || 0, text: r.text || '', at: DT(r.at), photo: r.photo || null, source: 'google',
+      reply: r.reply ? { text: r.reply.text || '', at: DT(r.reply.at), by: r.reply.by ? nameOf(r.reply.by) || null : null } : null }; }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
 
     /* old dashboard strip: this month by day, from the real bookings and expenses */
     var Y = now.getFullYear(), M = now.getMonth(), dim = now.getDate();

@@ -397,7 +397,7 @@ var PERM_SECTIONS = [
 "id": "reviews",
 "name": "Reviews",
 "menu": "/reviews",
-"desc": "Customer reviews shown on the public website.",
+"desc": "Google reviews with replies from FMS, and the reviews shown on the public website.",
 "codes": [
 [
 "reviews.view",
@@ -421,6 +421,12 @@ var PERM_SECTIONS = [
 "reviews.delete",
 "Delete reviews",
 "Permanently delete a review.",
+0
+],
+[
+"reviews.reply",
+"Reply to reviews",
+"Reply to Google reviews from FMS. The reply shows publicly on Google under the company name.",
 0
 ]
 ]
@@ -902,38 +908,6 @@ var PERM_SECTIONS = [
 ]
 },
 {
-"id": "tracking",
-"name": "Tracking",
-"menu": "/tracking",
-"desc": "Where each car is now, its trips and alarms, from the GPS trackers on the Tracksolid platform.",
-"codes": [
-[
-"tracking.view",
-"See this section",
-"See where the cars are now: state, speed and last position.",
-0
-],
-[
-"tracking.history",
-"See trip history",
-"Look at where a car went on a given day.",
-0
-],
-[
-"tracking.alarms",
-"See alarms",
-"See the alarms the trackers raised (over-speed, power cut, SOS and so on).",
-0
-],
-[
-"tracking.manage_accounts",
-"Manage tracker accounts",
-"Connect, change and test the Tracksolid accounts, and link a tracker to a car by hand.",
-0
-]
-]
-},
-{
 "id": "ic_check",
 "name": "IC check accounts",
 "menu": "/settings/ic-check",
@@ -979,7 +953,6 @@ var PERM_SECTIONS = [
     deposits: ['bookings.view', 'bookings.see_amounts'],
     billing: ['bookings.view', 'bookings.see_amounts'],
     maintenance: ['cars.view'],
-    tracking: ['cars.view'],
     calendar: ['bookings.view', 'cars.view'],
     reports: ['bookings.view', 'cars.view'],
     summons: ['bookings.view'],
