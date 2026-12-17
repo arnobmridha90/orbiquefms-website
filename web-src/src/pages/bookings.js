@@ -1324,7 +1324,7 @@ PAGES['bookings'] = {
         return '<span class="bkx-tip" title="' + (one ? '' : 'Tick only one booking to ' + (ed ? 'edit' : 'view') + ' it.') + '">' + UI.btn(ed ? 'Edit' : 'View', { kind: 'o', size: 'sm', icon: ed ? 'pencil' : 'eye', disabled: !one, attrs: { 'data-act': 'edit' } }) + '</span>' +
           (can2('bookings.delete') ? UI.btn(keys.length > 1 ? 'Delete ' + keys.length : 'Delete', { kind: 'err', size: 'sm', icon: 'trash', attrs: { 'data-act': 'delete' } }) : '');
       },
-      onRowClick: function (x) { if (bkIsPhone()) bkSummary(x); else bkOpenBooking(x.code); },
+      onRowClick: function (x) { bkOpenBooking(x.code); }, /* one tap opens the booking, on the phone too (was a summary pop-up first) */
       empty: { icon: 'calendar-off', title: 'No bookings match', text: 'Clear the search or the filters.' },
       card: function (x) {
         var m = bkMoney(x);
