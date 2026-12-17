@@ -33,11 +33,15 @@
 .bkx-stb:hover .ui-st{filter:brightness(.95);box-shadow:0 0 0 2px rgb(var(--primary-rgb) / .18)}
 .bkx-stb:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .bkx-stb > i{font-size:15px}
-.bkx-amt{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:92px;--c:var(--grey-rgb)}
+.bkx-amt{display:inline-flex;flex-direction:row;align-items:center;gap:10px;min-width:92px;--c:var(--grey-rgb)}
+.bkx-amt-m{display:flex;flex-direction:column;align-items:center;gap:2px}
 .bkx-amt b{font-weight:600;color:var(--text);font-size:13.5px;white-space:nowrap}
 .bkx-amt small{font-size:11.5px;font-weight:600;color:rgb(var(--c));white-space:nowrap}
 .bkx-amt.t-ok{--c:var(--success-rgb)}.bkx-amt.t-warn{--c:var(--warning-rgb)}.bkx-amt.t-bad{--c:var(--error-rgb)}.bkx-amt.t-info{--c:var(--info-rgb)}
 .bkx-amt.t-ok small{color:rgb(var(--success-rgb))}
+.bkx-sts2 .bkx-pay{margin-top:3px}
+.bkx-sts2 .bkx-pay .btn{white-space:nowrap;height:28px;min-height:28px;padding:0 10px;font-size:12.5px;gap:5px}
+.bkx-sts2 .bkx-pay .btn i{font-size:15px}
 .bkx-amt .bkx-paid{font-size:11.5px;font-weight:500;color:var(--text2);white-space:nowrap}
 .bkx-bar{display:block;width:92px;height:4px;border-radius:4px;background:var(--track);overflow:hidden}
 .bkx-bar i{display:block;height:100%;border-radius:4px;background:rgb(var(--c))}
@@ -320,7 +324,7 @@
 .bkx-made h3{margin:0 0 2px;font-size:20px}
 .bkx-made-card{text-align:left;border:1px solid var(--divider);border-radius:12px;padding:6px 14px;margin:14px 0 10px}
 /* amount parts under the total on the list */
-.bkx-brk{display:flex;flex-direction:column;align-items:center;gap:1px;margin-top:4px;padding-top:4px;border-top:1px dashed var(--divider);font-size:11px;color:var(--text3);white-space:nowrap}
+.bkx-brk{display:flex;flex-direction:column;align-items:flex-end;gap:1px;padding-left:10px;border-left:1px dashed var(--divider);font-size:11px;color:var(--text3);white-space:nowrap}
 .bkx-brk b{font-size:11px;font-weight:600;color:var(--text2)}
 
 /* double click / double tap opens a booking: first tap marks the row */
@@ -340,3 +344,15 @@
 .pg-bookings #bkx-t .ui-t th{white-space:normal}
 .pg-bookings #bkx-t .bkx-car{min-width:130px}
 @media (max-width:1500px){.pg-bookings #bkx-t .bkx-carph{width:46px;height:32px}}
+
+/* Arnob 17 Dec: amounts and their breakdown side by side (shorter rows); on narrower screens the car photo goes so the table still fits */
+.pg-bookings .bkx-list{container-type:inline-size}
+@container (max-width:1060px){
+  .pg-bookings #bkx-t .bkx-carph{display:none}
+  .pg-bookings #bkx-t .bkx-car{min-width:120px}
+}
+/* too narrow for side by side (small laptop with the menu open): the breakdown goes under again, never a sideways scroll */
+@container (max-width:1010px){
+  .pg-bookings #bkx-t .bkx-amt{flex-direction:column;gap:2px}
+  .pg-bookings #bkx-t .bkx-brk{border-left:0;padding-left:0;border-top:1px dashed var(--divider);padding-top:4px;margin-top:2px;align-items:center}
+}
