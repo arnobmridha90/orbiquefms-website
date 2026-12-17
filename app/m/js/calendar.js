@@ -156,11 +156,11 @@ function carOrderSheet() {
       var g = e.target.closest('.co-grip'); if (!g) return;
       e.preventDefault();
       var row = g.closest('.co-row'), y0 = e.clientY, startTop = row.offsetTop;
-      row.classList.add('co-drag'); try { g.setPointerCapture(e.pointerId); } catch (x) {}
-      var move = function (ev) {
+      row.classList.add('co-drag'); var pid = e.pointerId, hold = function (ev) { ev.preventDefault(); };
+      var move = function (ev) { if (ev.pointerId !== pid) return;
         var dy = ev.clientY - y0; row.style.transform = 'translateY(' + dy + 'px)';
-        var mid = startTop + dy + row.offsetHeight / 2, others = [].slice.call(ol.children).filter(function (x) { return x !== row; });
-        var at = others.findIndex(function (x) { return x.offsetTop + x.offsetHeight / 2 > mid; }); if (at < 0) at = others.length;
+        var rr = row.getBoundingClientRect(), mid = rr.top + rr.height / 2, others = [].slice.call(ol.children).filter(function (x) { return x !== row; });
+        var at = others.findIndex(function (x) { var rc = x.getBoundingClientRect(); return rc.top + rc.height / 2 > mid; }); if (at < 0) at = others.length;
         var target = others[at] || null;
         if (row.nextElementSibling !== target) {
           var before = row.offsetTop; ol.insertBefore(row, target); var after = row.offsetTop;
@@ -169,12 +169,13 @@ function carOrderSheet() {
         /* keep scrolling the list when the row nears its top or bottom */
         var r = sh.getBoundingClientRect(); if (ev.clientY < r.top + 60) sh.scrollTop -= 8; else if (ev.clientY > r.bottom - 90) sh.scrollTop += 8;
       };
-      var up = function () {
-        g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+      var up = function (ev) { if (ev && ev.pointerId !== pid) return;
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); window.removeEventListener('touchmove', hold, { passive: false });
         row.classList.remove('co-drag'); row.style.transform = '';
         ids = [].slice.call(ol.children).map(function (x) { return x.getAttribute('data-id'); }); redraw();
       };
-      g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+      /* listen on the window: moving the row in the list drops the pointer capture on phones, which stopped the drag after one step */
+        window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); window.addEventListener('touchmove', hold, { passive: false });
     });
     sh.querySelector('#coaz').onclick = function () { ids.sort(function (a, b) { return String(car(a).plate).localeCompare(String(car(b).plate)); }); redraw(); };
     sh.querySelector('#cosave').onclick = function () {
