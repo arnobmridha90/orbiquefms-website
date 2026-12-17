@@ -391,6 +391,20 @@ function carsDrawer(id, onClose) {
 
 
 /* ---------------- the car profile: what staff need at a glance, read only, with Edit ---------------- */
+/* Money and use of one car over a period (the same figures as Reports, Profit and use per car) */
+var CARS_USE = 'this';
+function carsUseHtml(c) {
+  if (typeof rptCarUse !== 'function' || !(can('reports.view') || can('maintenance.view'))) return '';
+  var r = rptRange({ key: CARS_USE }); if (r.err) return '';
+  var u = rptCarUse(r, { cars: [c.id] }).list[0]; if (!u) return '';
+  var money = can('reports.view'), pc = Math.round(u.util * 100);
+  var box = function (l, v, sub, cls) { return '<div class="cr-ub"><span>' + esc(l) + '</span><b class="' + (cls || '') + '">' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+  return '<div class="cr-use"><div class="cr-useh"><h4>MONEY AND USE</h4><div class="row gap6">' + [['this', 'This month'], ['last', 'Last month'], ['year', 'This year']].map(function (p) { return UI.btn(p[1], { kind: CARS_USE === p[0] ? 'tonal' : 'g', size: 'sm', attrs: { 'data-cuse': p[0] } }); }).join('') + '</div></div>' +
+    '<div class="cr-ubar"><span style="width:' + Math.min(100, pc) + '%"></span></div><div class="b2"><b class="cr-upc">' + pc + '% used</b> · ' + plural(u.days, 'day') + ' rented of ' + u.avail + ' it could be · ' + esc(r.label) + (u.shop ? ' · ' + plural(u.shop, 'workshop day') + ' left out' : '') + '</div>' +
+    '<div class="cr-ugrid">' + box('Bookings', UI.fmt.num(u.n)) + box('Km driven', u.km != null ? mtKm(u.km) : 'No readings', u.km != null && u.days ? UI.fmt.num(Math.round(u.km / u.days)) + ' km a day rented' : '') +
+    (money ? box('Income', UI.money(u.inc)) + box('Expenses', UI.money(u.spent)) + box('Profit', UI.money(u.profit), u.days ? UI.fmt.money(u.profit / u.days) + ' a day rented' : '', u.profit < 0 ? 'cr-bad' : 'cr-good') : '') + '</div>' +
+    (can('reports.view') ? '<button type="button" class="cr-plink" data-cuse-all="1">See all cars in Reports</button>' : '') + '</div>';
+}
 var CARS_PROF = null;
 function carsProfile(id, onClose) {
   var c0 = carById(id); if (!c0) { UI.toast('That car is no longer in the fleet', { tone: 'warn' }); return; }
@@ -426,10 +440,12 @@ function carsProfile(id, onClose) {
       (seeInst ? tile('calendar-dollar', 'Instalment', c.instalment ? UI.money(c.instalment.amount) + ' a month' : 'None', c.instalment ? 'Due on day ' + c.instalment.day + (inst ? ' · next ' + UI.fmt.date(inst.due) + (inst.due < now ? ' (overdue)' : '') : '') : '') : '') +
       tile('video', 'Dashcam', c.dashcam && (c.dashcam.imei || c.dashcam.platform) ? esc(c.dashcam.platform || 'Dashcam') : 'No dashcam', c.dashcam && c.dashcam.imei ? 'IMEI ' + esc(c.dashcam.imei) : '') +
       tile('cash', 'Rates', c.rate ? UI.money(c.rate) + ' a day' : 'No daily rate', [c.hourly ? UI.fmt.money(c.hourly) + ' an hour' : '', c.deposit ? UI.fmt.money(c.deposit) + ' deposit' : ''].filter(Boolean).join(' · ')) +
-      '</div></div>';
+      '</div>' + carsUseHtml(c) + '</div>';
   }, foot: [{ label: 'Close', kind: 'g' }].concat(can('cars.edit') ? [{ label: 'Edit car', icon: 'edit', close: false, onClick: function () { carsDrawer(id); return false; } }] : []) });
   dr.carId = id; CARS_PROF = dr;
   dr.body.addEventListener('click', function (ev) {
+    var up = ev.target.closest('[data-cuse]'); if (up) { CARS_USE = up.getAttribute('data-cuse'); dr.refresh ? dr.refresh() : null; return; }
+    if (ev.target.closest('[data-cuse-all]')) { go('reports', { report: 'caruse' }); return; }
     var b = ev.target.closest('[data-cp]'); if (!b) return;
     var a = b.getAttribute('data-cp');
     if (a === 'edit') carsDrawer(id);

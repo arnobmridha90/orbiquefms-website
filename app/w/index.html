@@ -2363,6 +2363,21 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
   .cr-ph-img{width:100%}
   .cr-pgrid{grid-template-columns:1fr}
 }
+/* car profile: Money and use */
+.cr-use{margin-top:16px;padding:14px 16px;border:1px solid var(--border, #e5e7eb);border-radius:12px;display:flex;flex-direction:column;gap:10px}
+.cr-useh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cr-useh h4{margin:0;font-size:12px;letter-spacing:.06em;color:var(--text2)}
+.cr-ubar{height:10px;border-radius:5px;background:var(--surface2, #eef0f3);overflow:hidden}
+.cr-ubar span{display:block;height:100%;background:var(--primary, #005C58);border-radius:5px}
+.cr-upc{font-size:16px;color:var(--text)}
+.cr-ugrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cr-ub{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:10px 6px;border-radius:10px;background:var(--surface2, #f4f5f7)}
+.cr-ub span{font-size:12px;color:var(--text2)}
+.cr-ub b{font-size:15px;white-space:nowrap}
+.cr-ub b.cr-bad{color:var(--error)}
+.cr-ub b.cr-good{color:var(--success-text, #15803d)}
+.cr-ub small{font-size:11.5px;color:var(--text2)}
+@media (max-width:640px){.cr-ugrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---- pages/customers.css ---- */
 /* ===================================================================
@@ -3593,6 +3608,8 @@ button.dsh-legi:hover{background:var(--hover)}
 .mt-rem{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--divider);flex-wrap:wrap}
 .mt-rem.on{flex-direction:column;align-items:stretch}
 .mt-addrem{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;align-items:end}
+.mt-addrem > :nth-child(4){grid-column:1}
+.mt-addrem > :nth-child(5){grid-column:2/4}
 .mt-wa{border:1px solid var(--divider);border-radius:10px;margin-top:10px;overflow:hidden}
 .mt-wa-h{display:flex;align-items:center;gap:6px;padding:8px 12px;font-size:12.5px;color:var(--text2);border-bottom:1px solid var(--divider)}
 .mt-wa-h i{color:#25D366;font-size:18px}
@@ -3621,6 +3638,7 @@ button.dsh-legi:hover{background:var(--hover)}
 }
 @media (max-width:560px){
   .mt-form,.mt-addrem{grid-template-columns:1fr}
+  .mt-addrem > :nth-child(4),.mt-addrem > :nth-child(5){grid-column:auto}
   .mt-line{grid-template-columns:minmax(0,1fr) 84px 32px;grid-template-areas:none}
   .mt-line input[data-lk="what"]{grid-column:1/3}
   .mt-line input[data-lk="partNo"]{grid-column:1/3}
@@ -15595,6 +15613,20 @@ function carsDrawer(id, onClose) {
 
 
 /* ---------------- the car profile: what staff need at a glance, read only, with Edit ---------------- */
+/* Money and use of one car over a period (the same figures as Reports, Profit and use per car) */
+var CARS_USE = 'this';
+function carsUseHtml(c) {
+  if (typeof rptCarUse !== 'function' || !(can('reports.view') || can('maintenance.view'))) return '';
+  var r = rptRange({ key: CARS_USE }); if (r.err) return '';
+  var u = rptCarUse(r, { cars: [c.id] }).list[0]; if (!u) return '';
+  var money = can('reports.view'), pc = Math.round(u.util * 100);
+  var box = function (l, v, sub, cls) { return '<div class="cr-ub"><span>' + esc(l) + '</span><b class="' + (cls || '') + '">' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+  return '<div class="cr-use"><div class="cr-useh"><h4>MONEY AND USE</h4><div class="row gap6">' + [['this', 'This month'], ['last', 'Last month'], ['year', 'This year']].map(function (p) { return UI.btn(p[1], { kind: CARS_USE === p[0] ? 'tonal' : 'g', size: 'sm', attrs: { 'data-cuse': p[0] } }); }).join('') + '</div></div>' +
+    '<div class="cr-ubar"><span style="width:' + Math.min(100, pc) + '%"></span></div><div class="b2"><b class="cr-upc">' + pc + '% used</b> · ' + plural(u.days, 'day') + ' rented of ' + u.avail + ' it could be · ' + esc(r.label) + (u.shop ? ' · ' + plural(u.shop, 'workshop day') + ' left out' : '') + '</div>' +
+    '<div class="cr-ugrid">' + box('Bookings', UI.fmt.num(u.n)) + box('Km driven', u.km != null ? mtKm(u.km) : 'No readings', u.km != null && u.days ? UI.fmt.num(Math.round(u.km / u.days)) + ' km a day rented' : '') +
+    (money ? box('Income', UI.money(u.inc)) + box('Expenses', UI.money(u.spent)) + box('Profit', UI.money(u.profit), u.days ? UI.fmt.money(u.profit / u.days) + ' a day rented' : '', u.profit < 0 ? 'cr-bad' : 'cr-good') : '') + '</div>' +
+    (can('reports.view') ? '<button type="button" class="cr-plink" data-cuse-all="1">See all cars in Reports</button>' : '') + '</div>';
+}
 var CARS_PROF = null;
 function carsProfile(id, onClose) {
   var c0 = carById(id); if (!c0) { UI.toast('That car is no longer in the fleet', { tone: 'warn' }); return; }
@@ -15630,10 +15662,12 @@ function carsProfile(id, onClose) {
       (seeInst ? tile('calendar-dollar', 'Instalment', c.instalment ? UI.money(c.instalment.amount) + ' a month' : 'None', c.instalment ? 'Due on day ' + c.instalment.day + (inst ? ' · next ' + UI.fmt.date(inst.due) + (inst.due < now ? ' (overdue)' : '') : '') : '') : '') +
       tile('video', 'Dashcam', c.dashcam && (c.dashcam.imei || c.dashcam.platform) ? esc(c.dashcam.platform || 'Dashcam') : 'No dashcam', c.dashcam && c.dashcam.imei ? 'IMEI ' + esc(c.dashcam.imei) : '') +
       tile('cash', 'Rates', c.rate ? UI.money(c.rate) + ' a day' : 'No daily rate', [c.hourly ? UI.fmt.money(c.hourly) + ' an hour' : '', c.deposit ? UI.fmt.money(c.deposit) + ' deposit' : ''].filter(Boolean).join(' · ')) +
-      '</div></div>';
+      '</div>' + carsUseHtml(c) + '</div>';
   }, foot: [{ label: 'Close', kind: 'g' }].concat(can('cars.edit') ? [{ label: 'Edit car', icon: 'edit', close: false, onClick: function () { carsDrawer(id); return false; } }] : []) });
   dr.carId = id; CARS_PROF = dr;
   dr.body.addEventListener('click', function (ev) {
+    var up = ev.target.closest('[data-cuse]'); if (up) { CARS_USE = up.getAttribute('data-cuse'); dr.refresh ? dr.refresh() : null; return; }
+    if (ev.target.closest('[data-cuse-all]')) { go('reports', { report: 'caruse' }); return; }
     var b = ev.target.closest('[data-cp]'); if (!b) return;
     var a = b.getAttribute('data-cp');
     if (a === 'edit') carsDrawer(id);
@@ -20351,12 +20385,26 @@ function mtPaperInfo(p) {
 }
 function mtPaperChip(p, long) { var x = mtPaperInfo(p); return UI.chip(long && x.long ? x.long : x.text, x.tone); }
 /* when a service reminder is due: by date and by km, whichever comes first */
+/* how many km before a service it counts as due soon: the company's setting, 1,000 km unless it chose another (the phone uses the same) */
+function mtSoonKm() { var co = D().company || {}; return +co.serviceSoonKm > 0 ? +co.serviceSoonKm : 1000; }
+/* when a reminder's service was last done: what the reminder says, or the newest finished job of that service, whichever is newer */
+function mtRemLast(r) {
+  var at = r.lastAt ? mtDate(r.lastAt) : null, km = r.lastKm == null || r.lastKm === '' ? null : +r.lastKm;
+  (D().jobs || []).forEach(function (j) {
+    if (j.car !== r.car || j.status !== 'Done' || (j.type !== r.service && j.title !== r.service)) return;
+    var t = j.doneAt || j.date, jk = j.odo ? +j.odo : null;
+    if (!at && km != null ? jk != null && jk > km : !at || (t && t > at)) { at = t; if (jk != null) km = jk; }
+  });
+  return { at: at, km: km };
+}
 function mtRemInfo(r, c) {
   c = c || carById(r.car);
-  if (!r.lastAt && r.lastKm == null) return { state: 'none', text: 'Not counting yet: log this service once to start', sort: 9e9 };
-  var dueAt = r.days && r.lastAt ? new Date(r.lastAt.getTime() + r.days * DAY) : null, dueKm = r.km && r.lastKm != null ? r.lastKm + r.km : null;
+  var L = mtRemLast(r);
+  if (!L.at && L.km == null) return { state: 'none', text: 'Not counting yet: add when it was last done, or log this service once', sort: 9e9 };
+  var dueAt = r.days && L.at ? new Date(L.at.getTime() + r.days * DAY) : null, dueKm = r.km && L.km != null ? L.km + r.km : null;
+  if (!dueAt && dueKm == null) return { state: 'none', text: 'Not counting yet: add the km at the last service', sort: 9e9 };
   var days = dueAt ? UI.fmt.daysFrom(dueAt) : null, km = dueKm != null ? dueKm - (c ? c.odo : 0) : null;
-  var over = (days != null && days < 0) || (km != null && km < 0), soon = !over && ((days != null && days <= 30) || (km != null && km <= 1500));
+  var over = (days != null && days < 0) || (km != null && km < 0), soon = !over && ((days != null && days <= 30) || (km != null && km <= mtSoonKm()));
   var parts = [];
   if (days != null) parts.push(days < 0 ? 'Overdue by ' + plural(-days, 'day') : days === 0 ? 'Due today' : 'Due in ' + plural(days, 'day'));
   if (km != null) parts.push(km < 0 ? UI.fmt.num(-km) + ' km over' : UI.fmt.num(km) + ' km to go');
@@ -21060,11 +21108,15 @@ function mtRemindersDialog(carId) {
     return '<p class="ui-ctext">Tell the system how often each service is needed. You get a warning on the Due now tab, and by WhatsApp if the morning reminder is on.</p>' +
       (rs.length ? rs.map(function (r) {
         var x = mtRemInfo(r, c);
-        if (editing === r.id) return '<div class="mt-rem on">' + '<b>' + esc(r.service) + '</b><div class="mt-form">' + UI.input({ key: 'ekm', label: 'Every how many km', type: 'number', min: 0, value: r.km || '' }) + UI.input({ key: 'edays', label: 'Or every how many days', type: 'number', min: 0, value: r.days || '' }) + '</div><div class="row gap8">' + UI.btn('Save', { size: 'sm', attrs: { 'data-rm': 'save', 'data-id': r.id } }) + UI.btn('Cancel', { kind: 'g', size: 'sm', attrs: { 'data-rm': 'cancel' } }) + '</div></div>';
-        return '<div class="mt-rem"><div class="grow"><div class="t1c fw5">' + esc(r.service) + '</div><div class="b2">Every ' + [r.km ? UI.fmt.num(r.km) + ' km' : '', r.days ? r.days + ' days' : ''].filter(Boolean).join(' or ') + '</div><div class="b2">' + (x.state === 'none' ? esc(x.text) : 'Next: ' + esc(x.text)) + '</div></div>' +
+        var L = mtRemLast(r);
+        if (editing === r.id) return '<div class="mt-rem on">' + '<b>' + esc(r.service) + '</b><div class="mt-form">' + UI.input({ key: 'ekm', label: 'Every how many km', type: 'number', min: 0, value: r.km || '' }) + UI.input({ key: 'edays', label: 'Or every how many days', type: 'number', min: 0, value: r.days || '' }) +
+          UI.input({ key: 'elkm', label: 'Last done at (km)', type: 'number', min: 0, value: L.km != null ? L.km : '' }) + UI.dateField({ key: 'elat', label: 'Last done on', value: L.at ? UI.isoDate(L.at) : '', chips: false }) + '</div><div class="row gap8">' + UI.btn('Save', { size: 'sm', attrs: { 'data-rm': 'save', 'data-id': r.id } }) + UI.btn('Cancel', { kind: 'g', size: 'sm', attrs: { 'data-rm': 'cancel' } }) + '</div></div>';
+        return '<div class="mt-rem"><div class="grow"><div class="t1c fw5">' + esc(r.service) + '</div><div class="b2">Every ' + [r.km ? UI.fmt.num(r.km) + ' km' : '', r.days ? r.days + ' days' : ''].filter(Boolean).join(' or ') + '</div><div class="b2">' + (L.at || L.km != null ? 'Last done ' + [L.at ? UI.fmt.date(L.at) : '', L.km != null ? 'at ' + mtKm(L.km) : ''].filter(Boolean).join(' ') : '') + '</div><div class="b2' + (x.state === 'over' ? ' cr-bad' : x.state === 'soon' ? ' cr-warn' : '') + '">' + (x.state === 'none' ? esc(x.text) : 'Next: ' + esc(x.text) + (x.sub ? ' (' + esc(x.sub) + ')' : '')) + '</div></div>' +
           '<label class="sw" title="On or off"><input type="checkbox" data-rm="toggle" data-id="' + r.id + '"' + (r.on ? ' checked' : '') + ' aria-label="Reminder on"><span></span></label>' + UI.iconBtn('edit', 'Edit', { size: 'sm', attrs: { 'data-rm': 'edit', 'data-id': r.id } }) + UI.iconBtn('trash', 'Delete', { size: 'sm', attrs: { 'data-rm': 'delete', 'data-id': r.id } }) + '</div>';
       }).join('') : '<p class="b2">No reminders for this car yet.</p>') +
-      '<div class="mt-cap mt16">Add a reminder</div><div class="mt-form mt-addrem">' + UI.select({ key: 'nsvc', label: 'Service', options: LISTS.serviceTypes, placeholder: 'Choose' }) + UI.input({ key: 'nkm', label: 'Every km', type: 'number', min: 0 }) + UI.input({ key: 'ndays', label: 'Or every days', type: 'number', min: 0 }) + '<div class="inp" style="justify-content:flex-end">' + UI.btn('Add', { icon: 'plus', attrs: { 'data-rm': 'add' } }) + '</div></div>';
+      '<div class="mt-cap mt16">Add a reminder</div><div class="mt-form mt-addrem">' + UI.select({ key: 'nsvc', label: 'Service', options: LISTS.serviceTypes.filter(function (t) { return !rs.some(function (r) { return r.service === t; }); }), placeholder: 'Choose' }) + UI.input({ key: 'nkm', label: 'Every km', type: 'number', min: 0 }) + UI.input({ key: 'ndays', label: 'Or every days', type: 'number', min: 0 }) +
+        UI.input({ key: 'nlkm', label: 'Last done at (km)', type: 'number', min: 0 }) + UI.dateField({ key: 'nlat', label: 'Last done on', chips: false }) + '<div class="inp" style="justify-content:flex-end">' + UI.btn('Add', { icon: 'plus', attrs: { 'data-rm': 'add' } }) + '</div></div>' +
+        '<p class="b2 mt8">The car shows ' + mtKm(c.odo || 0) + ' now. Staff who look after the cars get a phone notification when a service is ' + UI.fmt.num(mtSoonKm()) + ' km away and again when it is due.</p>';
   }, buttons: [{ label: 'Close' }] });
   dl.body.addEventListener('change', function (ev) { var t = ev.target; if (t.getAttribute('data-rm') === 'toggle') { var r = byId(D().reminders, t.getAttribute('data-id')); DB.update('reminders', r, { on: t.checked }, { text: DB.actor() + ' switched ' + (t.checked ? 'on' : 'off') + ' the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); } });
   dl.body.addEventListener('click', function (ev) {
@@ -21072,14 +21124,20 @@ function mtRemindersDialog(carId) {
     var a = b.getAttribute('data-rm'), r = byId(D().reminders, b.getAttribute('data-id'));
     if (a === 'edit') { editing = r.id; dl.refresh(); }
     else if (a === 'cancel') { editing = null; dl.refresh(); }
-    else if (a === 'save') { var v = UI.form(dl.body.querySelector('.mt-rem.on')); if (!v.ekm && !v.edays) { UI.toast('Type the km or the days', { tone: 'warn' }); return; } editing = null; DB.update('reminders', r, { km: v.ekm || 0, days: v.edays || 0 }, { text: DB.actor() + ' changed the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); UI.toast('Reminder saved'); }
+    else if (a === 'save') {
+      var v = UI.form(dl.body.querySelector('.mt-rem.on')); if (!v.ekm && !v.edays) { UI.toast('Type the km or the days', { tone: 'warn' }); return; }
+      var L0 = mtRemLast(r), ch = { km: v.ekm || 0, days: v.edays || 0 }, nAt = v.elat ? mtDate(v.elat) : null;
+      if (v.elkm && c.odo && v.elkm > c.odo) { UI.toast('The last service km is more than the car shows now (' + mtKm(c.odo) + ')', { tone: 'warn' }); return; }
+      if ((v.elkm || null) !== (L0.km == null ? null : L0.km)) ch.lastKm = v.elkm || null;
+      if ((nAt ? UI.isoDate(nAt) : '') !== (L0.at ? UI.isoDate(L0.at) : '')) ch.lastAt = nAt;
+      editing = null; DB.update('reminders', r, ch, { text: DB.actor() + ' changed the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); UI.toast('Reminder saved'); }
     else if (a === 'delete') UI.confirm({ title: 'Delete the ' + r.service + ' reminder?', ok: 'Delete', danger: true }).then(function (y) { if (y) DB.remove('reminders', r, { text: DB.actor() + ' deleted the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); });
     else if (a === 'add') {
       var v2 = UI.form(dl.body.querySelector('.mt-addrem'));
       if (!v2.nsvc) { UI.toast('Choose the service', { tone: 'warn' }); return; }
       if (!v2.nkm && !v2.ndays) { UI.toast('Type every how many km or days', { tone: 'warn' }); return; }
-      var last = D().jobs.filter(function (j) { return j.car === carId && j.type === v2.nsvc && j.status === 'Done'; })[0];
-      DB.add('reminders', { car: carId, service: v2.nsvc, km: v2.nkm || 0, days: v2.ndays || 0, lastAt: last ? last.date : null, lastKm: last ? last.odo : null, on: true, snoozedUntil: null }, { text: DB.actor() + ' added a reminder for ' + v2.nsvc + ' of ' + c.plate, where: 'Maintenance record' });
+      if (v2.nlkm && c.odo && v2.nlkm > c.odo) { UI.toast('The last service km is more than the car shows now (' + mtKm(c.odo) + ')', { tone: 'warn' }); return; }
+      DB.add('reminders', { id: 'svc:' + carId + ':' + v2.nsvc, car: carId, service: v2.nsvc, km: v2.nkm || 0, days: v2.ndays || 0, lastAt: v2.nlat ? mtDate(v2.nlat) : null, lastKm: v2.nlkm || null, on: true, snoozedUntil: null }, { text: DB.actor() + ' added a reminder for ' + v2.nsvc + ' of ' + c.plate, where: 'Maintenance record' });
       UI.toast('Reminder added');
     }
   });
@@ -21696,6 +21754,28 @@ function rptPeriodHtml(p, r) {
    =================================================================== */
 var RPT_ST = ['Confirmed', 'Agreement Sent', 'Agreement Signed', 'Car Delivered', 'Car Returned', 'Completed'];
 var RPT_TYPE = { 'Security deposit': 'Security deposit', 'Rental payment': 'Rental', 'Extension payment': 'Extension', 'Delivery charge': 'Delivery charge', 'Return charge': 'Return charge', 'Damage coverage': 'Damage coverage', 'Other payment': 'Other' };
+/* Profit and use per car (report caruse and the car's profile): income and expenses as Car-wise income and expense, days
+   rented against the days the car could be rented (the period less its workshop days), km driven from the odometer
+   readings and the next service. o.cars limits it to some cars. */
+function rptCarUse(r, o) {
+  o = o || {}; var d = D(), CB = rptBI(r, { st: RPT_ST, cars: o.cars }), today = new Date(NOW().getFullYear(), NOW().getMonth(), NOW().getDate() + 1);
+  var CX = allExpenses(d).filter(function (e) { return e.day >= r.from && e.day < r.end && !rptPaysStaff(e) && !rptIsRide(e) && rptExpCar(e); });
+  var list = CB.byCar.map(function (bc) {
+    var c = bc.car, spent = sum(CX.filter(function (e) { return rptExpCar(e) === c.id; }).map(function (e) { return e.amount; })), inc = bc.rental + bc.dmg + bc.other;
+    var shop = {}; (d.downtime || []).forEach(function (w) {
+      if (w.car !== c.id || !w.from) return; var a = Math.max(r.from.getTime(), new Date(w.from.getFullYear(), w.from.getMonth(), w.from.getDate()).getTime()), b = Math.min(r.end.getTime(), w.to ? w.to.getTime() : today.getTime());
+      for (var k = a; k < b; k += DAY) { var dd = new Date(k); shop[dd.getFullYear() + '-' + dd.getMonth() + '-' + dd.getDate()] = 1; }
+    });
+    var shopN = Object.keys(shop).length, avail = Math.max(0, r.days - shopN), days = Math.min(bc.days, avail || bc.days);
+    var rd = (d.odometer || []).filter(function (x) { return x.car === c.id && !x.doubt && x.at >= r.from && x.at < r.end && x.km > 0; }).map(function (x) { return x.km; });
+    var km = rd.length > 1 ? Math.max.apply(0, rd) - Math.min.apply(0, rd) : null;
+    var nx = typeof mtRemInfo === 'function' ? (d.reminders || []).filter(function (x) { return x.car === c.id && x.on; }).map(function (x) { return { r: x, x: mtRemInfo(x, c) }; }).filter(function (z) { return z.x.state !== 'none'; }).sort(function (a, b) { return a.x.sort - b.x.sort; })[0] : null;
+    return { c: c, n: bc.n, days: days, avail: avail, shop: shopN, util: avail ? days / avail : 0, km: km, inc: inc, spent: spent, profit: inc - spent, next: nx };
+  }).sort(function (a, b) { return b.profit - a.profit || b.util - a.util; });
+  var t = { n: sum(list.map(function (x) { return x.n; })), days: sum(list.map(function (x) { return x.days; })), avail: sum(list.map(function (x) { return x.avail; })), inc: sum(list.map(function (x) { return x.inc; })), spent: sum(list.map(function (x) { return x.spent; })), km: sum(list.map(function (x) { return x.km || 0; })) };
+  t.profit = t.inc - t.spent; t.util = t.avail ? t.days / t.avail : 0; t.due = list.filter(function (x) { return x.next && x.next.x.state !== 'ok'; }).length;
+  return { list: list, t: t };
+}
 function rptCarLabel(c) { return (c.serial ? c.serial + '. ' : '') + c.model + (c.color ? ' ' + c.color : ''); }
 function rptCarOf(id) { return id ? carById(id) : null; }
 /* bookings and income: every booking that has a 24-hour block starting inside the period */
@@ -21831,6 +21911,7 @@ var RPT_LIST = [
   { id: 'handover', g: 'income', name: 'Delivery and return income', icon: 'truck-delivery', per: 'this', desc: 'Each booking with a delivery or return charge, the Grab and Bolt fares staff recorded under it, and what is left.' },
   { id: 'invoices', g: 'income', name: 'Invoices and receipts', icon: 'file-invoice', per: 'this', desc: 'Every invoice and receipt issued in the period, void ones marked. The register for the accountant.' },
   { id: 'carprofit', g: 'profit', name: 'Car-wise income and expense', icon: 'car', per: 'this', desc: 'Each car\'s income, its expenses by kind and its profit, also month by month. Delivery and return charges are not counted as income, and Grab and Bolt fares are not a car expense.' },
+  { id: 'caruse', g: 'profit', name: 'Profit and use per car', icon: 'car', per: 'this', desc: 'How much each car was rented against the days it could be, how far it went, what it earned, what it cost and when its next service is due.' },
   { id: 'bkprofit', g: 'profit', name: 'Booking-wise income and expense', icon: 'receipt', per: 'this', desc: 'Each booking that picks up in the period: all its income, every expense recorded under it (car wash included), and the net.' },
   { id: 'expenses', g: 'profit', name: 'Expenses', icon: 'receipt-2', per: 'this', desc: 'What was spent, by category, month and car: what the team recorded, service jobs and car papers.' },
   { id: 'moneyio', g: 'cash', name: 'Money in and out', icon: 'arrows-exchange', per: 'this', desc: 'Every payment received, every expense and every deposit refund, as recorded, day by day. Cash banked in and payments to staff are not money out.' },
@@ -21951,6 +22032,14 @@ function rptModel(id, st, r) {
       total: ['Total', '', colSum(function (p) { return p.x.rent - p.x.disc; }), colSum(function (p) { return p.x.deliv; }), colSum(function (p) { return p.x.ret; }), colSum(function (p) { return p.x.dmg; }), colSum(function (p) { return p.x.others || 0; })].concat(adj ? [colSum(function (p) { return p.a; })] : []).concat([I2]).concat(heads.map(function (h) { return colSum(function (p) { return p.by[h] || 0; }); })).concat([S2, I2 - S2]), empty: 'No booking picks up in this period.' });
     m.sections.push({ title: 'Expenses under these bookings', sheet: 'Expenses', cols: RPT_EXP_COLS, rows: PX.slice().sort(function (a, b) { return a.day - b.day; }).map(rptExpDetail), total: ['Total', '', '', '', S2, '', '', ''], empty: 'No expenses were recorded under these bookings.' });
     m.notes = ['Each booking that picks up in the period: all its income, every expense recorded under it on any day (car wash, Grab, Bolt and handover fees included) and its finished service jobs.', 'Handover fees are shown in one column, ' + RPT_HANDOVER + '.', adj ? 'Income from adjustment: money kept from the deposit (damage, fuel, summons...) is counted as income.' : 'Money kept from deposits is not counted. Switch on Income from adjustment to count it.', 'Payments to staff are never a cost of a booking.'];
+  } else if (id === 'caruse') {
+    var U = rptCarUse(r, { cars: st.cars }), UT = U.t, pc = function (v) { return Math.round(v * 100) + '%'; };
+    m.kpis = [{ l: 'Fleet use', raw: UT.util, t: 'pct', hero: true, ring: true, note: UT.days + ' of ' + UT.avail + ' car-days rented' }, { l: 'Profit', raw: UT.profit, t: 'money', note: 'Income minus the cars\' expenses' }, { l: 'Income', raw: UT.inc, t: 'money' }, { l: 'Expenses', raw: UT.spent, t: 'money', note: 'On the cars' }, { l: 'Km driven', raw: UT.km, t: 'int', note: 'From odometer readings' }, { l: 'Service due', raw: UT.due, t: 'int', note: 'Cars due soon or overdue now' }];
+    var cc = function (l, t, w, x) { return Object.assign({ l: l, t: t, a: 'c', w: w }, x || {}); };
+    m.sections.push({ title: 'By car', sheet: 'By car', cols: [cc('Car', '', 20), cc('Bookings', 'int', 8), cc('Days rented', 'int', 8), cc('Days it could be rented', 'int', 10), cc('Use', 'pct', 9, { bar: true }), cc('Km driven', '', 10), cc('Income', 'money', 12), cc('Expenses', 'money', 12), cc('Profit', 'money', 12, { strong: true }), cc('Profit a day rented', 'money', 11), cc('Next service', '', 30)],
+      rows: U.list.map(function (x) { return [car2(x.c), x.n, x.days, x.avail, x.util, x.km == null ? '-' : UI.fmt.num(x.km) + ' km', x.inc, x.spent, x.profit, x.days ? x.profit / x.days : 0, x.next ? x.next.r.service + ': ' + x.next.x.text : 'No reminder set']; }),
+      total: ['Total', UT.n, UT.days, UT.avail, UT.util, UI.fmt.num(UT.km) + ' km', UT.inc, UT.spent, UT.profit, UT.days ? UT.profit / UT.days : 0, UT.due + ' due'], dim: function (row) { return !row[1] && !row[7]; }, empty: 'No cars in this part.' });
+    m.notes = ['Days rented: the 24-hour blocks of Confirmed to Completed bookings that start in the period, as in Bookings and income.', 'Days it could be rented: the days of the period less the days the car was in the workshop. Use = days rented divided by those days.', 'Km driven: the highest trusted odometer reading in the period less the lowest (hand-overs, returns, services and typed readings). A car with fewer than two readings shows -.', 'Income and expenses are counted as in Car-wise income and expense (delivery and return charges and Grab and Bolt fares left out).', 'Next service: the soonest service reminder of the car (Maintenance, Service reminders), by km or by date.'];
   } else if (id === 'carprofit') {
     var CB = rptBI(r, { st: RPT_ST }), mk2 = function (dd) { return dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0'); };
     var CX = allExpenses(d).filter(function (e) { return e.day >= r.from && e.day < r.end && !rptPaysStaff(e) && !rptIsRide(e) && rptIn(rptExpCar(e)); });
@@ -23489,32 +23578,34 @@ SET_DRAW.card = function (el, ctx, redraw) {
 /* ---------- Fleet ---------- */
 SET_DRAW.fleet = function (el, ctx, redraw) {
   var co = ctx.data.company, fl = co.fleet || (co.fleet = { warnDays: {} });
-  var cur = { summonsAdminFee: co.summonsAdminFee, recipients: (fl.reminderRecipients || []).slice(), time: fl.reminderTime || '09:00', warn: Object.assign({}, fl.warnDays || {}), cams: (co.dashcamPlatforms || []).slice() };
+  var cur = { summonsAdminFee: co.summonsAdminFee, soonKm: +co.serviceSoonKm || 1000, recipients: (fl.reminderRecipients || []).slice(), time: fl.reminderTime || '09:00', warn: Object.assign({}, fl.warnDays || {}), cams: (co.dashcamPlatforms || []).slice() };
   var platHtml = function (dr, list, title, ph) { return '<div class="set-tg">' + title + '</div><div class="row wrap gap6">' + dr[list].map(function (p, k) { return '<span class="chip grey">' + esc(p) + '<button type="button" class="set-x" data-plat-del="' + k + '" data-plat-list="' + list + '" aria-label="Remove ' + esc(p) + '">' + i('x') + '</button></span>'; }).join('') + '</div><div class="row gap8 mt8"><div class="inp grow" style="max-width:280px"><input data-plat-new="' + list + '" placeholder="' + ph + '" aria-label="' + ph + '" maxlength="40"></div>' + UI.btn('Add', { kind: 'o', size: 'sm', attrs: { 'data-plat-add': list } }) + '</div>'; };
   var papers = Object.keys(cur.warn);
   setFormCard(el, ctx, redraw, 'fleet', cur, {
     title: 'Fleet', desc: 'Summons and the paper reminders (road tax, insurance and the rest).',
     body: function (dr) {
       return '<div class="set-tg">Summons</div><div class="grid g3 set-form">' + UI.input({ key: 'summonsAdminFee', label: 'Summons admin fee', type: 'number', min: 0, step: '0.01', prefix: 'RM', value: dr.summonsAdminFee, help: 'Added to a summons the customer pays.' }) + '</div>' +
+        '<div class="set-tg">Service reminders</div><div class="grid g3 set-form">' + UI.input({ key: 'soonKm', label: 'Warn before a service', type: 'number', min: 100, max: 20000, value: dr.soonKm, help: 'km before it is due. Staff who look after the cars get a phone notification then, and again when it is due.' }) + '</div>' +
         '<div class="set-tg">Paper reminders</div><div class="grid g2 set-form"><div class="set-rcp"></div>' + UI.select({ key: 'time', label: 'Send the reminders at', value: dr.time, options: setTimes(30) }) + '</div>' +
         '<p class="b2">Warn this many days before a paper runs out (0 = no warning):</p><div class="grid g3 set-form">' + papers.map(function (k) { return UI.input({ key: 'w-' + k, label: k, type: 'number', min: 0, max: 365, value: dr.warn[k], help: 'days before' }); }).join('') + '</div>' +
         platHtml(dr, 'cams', 'Dashcam platforms', 'Add a dashcam platform');
     },
     read: function (f, dr) {
-      ['summonsAdminFee'].forEach(function (k) { if (k in f) dr[k] = setNB(f[k]); });
+      ['summonsAdminFee', 'soonKm'].forEach(function (k) { if (k in f) dr[k] = setNB(f[k]); });
       if (f.time) dr.time = f.time; if ('rcp' in f) dr.recipients = String(f.rcp || '').split(',').filter(Boolean);
       papers.forEach(function (k) { if (('w-' + k) in f) dr.warn[k] = setNB(f['w-' + k]); });
     },
     check: function (dr) {
       if ([dr.summonsAdminFee].some(function (v) { return v === '' || isNaN(v) || v < 0; })) return 'Type the summons admin fee.';
+      if (dr.soonKm === '' || isNaN(dr.soonKm) || dr.soonKm < 100 || dr.soonKm > 20000) return 'Warn between 100 and 20,000 km before a service.';
       if (papers.some(function (k) { return dr.warn[k] === '' || dr.warn[k] < 0; })) return 'Type the days for every paper (0 is fine).';
       if (!dr.recipients.length) return 'Choose at least one person to get the paper reminders.';
       return '';
     },
     save: function (dr) {
-      var ch = [].concat(setDiff('Summons admin fee', co.summonsAdminFee, dr.summonsAdminFee), setDiff('Reminder time', fl.reminderTime, dr.time), setDiff('Reminder recipients', (fl.reminderRecipients || []).map(function (u) { return staffName(u); }).join(', '), dr.recipients.map(function (u) { return staffName(u); }).join(', ')), setDiff('Dashcam platforms', (co.dashcamPlatforms || []).join(', '), dr.cams.join(', ')));
+      var ch = [].concat(setDiff('Summons admin fee', co.summonsAdminFee, dr.summonsAdminFee), setDiff('Service warning km', +co.serviceSoonKm || 1000, dr.soonKm), setDiff('Reminder time', fl.reminderTime, dr.time), setDiff('Reminder recipients', (fl.reminderRecipients || []).map(function (u) { return staffName(u); }).join(', '), dr.recipients.map(function (u) { return staffName(u); }).join(', ')), setDiff('Dashcam platforms', (co.dashcamPlatforms || []).join(', '), dr.cams.join(', ')));
       papers.forEach(function (k) { ch = ch.concat(setDiff(k + ' warning days', (fl.warnDays || {})[k], dr.warn[k])); });
-      co.summonsAdminFee = setNum(dr.summonsAdminFee); fl.reminderTime = dr.time; fl.reminderRecipients = dr.recipients.slice(); fl.warnDays = Object.assign({}, dr.warn); co.dashcamPlatforms = dr.cams.slice();
+      co.summonsAdminFee = setNum(dr.summonsAdminFee); co.serviceSoonKm = +dr.soonKm || 1000; fl.reminderTime = dr.time; fl.reminderRecipients = dr.recipients.slice(); fl.warnDays = Object.assign({}, dr.warn); co.dashcamPlatforms = dr.cams.slice();
       return ch;
     },
     saved: 'Fleet settings saved.',
@@ -26400,8 +26491,18 @@ if (!window.FMS_REAL) fmsMain();
     });
     d.downtime = (colls.downtime || []).map(function (x) { return { id: x.id, car: x.car, reason: x.reason || 'Other', from: DT(x.from), to: DT(x.to), job: x.job || null, note: x.note || '', back: !!x.back }; });
     d.vendors = (colls.vendors || []).map(function (v) { return { id: v.id, name: v.name || '', kind: v.kind || 'Other', phone: v.phone || '', wa: v.wa || '', email: v.email || '', address: v.address || '', notes: v.notes || '', active: v.active !== false }; });
-    d.odometer = (colls.odometer || []).map(function (o) { return { car: o.car, km: NUM(o.km), at: DT(o.at), by: nameOf(o.by), source: o.source || '', doubt: o.doubt || '' }; });
-    d.reminders = []; d.trackerAccounts = []; d.trackers = []; d.alarms = [];
+    d.odometer = (colls.odometer || []).map(function (o) { return { id: o.id, car: o.car, km: NUM(o.km), at: DT(o.at), by: nameOf(o.by), source: o.source === 'typed' ? 'manual' : o.source || '', doubt: o.doubt || (o.trusted === false ? o.note || 'Not trusted' : '') }; });
+    /* service reminders: each car's service plan (the phone app keeps the same list on the car). An older car that only has
+       'service every so many km' from before the plan shows it as its Oil change reminder. */
+    d.reminders = [];
+    (colls.cars || []).forEach(function (c) {
+      var plan = Array.isArray(c.servicePlan) ? c.servicePlan : [];
+      plan.forEach(function (p) { if (p && p.type) d.reminders.push({ id: 'svc:' + c.id + ':' + p.type, car: c.id, service: p.type, km: NUM(p.km), days: NUM(p.days), lastKm: p.lastKm == null || p.lastKm === '' ? null : NUM(p.lastKm), lastAt: DT(p.lastAt), on: p.on !== false, snoozedUntil: null }); });
+      if (!plan.length && (c.lastServiceKm || c.lastServiceAt) && (+c.serviceEveryKm || +c.serviceEveryDays))
+        d.reminders.push({ id: 'svc:' + c.id + ':Oil change', car: c.id, service: 'Oil change', km: NUM(c.serviceEveryKm), days: NUM(c.serviceEveryDays), lastKm: c.lastServiceKm == null ? null : NUM(c.lastServiceKm), lastAt: DT(c.lastServiceAt), on: true, snoozedUntil: null, legacy: true });
+    });
+    co.serviceSoonKm = +st.serviceSoonKm > 0 ? +st.serviceSoonKm : 1000;
+    d.trackerAccounts = []; d.trackers = []; d.alarms = [];
 
     /* summons */
     d.summons = (colls.summons || []).map(function (x) {
@@ -26492,14 +26593,20 @@ if (!window.FMS_REAL) fmsMain();
       plate: c.plate || '', color: c.color || '', year: +c.year || null, rate: +c.rate || 0, hourly: +c.hourly || 0, deposit: +c.deposit || 0, web: c.web !== false, fleet: c.fleet || '',
       vin: c.vin || c.chassis || '', engine: c.engine || '', spec: c.spec || '', boughtOn: dayMY(c.boughtOn), boughtFor: c.boughtFor == null ? null : +c.boughtFor,
       owner: c.owner ? [c.owner.name || '', c.owner.mobile || '', c.owner.ic || ''] : null, inst: c.instalment ? [c.instalment.day, +c.instalment.amount || 0] : null,
-      tracker: c.tracker || null, dashcam: c.dashcam || null, image: fpath(c.image || (c.gallery || [])[0]) });
+      tracker: c.tracker || null, dashcam: c.dashcam || null, image: fpath(c.image || (c.gallery || [])[0]), odo: +c.odo || 0, svc: svcOf(c.id) });
+  }
+  /* the service plan of a car as the computer holds it (Maintenance > Service reminders), compared and saved with the car */
+  var SVC_D = null;   /* the company data being saved (setupSaving) */
+  function svcOf(carId) {
+    var src = SVC_D || (typeof D === 'function' ? D() : null), all = src ? src.reminders || [] : [];
+    return all.filter(function (r) { return r.car === carId; }).map(function (r) { return [r.service, +r.km || 0, +r.days || 0, r.lastKm == null || r.lastKm === '' ? null : +r.lastKm, dayMY(r.lastAt), r.on !== false]; });
   }
   function vSettings(d, B) {
     var co = d.company || {}, bk = co.bank || {}, nb = co.numbering || {}, tx = co.tax || {}, ft = co.footers || {};
     return JSON.stringify({ name: co.trading || B.name || '', legal: co.legal || '', reg: co.reg || '', phone: co.phone || '', address: co.address || '', email: co.email || '', site: co.website || '',
       bank: [bk.bank || bk.name || '', bk.accName || '', bk.accNo || '', bk.note || ''], num: [nb.invPrefix || '', nb.rcpPrefix || '', nb.digits || 5, nb.resetYearly !== false],
       tax: [!!tx.on, tx.name || '', +tx.rate || 0, tx.regNo || ''], foot: [ft.invoice || '', ft.receipt || ''], cc: co.countryCode || '',
-      quote: [co.quotePrefix || '', co.quoteNotes || ''], tz: [co.timeZone || '', co.locationCountry || ''],
+      quote: [co.quotePrefix || '', co.quoteNotes || ''], tz: [co.timeZone || '', co.locationCountry || ''], soon: +co.serviceSoonKm || 1000,
       packages: (d.damagePackages || []).map(function (p) { return [p.id, p.name || '', +p.daily || 0, +p.max || 0]; }),
       locations: (B.locations || []).map(function (l) { return [l.id, l.n || '', l.p !== false, l.d !== false, (l.agents || []).join(',')]; }) });
   }
@@ -26568,6 +26675,10 @@ if (!window.FMS_REAL) fmsMain();
           r.booking = rb.id || r.booking;
         }
         return r; } },
+    /* odometer readings typed on the computer (Update odometer, a finished service); the phone's readings come back the same */
+    odometer: { v: function (x) { return JSON.stringify([x.car, +x.km || 0, isoMY(x.at), x.source || '', x.doubt || '']); },
+      a: function (x, r, c) { r.car = x.car; r.km = +x.km || 0; r.at = isoMY(x.at) || r.at; r.source = x.source === 'manual' ? 'typed' : x.source || r.source || 'typed';
+        r.trusted = !x.doubt; if (x.doubt) r.note = x.doubt; r.by = r.by || c.meId; r.booking = r.booking || null; return r; } },
     downtime: { v: function (x) { return JSON.stringify([x.car, x.reason, isoMY(x.from), isoMY(x.to), x.job || null, x.note || '', !!x.back]); },
       a: function (x, r) { r.car = x.car; r.reason = x.reason || 'Other'; r.from = isoMY(x.from); r.to = isoMY(x.to); r.job = x.job || null; r.note = x.note || ''; r.back = !!x.back; return r; } }
   };
@@ -26594,6 +26705,7 @@ if (!window.FMS_REAL) fmsMain();
   function vTask(t) { return JSON.stringify({ name: t.name || '', type: t.type || '', at: isoMY(t.at), status: t.status || '', agents: (t.agents || []).join(','), booking: t.booking || null, note: t.note || '' }); }
 
   function setupSaving(B, d, org, ws, colls, blobs) {
+    SVC_D = d;
     var writable = B.mirror ? (B.mirror.writable || []) : ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'settings', 'expenses', 'bankIns', 'deductions', 'refunds', 'staff'].concat(FL_KINDS);
     var st = blobs.settings || {}, staff = colls.staff || [];
     var RAW = {}; ['bookings', 'customers', 'tasks', 'quotes', 'cars', 'expenses', 'bankIns', 'deductions', 'refunds', 'staff'].concat(FL_KINDS).forEach(function (c) { RAW[c] = {}; (colls[c] || []).forEach(function (r) { RAW[c][r.id] = r; }); });
@@ -26766,6 +26878,11 @@ if (!window.FMS_REAL) fmsMain();
       r.owner = v.owner && v.owner[0] ? { name: v.owner[0], phone: v.owner[1], ic: v.owner[2] } : null;
       r.instalment = v.inst && v.inst[1] ? { monthly: v.inst[1], day: v.inst[0] } : null;
       r.tracker = v.tracker; r.dashcam = v.dashcam;
+      /* km only goes up from here (the phone keeps the readings); the service plan is the computer's reminders list */
+      if (v.odo > (+r.km || 0)) r.km = v.odo;
+      var keep = {}; (r.servicePlan || []).forEach(function (p) { if (p && p.type) keep[p.type] = p; });
+      var plan = (v.svc || []).map(function (x) { var o = keep[x[0]] || {}; return { type: x[0], km: x[1], days: x[2], lastKm: x[3], lastAt: x[4] && o.lastAt && String(o.lastAt).slice(0, 10) === x[4] ? o.lastAt : x[4] ? x[4] + 'T12:00:00+08:00' : null, on: x[5] }; });
+      if (plan.length || (r.servicePlan || []).length) r.servicePlan = plan;
       var img = c.image || (c.gallery || [])[0];
       var nd = img && img.dataUrl && /^data:/.test(img.dataUrl) ? img.dataUrl : null;   /* a picture picked on this computer */
       if (nd) r.image = nd; else if (img && img.path) r.image = 'file:' + img.path;
@@ -26824,6 +26941,7 @@ if (!window.FMS_REAL) fmsMain();
       if (v.cc) o.country = String(v.cc).replace(/^\+/, '');
       o.quotePrefix = v.quote[0]; o.quoteNotes = v.quote[1];
       if (v.tz[0]) { o.timeZone = v.tz[0]; o.locationCountry = v.tz[1]; }
+      if (v.soon && (v.soon !== 1000 || o.serviceSoonKm)) o.serviceSoonKm = v.soon;
       var oldPk = {}; (o.packages || []).forEach(function (p) { oldPk[p.id] = p; });
       o.packages = v.packages.map(function (p, k) { return Object.assign({}, oldPk[p[0]] || {}, { id: p[0], name: p[1], daily: p[2], max: p[3], default: oldPk[p[0]] ? !!oldPk[p[0]].default : k === 0 }); });
       var oldL = {}; (o.locations || []).forEach(function (l) { oldL[l.id] = l; });
@@ -26920,7 +27038,8 @@ if (!window.FMS_REAL) fmsMain();
         if (writable.indexOf(k) < 0) return;
         var seen = {};
         (d[k] || []).forEach(function (x) {
-          if (!x.id) return; seen[x.id] = 1; var v = FL[k].v(x); if (snap.fl[k][x.id] === v) return;
+          if (!x.id) { if (k !== 'odometer') return; x.id = nid('od'); }
+          seen[x.id] = 1; var v = FL[k].v(x); if (snap.fl[k][x.id] === v) return;
           var rid = x.id; if (k === 'invoices' || k === 'receipts') { rid = null; for (var q in RAW[k]) if (RAW[k][q].no === x.no) { rid = q; break; } rid = rid || x.id; }
           ups.push({ coll: k, fl: true, rec: FL[k].a(x, RAW[k][rid] ? cp(RAW[k][rid]) : { id: rid }, ctx, snap.fl[k][x.id] ? JSON.parse(snap.fl[k][x.id]) : null), web: x });
         });

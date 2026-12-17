@@ -77,12 +77,26 @@ function mtPaperInfo(p) {
 }
 function mtPaperChip(p, long) { var x = mtPaperInfo(p); return UI.chip(long && x.long ? x.long : x.text, x.tone); }
 /* when a service reminder is due: by date and by km, whichever comes first */
+/* how many km before a service it counts as due soon: the company's setting, 1,000 km unless it chose another (the phone uses the same) */
+function mtSoonKm() { var co = D().company || {}; return +co.serviceSoonKm > 0 ? +co.serviceSoonKm : 1000; }
+/* when a reminder's service was last done: what the reminder says, or the newest finished job of that service, whichever is newer */
+function mtRemLast(r) {
+  var at = r.lastAt ? mtDate(r.lastAt) : null, km = r.lastKm == null || r.lastKm === '' ? null : +r.lastKm;
+  (D().jobs || []).forEach(function (j) {
+    if (j.car !== r.car || j.status !== 'Done' || (j.type !== r.service && j.title !== r.service)) return;
+    var t = j.doneAt || j.date, jk = j.odo ? +j.odo : null;
+    if (!at && km != null ? jk != null && jk > km : !at || (t && t > at)) { at = t; if (jk != null) km = jk; }
+  });
+  return { at: at, km: km };
+}
 function mtRemInfo(r, c) {
   c = c || carById(r.car);
-  if (!r.lastAt && r.lastKm == null) return { state: 'none', text: 'Not counting yet: log this service once to start', sort: 9e9 };
-  var dueAt = r.days && r.lastAt ? new Date(r.lastAt.getTime() + r.days * DAY) : null, dueKm = r.km && r.lastKm != null ? r.lastKm + r.km : null;
+  var L = mtRemLast(r);
+  if (!L.at && L.km == null) return { state: 'none', text: 'Not counting yet: add when it was last done, or log this service once', sort: 9e9 };
+  var dueAt = r.days && L.at ? new Date(L.at.getTime() + r.days * DAY) : null, dueKm = r.km && L.km != null ? L.km + r.km : null;
+  if (!dueAt && dueKm == null) return { state: 'none', text: 'Not counting yet: add the km at the last service', sort: 9e9 };
   var days = dueAt ? UI.fmt.daysFrom(dueAt) : null, km = dueKm != null ? dueKm - (c ? c.odo : 0) : null;
-  var over = (days != null && days < 0) || (km != null && km < 0), soon = !over && ((days != null && days <= 30) || (km != null && km <= 1500));
+  var over = (days != null && days < 0) || (km != null && km < 0), soon = !over && ((days != null && days <= 30) || (km != null && km <= mtSoonKm()));
   var parts = [];
   if (days != null) parts.push(days < 0 ? 'Overdue by ' + plural(-days, 'day') : days === 0 ? 'Due today' : 'Due in ' + plural(days, 'day'));
   if (km != null) parts.push(km < 0 ? UI.fmt.num(-km) + ' km over' : UI.fmt.num(km) + ' km to go');
@@ -786,11 +800,15 @@ function mtRemindersDialog(carId) {
     return '<p class="ui-ctext">Tell the system how often each service is needed. You get a warning on the Due now tab, and by WhatsApp if the morning reminder is on.</p>' +
       (rs.length ? rs.map(function (r) {
         var x = mtRemInfo(r, c);
-        if (editing === r.id) return '<div class="mt-rem on">' + '<b>' + esc(r.service) + '</b><div class="mt-form">' + UI.input({ key: 'ekm', label: 'Every how many km', type: 'number', min: 0, value: r.km || '' }) + UI.input({ key: 'edays', label: 'Or every how many days', type: 'number', min: 0, value: r.days || '' }) + '</div><div class="row gap8">' + UI.btn('Save', { size: 'sm', attrs: { 'data-rm': 'save', 'data-id': r.id } }) + UI.btn('Cancel', { kind: 'g', size: 'sm', attrs: { 'data-rm': 'cancel' } }) + '</div></div>';
-        return '<div class="mt-rem"><div class="grow"><div class="t1c fw5">' + esc(r.service) + '</div><div class="b2">Every ' + [r.km ? UI.fmt.num(r.km) + ' km' : '', r.days ? r.days + ' days' : ''].filter(Boolean).join(' or ') + '</div><div class="b2">' + (x.state === 'none' ? esc(x.text) : 'Next: ' + esc(x.text)) + '</div></div>' +
+        var L = mtRemLast(r);
+        if (editing === r.id) return '<div class="mt-rem on">' + '<b>' + esc(r.service) + '</b><div class="mt-form">' + UI.input({ key: 'ekm', label: 'Every how many km', type: 'number', min: 0, value: r.km || '' }) + UI.input({ key: 'edays', label: 'Or every how many days', type: 'number', min: 0, value: r.days || '' }) +
+          UI.input({ key: 'elkm', label: 'Last done at (km)', type: 'number', min: 0, value: L.km != null ? L.km : '' }) + UI.dateField({ key: 'elat', label: 'Last done on', value: L.at ? UI.isoDate(L.at) : '', chips: false }) + '</div><div class="row gap8">' + UI.btn('Save', { size: 'sm', attrs: { 'data-rm': 'save', 'data-id': r.id } }) + UI.btn('Cancel', { kind: 'g', size: 'sm', attrs: { 'data-rm': 'cancel' } }) + '</div></div>';
+        return '<div class="mt-rem"><div class="grow"><div class="t1c fw5">' + esc(r.service) + '</div><div class="b2">Every ' + [r.km ? UI.fmt.num(r.km) + ' km' : '', r.days ? r.days + ' days' : ''].filter(Boolean).join(' or ') + '</div><div class="b2">' + (L.at || L.km != null ? 'Last done ' + [L.at ? UI.fmt.date(L.at) : '', L.km != null ? 'at ' + mtKm(L.km) : ''].filter(Boolean).join(' ') : '') + '</div><div class="b2' + (x.state === 'over' ? ' cr-bad' : x.state === 'soon' ? ' cr-warn' : '') + '">' + (x.state === 'none' ? esc(x.text) : 'Next: ' + esc(x.text) + (x.sub ? ' (' + esc(x.sub) + ')' : '')) + '</div></div>' +
           '<label class="sw" title="On or off"><input type="checkbox" data-rm="toggle" data-id="' + r.id + '"' + (r.on ? ' checked' : '') + ' aria-label="Reminder on"><span></span></label>' + UI.iconBtn('edit', 'Edit', { size: 'sm', attrs: { 'data-rm': 'edit', 'data-id': r.id } }) + UI.iconBtn('trash', 'Delete', { size: 'sm', attrs: { 'data-rm': 'delete', 'data-id': r.id } }) + '</div>';
       }).join('') : '<p class="b2">No reminders for this car yet.</p>') +
-      '<div class="mt-cap mt16">Add a reminder</div><div class="mt-form mt-addrem">' + UI.select({ key: 'nsvc', label: 'Service', options: LISTS.serviceTypes, placeholder: 'Choose' }) + UI.input({ key: 'nkm', label: 'Every km', type: 'number', min: 0 }) + UI.input({ key: 'ndays', label: 'Or every days', type: 'number', min: 0 }) + '<div class="inp" style="justify-content:flex-end">' + UI.btn('Add', { icon: 'plus', attrs: { 'data-rm': 'add' } }) + '</div></div>';
+      '<div class="mt-cap mt16">Add a reminder</div><div class="mt-form mt-addrem">' + UI.select({ key: 'nsvc', label: 'Service', options: LISTS.serviceTypes.filter(function (t) { return !rs.some(function (r) { return r.service === t; }); }), placeholder: 'Choose' }) + UI.input({ key: 'nkm', label: 'Every km', type: 'number', min: 0 }) + UI.input({ key: 'ndays', label: 'Or every days', type: 'number', min: 0 }) +
+        UI.input({ key: 'nlkm', label: 'Last done at (km)', type: 'number', min: 0 }) + UI.dateField({ key: 'nlat', label: 'Last done on', chips: false }) + '<div class="inp" style="justify-content:flex-end">' + UI.btn('Add', { icon: 'plus', attrs: { 'data-rm': 'add' } }) + '</div></div>' +
+        '<p class="b2 mt8">The car shows ' + mtKm(c.odo || 0) + ' now. Staff who look after the cars get a phone notification when a service is ' + UI.fmt.num(mtSoonKm()) + ' km away and again when it is due.</p>';
   }, buttons: [{ label: 'Close' }] });
   dl.body.addEventListener('change', function (ev) { var t = ev.target; if (t.getAttribute('data-rm') === 'toggle') { var r = byId(D().reminders, t.getAttribute('data-id')); DB.update('reminders', r, { on: t.checked }, { text: DB.actor() + ' switched ' + (t.checked ? 'on' : 'off') + ' the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); } });
   dl.body.addEventListener('click', function (ev) {
@@ -798,14 +816,20 @@ function mtRemindersDialog(carId) {
     var a = b.getAttribute('data-rm'), r = byId(D().reminders, b.getAttribute('data-id'));
     if (a === 'edit') { editing = r.id; dl.refresh(); }
     else if (a === 'cancel') { editing = null; dl.refresh(); }
-    else if (a === 'save') { var v = UI.form(dl.body.querySelector('.mt-rem.on')); if (!v.ekm && !v.edays) { UI.toast('Type the km or the days', { tone: 'warn' }); return; } editing = null; DB.update('reminders', r, { km: v.ekm || 0, days: v.edays || 0 }, { text: DB.actor() + ' changed the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); UI.toast('Reminder saved'); }
+    else if (a === 'save') {
+      var v = UI.form(dl.body.querySelector('.mt-rem.on')); if (!v.ekm && !v.edays) { UI.toast('Type the km or the days', { tone: 'warn' }); return; }
+      var L0 = mtRemLast(r), ch = { km: v.ekm || 0, days: v.edays || 0 }, nAt = v.elat ? mtDate(v.elat) : null;
+      if (v.elkm && c.odo && v.elkm > c.odo) { UI.toast('The last service km is more than the car shows now (' + mtKm(c.odo) + ')', { tone: 'warn' }); return; }
+      if ((v.elkm || null) !== (L0.km == null ? null : L0.km)) ch.lastKm = v.elkm || null;
+      if ((nAt ? UI.isoDate(nAt) : '') !== (L0.at ? UI.isoDate(L0.at) : '')) ch.lastAt = nAt;
+      editing = null; DB.update('reminders', r, ch, { text: DB.actor() + ' changed the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); UI.toast('Reminder saved'); }
     else if (a === 'delete') UI.confirm({ title: 'Delete the ' + r.service + ' reminder?', ok: 'Delete', danger: true }).then(function (y) { if (y) DB.remove('reminders', r, { text: DB.actor() + ' deleted the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); });
     else if (a === 'add') {
       var v2 = UI.form(dl.body.querySelector('.mt-addrem'));
       if (!v2.nsvc) { UI.toast('Choose the service', { tone: 'warn' }); return; }
       if (!v2.nkm && !v2.ndays) { UI.toast('Type every how many km or days', { tone: 'warn' }); return; }
-      var last = D().jobs.filter(function (j) { return j.car === carId && j.type === v2.nsvc && j.status === 'Done'; })[0];
-      DB.add('reminders', { car: carId, service: v2.nsvc, km: v2.nkm || 0, days: v2.ndays || 0, lastAt: last ? last.date : null, lastKm: last ? last.odo : null, on: true, snoozedUntil: null }, { text: DB.actor() + ' added a reminder for ' + v2.nsvc + ' of ' + c.plate, where: 'Maintenance record' });
+      if (v2.nlkm && c.odo && v2.nlkm > c.odo) { UI.toast('The last service km is more than the car shows now (' + mtKm(c.odo) + ')', { tone: 'warn' }); return; }
+      DB.add('reminders', { id: 'svc:' + carId + ':' + v2.nsvc, car: carId, service: v2.nsvc, km: v2.nkm || 0, days: v2.ndays || 0, lastAt: v2.nlat ? mtDate(v2.nlat) : null, lastKm: v2.nlkm || null, on: true, snoozedUntil: null }, { text: DB.actor() + ' added a reminder for ' + v2.nsvc + ' of ' + c.plate, where: 'Maintenance record' });
       UI.toast('Reminder added');
     }
   });
