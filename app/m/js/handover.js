@@ -511,7 +511,7 @@ var Fees = (function () {
       if (o.group === 'companion' ? mineOnTrip(b, dir, false) : mineOnTrip(b, o.group, true)) { say(o.group === 'companion' ? 'You did this trip' : 'You already have a companion fee for this trip'); return; }
       var now = new Date().toISOString();
       S.expenses = S.expenses || [];
-      S.expenses.unshift({ id: uid(), kind: o.kind, amt: o.amt, at: now, car: b.car, booking: b.id, paidWith: 'Cash', paidTo: '', note: '', receipt: null, by: S.me, created: now, agentFee: true, group: o.group, trip: o.group === 'companion' ? dir : o.group, changedBy: null, changedAt: null, voided: false });
+      S.expenses.unshift({ id: uid(), kind: o.kind, amt: o.amt, at: now, car: b.car, booking: b.id, paidWith: 'Cash', paidTo: '', note: '', receipt: null, by: S.me, created: now, agentFee: true, kindId: (feeRow(o.kind) || {}).key || null, group: o.group, trip: o.group === 'companion' ? dir : o.group, changedBy: null, changedAt: null, voided: false });
       bLog(b, 'Handover fee recorded: ' + o.kind + ' ' + rm(o.amt) + ' (' + myName() + ')');
       save(); closeSheet();
       notify('pay', 'Fee recorded: ' + rm(o.amt), '', '#mymoney', { self: true });

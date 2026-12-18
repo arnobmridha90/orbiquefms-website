@@ -953,7 +953,16 @@ function feeKindFor(x, which, d, b) {
     var l = (b.locations || []).filter(function (q) { return q.n === name; })[0] || (b.locations || [])[0];
     key = l ? (start ? 'fee:pickup:' : 'fee:dropoff:') + l.id : null;
   }
-  return d.expenseCats.filter(function (c) { return c.key === key && !c.hidden; })[0] || null;
+  var hit = d.expenseCats.filter(function (c) { return c.key === key && !c.hidden; })[0];
+  if (hit || !key) return hit || null;
+  /* a company whose fee kinds were set up elsewhere (other keys): find the kind by its trip and wording */
+  var grp = start ? 'delivery' : 'return', low = function (v) { return String(v || '').toLowerCase(); };
+  var fees = d.expenseCats.filter(function (c) { return c.agentFee && !c.hidden && !c.noBooking && c.feeGroup === grp; });
+  if (/client$/.test(key)) return fees.filter(function (c) { return /client/i.test(c.name); })[0] || null;
+  if (pl) { var pn = low((companyPlaces(b).filter(function (q) { return q.id === pl; })[0] || {}).name || pl); return fees.filter(function (c) { return low(c.name).indexOf(pn) >= 0 && !/client|our location/i.test(c.name); })[0] || null; }
+  var ours = fees.filter(function (c) { return /our location|office/i.test(c.name + ' ' + (c.key || '')); });
+  var ln = low((b.locations || []).filter(function (q) { return key.split(':')[2] === q.id; }).map(function (q) { return q.n; })[0]);
+  return (ln && ours.filter(function (c) { return low(c.name).indexOf(ln) >= 0; })[0]) || (ours.length === 1 ? ours[0] : null);
 }
 /* what a person gets for a handover fee kind: their own rate, else the kind's amount for everyone, else null (cannot be chosen) */
 function feeRate(catOrId, userId, d) {

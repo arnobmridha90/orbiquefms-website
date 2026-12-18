@@ -51,13 +51,30 @@ function companySettings(co) {
   s.handoverFees = hf;
   return s;
 }
-/* the handover-fee kind for one end of a booking ('pick' -> delivery group, 'ret' -> return group) */
+/* the handover-fee kind for one end of a booking ('pick' -> delivery group, 'ret' -> return group).
+   Gives the name of the company's own fee row when it has one: companies set up elsewhere (or brought over from another
+   system) may call it "Delivery to client location" or "Pick-up from our location - Midtown", so the row is found by its
+   kind of trip, not only by the exact words. A booking at "our location" with no location saved uses the only location. */
 function handoverKind(b, end) {
-  var k = end === 'ret' ? b.retKind : b.pickKind, id = end === 'ret' ? b.retLoc : b.pickLoc;
-  if (k === 'our') { var l = loc(id); return l ? (end === 'ret' ? 'Drop-off at our location, ' : 'Pick-up from our location, ') + l.short : ''; }
-  if (k === 'client') return end === 'ret' ? 'Return from client' : 'Delivery to client';
-  if (k === 'place') { var p = place(id); return p ? (end === 'ret' ? 'Return from ' : 'Delivery to ') + p.name : ''; }
-  return '';
+  var k = end === 'ret' ? b.retKind : b.pickKind, id = end === 'ret' ? b.retLoc : b.pickLoc, name = '', l = null, p = null;
+  if (k === 'our') {
+    l = loc(id);
+    if (!l) { var ls = ((B() || {}).locations || []).filter(function (x) { return x.active !== false && (end === 'ret' ? x.dropoff !== false : x.pickup !== false); }); if (ls.length === 1) l = ls[0]; }
+    name = l ? (end === 'ret' ? 'Drop-off at our location, ' : 'Pick-up from our location, ') + l.short : '';
+  } else if (k === 'client') name = end === 'ret' ? 'Return from client' : 'Delivery to client';
+  else if (k === 'place') { p = place(id); name = p ? (end === 'ret' ? 'Return from ' : 'Delivery to ') + p.name : ''; }
+  else return '';
+  var grp = end === 'ret' ? 'return' : 'delivery', low = function (x) { return String(x || '').toLowerCase(); };
+  var rows = ((B() || {}).handoverFees || []).filter(function (f) { return f.group === grp && f.active !== false && f.needsBooking !== false; });
+  if (!rows.length || rows.some(function (f) { return f.kind === name; })) return name;
+  var hit = null;
+  if (k === 'client') hit = rows.filter(function (f) { return /client/i.test(f.kind); })[0];
+  else if (k === 'place' && p) hit = rows.filter(function (f) { return low(f.kind).indexOf(low(p.name)) >= 0 && !/client|our location/i.test(f.kind); })[0];
+  else if (k === 'our') {
+    var ours = rows.filter(function (f) { return /our location|office/i.test(f.kind + ' ' + (f.key || '')); });
+    hit = (l && ours.filter(function (f) { return low(f.kind).indexOf(low(l.short)) >= 0 || low(f.kind).indexOf(low(l.name)) >= 0; })[0]) || (ours.length === 1 ? ours[0] : null);
+  }
+  return hit ? hit.kind : name;
 }
 function feeFor(kind, staffId) { var f = (B().handoverFees || []).filter(function (x) { return x.kind === kind; })[0]; if (!f) return 0; return f.rates && f.rates[staffId] != null ? +f.rates[staffId] : +f.amount || 0; }
 
