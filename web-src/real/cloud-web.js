@@ -447,6 +447,23 @@
       return { id: 'cat-' + k.id, name: k.name, group: k.everyday ? 'Everyday' : 'Office and admin', icon: kc ? kc[2] : 'receipt', alsoKept: !!(kc && kc[3]), hidden: k.active === false, order: n, key: k.id,
         needsBooking: !!k.needsBooking, needsCar: !!k.needsCar, fixedAmount: k.fixed == null ? null : NUM(k.fixed), locked: false, agentFee: !!k.agentFee, feeGroup: k.group || null, oncePerPerson: false, noBooking: false, paysStaff: !!k.paysStaff, loc: null, place: null };
     });
+    /* handover fees (staff income) are kept in settings.handoverFees, not with the expense kinds: each becomes a kind of its own,
+       locked to its amount. Like the phone: a person's own rate wins, field agents get the amount, anyone else only a set rate. */
+    var feeRates = [];
+    (st.handoverFees || []).forEach(function (f, n) {
+      if (!f || !f.kind) return;
+      var key = f.key || 'hf:' + String(f.kind).toLowerCase().replace(/[^a-z0-9]+/g, '_'), amount = NUM(f.amount), rates = f.rates || {};
+      var c = { id: 'cat-' + key, name: f.kind, group: 'Handover fees', icon: f.group === 'companion' ? 'users' : 'truck-delivery', alsoKept: false,
+        hidden: f.active === false, order: d.expenseCats.length + n, key: f.key || '', needsBooking: f.needsBooking !== false, needsCar: false, fixedAmount: amount > 0 ? amount : null, locked: true,
+        agentFee: true, feeGroup: f.group || 'delivery', oncePerPerson: f.group === 'companion', noBooking: f.needsBooking === false, paysStaff: false, loc: null, place: null };
+      d.expenseCats = d.expenseCats.filter(function (x) { return !(f.key && x.key === f.key) && x.name.toLowerCase() !== String(f.kind).toLowerCase(); });
+      d.expenseCats.push(c);
+      staff.forEach(function (s) {
+        var r = rates[s.id];
+        if (r != null && r !== '') feeRates.push({ id: 'afr-' + key + '-' + s.id, cat: c.id, user: s.id, amount: NUM(r) > 0 ? NUM(r) : null });
+        else if (!s.isAgent) feeRates.push({ id: 'afr-' + key + '-' + s.id, cat: c.id, user: s.id, amount: null });
+      });
+    });
     var catBy = {}; d.expenseCats.forEach(function (c) { catBy[c.key] = c; catBy[c.name.toLowerCase()] = c; });
     d.expenses = (colls.expenses || []).filter(function (x) { return !x.voided; }).map(function (x) {
       var cat = catBy[x.kindId] || catBy[String(x.kind || '').toLowerCase()];
@@ -454,7 +471,7 @@
       return { id: x.id, day: DT(x.at), amount: NUM(x.amt), cat: cat.id, car: x.car || null, booking: codeOf[x.booking] || null, method: x.paidWith || '', paidTo: x.paidTo || '', note: x.note || '',
         receipt: fileObj(x.receipt), by: x.by || null, at: DT(x.created) || DT(x.at), source: 'recorded', ref: null, staff: x.staff || null };
     }).sort(function (a, b) { return (b.day || 0) - (a.day || 0); });
-    d.agentFeeRates = [];
+    d.agentFeeRates = feeRates;
 
     /* fleet records */
     d.papers = papers.map(function (p) { return { id: p.id, car: p.car, kind: p.type || 'Other', name: p.title || p.type || 'Paper', until: DT(p.until), issued: DT(p.issued), provider: p.insurer || '', cost: NUM(p.cost), ref: p.ref || '', warnDays: p.warnDays || 30, note: p.note || '', file: fileObj(p.photo) }; });
