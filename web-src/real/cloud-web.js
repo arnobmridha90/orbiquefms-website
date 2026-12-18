@@ -358,7 +358,7 @@
       return { i: k, name: p.name || '', nat: p.nationality || '', phone: p.phone || '', email: p.email || '', ic: p.ic || p.passport || '', flag: flag, since: firstSeen[p.id] || DT(p.created), id: p.id,
         address: String(p.address || '').replace(/\r/g, ''), licenceNo: p.licenceNo || '', licenceExp: DT(p.licenceExp), emergency: { name: em.name || '', phone: em.phone || '', rel: em.relation || '' },
         docs: { icFront: fileObj(docs.icFront), icBack: fileObj(docs.icBack), dl: fileObj(docs.licence), poa: fileObj(docs.poa), other: null },
-        blacklist: p.blacklist ? { since: DT(p.blacklist.at), reason: p.blacklist.reason || '' } : null, notes: notes, icCheck: null, passport: p.passport || '' };
+        blacklist: p.blacklist ? { since: DT(p.blacklist.at), reason: p.blacklist.reason || '' } : null, notes: notes, icCheck: null, passport: p.passport || '', formPending: p.formPending === true };
     });
     d.customers = d.people;
     var custBy = {}; d.people.forEach(function (p) { custBy[p.id] = p; });
@@ -829,6 +829,7 @@
       r.address = c.address || null; r.licenceNo = c.licenceNo || null; r.licenceExp = dayMY(c.licenceExp);
       r.emergency = { name: em.name || '', phone: em.phone || '', relation: em.rel || '' };
       r.blacklist = c.blacklist ? { at: dayMY(c.blacklist.since) || dayMY(new Date()), reason: c.blacklist.reason || '' } : null;
+      if (c.formPending && !RAW.customers[c.id]) r.formPending = true;   /* a blank booking form: the customer fills this record in */
       return r;
     }
     function applyTask(t, r) {

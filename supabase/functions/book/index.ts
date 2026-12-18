@@ -115,11 +115,28 @@ function resignOf(b: Rec, car: Rec): Rec | null {
   return ch.length ? { changed: ch, was: { start: was.start, end: was.end, carName: was.carName || '', plate: was.plate || '', payable: was.payable } } : null;
 }
 
+// a booking sent as a blank form: staff chose only the car and the dates, and the customer record waits for the customer.
+// Its name is 'Waiting for customer (<booking code>)' (unique, so the sync with a company's previous system never mixes two).
+const PENDING = /^Waiting for customer \(/;
+const isPending = (cu: Rec | null) => !!cu && (cu.formPending === true || PENDING.test(String(cu.name || '')));
+const idKey = (v: unknown) => String(v || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+const phoneKey = (v: unknown) => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 8 ? d.slice(-9) : ''; };
+// a customer already on file with the same IC / passport (first) or phone as the one typed on a blank form
+async function sameCustomer(org: string, skip: string, ic: string, passport: string, phone: string): Promise<Rec | null> {
+  const ik = [idKey(ic), idKey(passport)].filter((k) => k.length >= 6), pk = phoneKey(phone);
+  if (!ik.length && !pk) return null;
+  const { data } = await db.from('records').select('id, name:data->>name, phone:data->>phone, ic:data->>ic, passport:data->>passport').eq('org_id', org).eq('coll', 'customers').eq('deleted', false).limit(20000);
+  const rows = (data || []).filter((r: Rec) => r.id !== skip && !PENDING.test(String(r.name || '')));
+  const byId = rows.find((r: Rec) => ik.length && (ik.includes(idKey(r.ic)) || ik.includes(idKey(r.passport))));
+  const hit = byId || (pk ? rows.find((r: Rec) => phoneKey(r.phone) === pk) : null);
+  return hit ? { id: hit.id, by: byId ? 'IC / passport' : 'phone' } : null;
+}
+
 async function view(org: Rec, b: Rec, kind: string) {
   const idt = org.identity || {};
   // everything at once: the page waits for the slowest, not the sum
   const [st, cu0, car0, back] = await Promise.all([settingsOf(org.id), rec(org.id, 'customers', b.cust), rec(org.id, 'cars', b.car), returning(org.id, b)]);
-  const cu = cu0 || {}, car = car0 || {};
+  const blank = isPending(cu0), cu = blank ? { nationality: '' } as Rec : cu0 || {}, car = car0 || {};
   // signed before this check existed: what it is now becomes what was signed
   if (b.submitted && (!b.signedTerms || b.signedTerms.payable == null)) { b.signedTerms = Object.assign(terms(b, car), b.signedTerms || {}, { payable: money(b).payable }); await save(org.id, 'bookings', b); }
   const resign = resignOf(b, car);
@@ -137,7 +154,7 @@ async function view(org: Rec, b: Rec, kind: string) {
       code: b.code, start: b.start, end: b.end, status: b.bookingStatus, payStatus: b.paymentStatus || '', cancelled: b.bookingStatus === 'Cancelled',
       pickup: placeOf(st, b.pickKind, b.pickLoc, b.pickNote), dropoff: placeOf(st, b.retKind, b.retLoc, b.retNote),
       money: money(b), submitted: !!b.submitted && !resign, resign, submittedAt: b.submittedAt || null,
-      customerDone: !!(ins.customer && ins.customer.at), agentDone: !!(ins.agent && ins.agent.at)
+      customerDone: !!(ins.customer && ins.customer.at), agentDone: !!(ins.agent && ins.agent.at), blank
     },
     car: { name: [car.make, car.model].filter(Boolean).join(' '), plate: car.plate || '', color: car.color || '', seats: car.seats || null, year: car.year || null, gear: car.gear || '',
       image: carImg, imageSm: carSm, roadTax: car.roadTax || car.tax || null },
@@ -192,7 +209,22 @@ async function submitForm(org: Rec, b: Rec, x: Rec, ip: string) {
   const docs = x.docs || {};
   const at = nowMy();
   // the customer
-  const cu = (await rec(org.id, 'customers', b.cust)) || null;
+  let cu = (await rec(org.id, 'customers', b.cust)) || null, moved = '';
+  if (isPending(cu)) {
+    // a blank form: the customer typed everything. Someone already on file (same IC / passport or phone) gets this
+    // booking, so their history, notes and blacklist stay in one place; otherwise the waiting record becomes them.
+    const hit = await sameCustomer(org.id, cu!.id, s(d.ic, 40), s(d.passport, 40), phone);
+    const known = hit ? await rec(org.id, 'customers', hit.id) : null;
+    if (known) {
+      await db.from('records').update({ deleted: true }).eq('org_id', org.id).eq('coll', 'customers').eq('id', cu!.id);
+      b.cust = known.id; b.custFixed = at;
+      moved = 'Same ' + hit!.by + ' as ' + (known.name || 'a customer on file') + ', so the booking is now on their record' +
+        (known.blacklist ? '. BLACKLISTED' + (known.blacklist.reason ? ': ' + known.blacklist.reason : '') : '');
+      cu = known;
+    } else {
+      cu!.name = ''; delete cu!.formPending;
+    }
+  }
   if (cu) {
     const em = d.emergency || {};
     const set = (k: string, v: string) => { if (v) cu[k] = v; };
@@ -216,6 +248,7 @@ async function submitForm(org: Rec, b: Rec, x: Rec, ip: string) {
     if (!PAID.includes(b.paymentStatus)) b.paymentStatus = 'Deposit due';
   }
   (b.log = Array.isArray(b.log) ? b.log : []).push({ at, by: null, byName: 'Customer', text: resigned ? 'Customer signed the booking form again after changes' : 'Customer signed the booking form' });
+  if (moved) b.log.push({ at, by: null, byName: 'Customer', text: moved });
   await save(org.id, 'bookings', b, 'customer');
   return { ok: true };
 }

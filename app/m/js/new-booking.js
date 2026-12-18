@@ -495,7 +495,7 @@ function nbStepBar() {
 }
 function nbStepBody(probs) {
   var n = NB.step || 1;
-  if (n === 1) return nbDatesSection(probs) + nbCarSection(probs);
+  if (n === 1) return nbDatesSection(probs) + nbCarSection(probs) + nbBlankCard();
   if (n === 2) return nbIdSection() + nbCustSection(probs);
   if (n === 3) return nbPriceSection(probs) + nbCoverSection(probs) + nbAgentSection() + nbPaySection();
   if (n === 4) return nbPlacesSection(probs);
@@ -607,8 +607,39 @@ function nbSummary(probs) {
   return h;
 }
 function nbRe() { nbSaveDraft(); render(false, true); }
+/* ---------- blank form: staff choose only the car and the dates; the customer fills in everything else and uploads the papers ---------- */
+var NB_WAITING = 'Waiting for customer';
+function isWaitingCust(c) { return !!c && (c.formPending === true || String(c.name || '').indexOf(NB_WAITING + ' (') === 0); }
+function nbBlankCard() {
+  if (!NB.car) return '';
+  return '<div class="formcard nb-blank"><div class="nb-blank-h">' + I('send') + '<div class="grow"><b>Let the customer fill in the rest</b><div class="small muted">Send a blank booking form for this car and these dates. The customer types their details, uploads their IC or passport and licence, and signs. The price comes from the car.</div></div></div>' +
+    '<button type="button" class="btn ghost nb-blank-btn" id="nb_blank"' + (NB_SAVING ? ' disabled' : '') + '>' + I('send') + 'Send blank form to customer</button></div>';
+}
+function nbSendBlank() {
+  var n = NB; if (!n || NB_SAVING) return;
+  /* everything but the customer must be right: the car, the dates, the price and the places (they come filled in) */
+  var probs = nbProblems().filter(function (p) { return p.sec !== 'cust'; });
+  if (probs.length) { n.tried = true; n.step = nbStepOf(probs[0].sec); render(false, true); nbFocusProblem(probs[0]); say(probs[0].short); return; }
+  var steps = Promise.resolve(true);
+  if (new Date(n.s) < new Date(Date.now() - 5 * MIN)) steps = steps.then(function (ok) { return ok && confirm({ icon: 'warn', title: 'Pick-up is in the past', text: 'Pick-up is in the past (' + when(n.s) + '). Continue?', ok: 'Yes, continue', cancel: 'Change the date', primary: 'cancel' }); });
+  steps = steps.then(function (ok) {
+    var hd = ok && n.car ? heldFor(n.car, n.s, n.e, n.leadId) : null; if (!hd) return ok;
+    return confirm({ icon: 'warn', title: 'Car held for ' + firstName(hd.name), text: 'The WhatsApp assistant is holding this car for ' + hd.name + ' for ' + hd.min + ' more min. Send a blank form for it anyway?', ok: 'Send anyway', cancel: 'Go back', primary: 'cancel' })
+      .then(function (y) { if (y) n.heldOk = hd.name; return y; });
+  });
+  NB_SAVING = true; var btn = $('#nb_blank'); if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  steps.then(function (ok) { return new Promise(function (res) { nbAfterSheet(function () { res(ok); }); }); }).then(function (ok) {
+    if (!ok || NB !== n) { NB_SAVING = false; if (NB === n) render(false, true); return; }
+    n.blank = true; n.cust = null; n.editCust = false; n.docs = null; n.icCheck = null;
+    var b = nbCommit(n);
+    NB = null; NB_SAVING = false; nbClearDraft();
+    replaceHash('#booking/' + b.id);
+    nbAfterSave(b);
+  }).catch(function (e) { NB_SAVING = false; console.error(e); say('Could not save: ' + (e && e.message || e)); if (NB) render(false, true); });
+}
 function nbWireFooter() {
   var sv = $('#nb_save'); if (sv) sv.onclick = saveNew;
+  var bl = $('#nb_blank'); if (bl) bl.onclick = nbSendBlank;
   var nx = $('#nb_next'); if (nx) nx.onclick = nbNext;
   var bkb = $('#nb_back'); if (bkb) bkb.onclick = function () { nbGoStep((NB.step || 1) - 1); };
   var tb = $('#nb_totbtn'); if (tb) tb.onclick = function () { NB.open.bd = !NB.open.bd; nbPaint(); };
@@ -881,7 +912,13 @@ function nbCommit(n) {
   var f = n.f, nowIso = new Date().toISOString(), ids = nbIcSplit(f), cid = n.cust, changed = {};
   var em = { name: String(f.emName || '').trim(), phone: f.emPhone ? fmtPhone(f.emPhone) : '', relation: String(f.emRel || '').trim() };
   var docs = Object.assign({ icFront: null, icBack: null, passport: null, licence: null, poa: null, other: [] }, n.docs || {});
-  if (!cid) {
+  var no = S.nextNo++;
+  if (n.blank) {
+    /* a blank form: the customer record waits for the customer (the booking form fills it in, or moves the booking to them if they are already on file) */
+    cid = 'cu' + uid();
+    S.customers.push({ id: cid, name: NB_WAITING + ' (' + bookingCode(no) + ')', phone: '', email: '', ic: '', passport: '', nationality: '', licenceNo: '', licenceExp: '', address: '', emergency: null, blacklist: null,
+      docs: { icFront: null, icBack: null, passport: null, licence: null, poa: null, other: [] }, formPending: true, created: nowIso });
+  } else if (!cid) {
     cid = 'cu' + uid();
     S.customers.push({ id: cid, name: String(f.name).trim(), phone: fmtPhone(f.phone), email: String(f.email || '').trim(), ic: ids.ic, passport: ids.passport, nationality: f.nationality || 'Malaysian',
       licenceNo: String(f.licenceNo || '').trim().toUpperCase(), licenceExp: f.licenceExp || '', address: String(f.address || '').trim(), emergency: em.name || em.phone ? em : null, blacklist: null,
@@ -903,14 +940,14 @@ function nbCommit(n) {
       if (Object.keys(changed).length) audit('Updated details of ' + c.name + ' from a new booking', { cust: cid, changes: changed });
     }
   }
-  var t = nbTemp(), no = S.nextNo++;
+  var t = nbTemp();
   var b = blankBooking({ no: no, code: bookingCode(no), cust: cid, car: t.car, start: n.s, end: n.e, created: nowIso, createdBy: S.me, source: n.source,
     bookingStatus: n.status === 'Confirmed' ? 'Confirmed' : 'Pending', paymentStatus: n.payStatus === 'Deposit Due' ? 'Deposit Due' : null, method: nbMoneyMode() === 'edit' ? n.method : 'Cash',
     rates: t.rates, cover: t.cover, pickKind: t.pickKind, pickLoc: t.pickLoc, pickNote: String(n.pickNote || '').trim(), retKind: t.retKind, retLoc: t.retLoc, retNote: String(n.retNote || '').trim(),
     note: String(n.note || '').trim(), leadId: n.leadId || null, docs: docs, formId: uid() + uid().slice(0, 4), agentToken: uid() + uid() });
   if (B().signature) b.signature = B().signature;
   if (n.icCheck) b.icCheck = n.icCheck;
-  b.log.push({ at: nowIso, by: S.me, text: 'Booking made' + (n.source !== 'Staff' ? ' (' + n.source + ')' : '') + (b.bookingStatus === 'Confirmed' ? ', Confirmed' : '') + (b.paymentStatus ? ', payment status ' + b.paymentStatus : '') });
+  b.log.push({ at: nowIso, by: S.me, text: 'Booking made' + (n.source !== 'Staff' ? ' (' + n.source + ')' : '') + (b.bookingStatus === 'Confirmed' ? ', Confirmed' : '') + (b.paymentStatus ? ', payment status ' + b.paymentStatus : '') + (n.blank ? ', as a blank form for the customer to fill in' : '') });
   if (n.blOverride) b.log.push({ at: nowIso, by: S.me, text: 'Booked a blacklisted customer anyway (' + ((cust(cid).blacklist || {}).reason || 'no reason given') + ')' });
   if (n.licOverride) b.log.push({ at: nowIso, by: S.me, text: 'Booked with a licence that expired on ' + dFull(n.licOverride + 'T00:00:00') });
   if (n.overlapOk) b.log.push({ at: nowIso, by: S.me, text: 'Second booking for the same dates as ' + n.overlapOk });
@@ -946,6 +983,8 @@ function nbAssignAgents(b, ids) {
 }
 function nbFormText(b) {
   var c = cust(b.cust), k = car(b.car) || {};
+  if (isWaitingCust(c)) return 'Hi, thank you for booking with ' + B().name + '.\n\nBooking ' + b.code + ': ' + (k.make ? k.make + ' ' + k.model + ' (' + k.plate + ')' : '') + '\n' + dLong(b.start) + ', ' + hm(b.start) + ' to ' + dLong(b.end) + ', ' + hm(b.end) +
+    '\n\nPlease fill in your details, add photos of your IC or passport and driving licence, and sign your booking form here:\n' + Links.form(b);
   return 'Hi ' + callName(c.name) + ', thank you for booking with ' + B().name + '.\n\nBooking ' + b.code + ': ' + (k.make ? k.make + ' ' + k.model + ' (' + k.plate + ')' : '') + '\n' + dLong(b.start) + ', ' + hm(b.start) + ' to ' + dLong(b.end) + ', ' + hm(b.end) +
     '\n\nPlease fill in and sign your booking form here:\n' + Links.form(b);
 }
@@ -953,14 +992,14 @@ function nbFormText(b) {
 function nbAfterSave(b) {
   var c = cust(b.cust), m = calcBooking(b), money = nbMoneyModeFor(), k = car(b.car) || {};
   var row = function (id, icon, t1, t2) { return '<button type="button" class="row nb-after-row" id="' + id + '">' + I(icon) + '<div class="grow"><div class="t1">' + t1 + '</div>' + (t2 ? '<div class="t2">' + t2 + '</div>' : '') + '</div>' + I('chev') + '</button>'; };
-  var canPay = can('billing.record_payment') && m.deposit > 0, file = null;
+  var canPay = can('billing.record_payment') && m.deposit > 0, file = null, blank = isWaitingCust(c);
   var sh = sheet('<div class="nb-after"><div class="nb-rcpt" id="nba_rcpt"><div class="nb-rcpt-wait">' + I('check', 2.6) + '</div></div>' +
     '<button type="button" class="btn nb-sharebig" id="nba_share">' + I('share') + 'Share booking form</button>' +
-    '<p class="small muted nb-sharehint">Opens your share list: pick WhatsApp and ' + esc(callName(c.name)) + '. The picture and the form link go together.</p>' +
-    '<div class="list nb-after-list">' + row('nba_wa', 'wa', 'Send on WhatsApp to ' + esc(c.phone), 'Opens the chat with the message filled in') +
+    '<p class="small muted nb-sharehint">' + (blank ? 'A blank form: the customer fills in their details, adds their papers and signs. Opens your share list: pick WhatsApp and the customer.' : 'Opens your share list: pick WhatsApp and ' + esc(callName(c.name)) + '. The picture and the form link go together.') + '</p>' +
+    '<div class="list nb-after-list">' + row('nba_wa', 'wa', blank ? 'Send on WhatsApp' : 'Send on WhatsApp to ' + esc(c.phone), blank ? 'Pick the customer\'s chat; the message is filled in' : 'Opens the chat with the message filled in') +
     row('nba_copy', 'copy', 'Copy the form link', esc(Links.form(b))) +
     (canPay ? row('nba_dep', 'cash', 'Record deposit now', 'Security deposit <span class="money">' + rm(m.deposit) + '</span>') : '') +
-    row('nba_sign', 'edit', 'Let the customer sign on this phone', 'Hand the phone to the customer') + '</div>' +
+    (blank ? row('nba_open', 'edit', 'Let the customer fill it in on this phone', 'Opens the booking form') : row('nba_sign', 'edit', 'Let the customer sign on this phone', 'Hand the phone to the customer')) + '</div>' +
     '<div class="sheet-foot"><button type="button" class="btn ghost" id="nba_done">Done</button></div></div>', function (sh2) {
       var d = $('#nba_dep', sh2); if (d) d.onclick = function () { Pay.open(b.id, { kinds: ['Security deposit'], amount: m.deposit }); };
       $('#nba_wa', sh2).onclick = function () { Share.wa(c.phone, nbFormText(b)); markFormSent(b, 'on WhatsApp'); if (route().name === 'booking') render(false, true); say('Opening WhatsApp'); };
@@ -970,7 +1009,8 @@ function nbAfterSave(b) {
         if (!navigator.share) { Share.wa(c.phone, nbFormText(b)); markFormSent(b, 'on WhatsApp'); return; }
         go();
       };
-      $('#nba_sign', sh2).onclick = function () { nbSignHere(b); };
+      var sg = $('#nba_sign', sh2); if (sg) sg.onclick = function () { nbSignHere(b); };
+      var op = $('#nba_open', sh2); if (op) op.onclick = function () { try { window.open(Links.form(b), '_blank', 'noopener'); } catch (e) { location.href = Links.form(b); } };
       $('#nba_done', sh2).onclick = function () { closeSheet(); };
     }, { full: true });
   nbReceipt(b, money).then(function (cv) {
@@ -1000,7 +1040,7 @@ function nbReceipt(b, money) {
       y += 74;
     };
     var sep = function () { x.fillStyle = '#E6E8EC'; x.fillRect(120, y - 40, W - 240, 2); y += 16; };
-    line('Customer', c.name || ''); line('Car', ((k.make || '') + ' ' + (k.model || '')).trim(), k.plate || ''); sep();
+    line('Customer', isWaitingCust(c) ? 'Fills in the form' : c.name || ''); line('Car', ((k.make || '') + ' ' + (k.model || '')).trim(), k.plate || ''); sep();
     line('Pick-up', dLong(b.start) + ', ' + hm(b.start), placeText(b, 'pick')); line('Return', dLong(b.end) + ', ' + hm(b.end), placeText(b, 'ret')); line('Length', durationText(b.start, b.end));
     if (money) { sep(); line('Total payable', rm(m.payable)); line('Deposit (refundable)', rm(m.deposit)); }
     sep();

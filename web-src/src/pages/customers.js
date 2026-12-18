@@ -324,7 +324,7 @@ PAGES['customers'] = {
     st.f = st.f || {}; st.show = ctx.params.show || st.show || 'all';
     var seeFlags = ctx.can('customer_notes.view');
     if (!seeFlags || !CU_SHOW.some(function (s) { return s[0] === st.show; })) st.show = 'all';
-    var people = d.people.filter(function (p) { return cuBookings(p, d).length; });
+    var people = d.people.filter(function (p) { return cuBookings(p, d).length && !bkWaiting(p); });
     var flagsOf = {}; people.forEach(function (p) { flagsOf[p.id] = cuFlags(p); });
     var test = { all: function () { return true; }, black: function (f) { return f.black; }, careful: function (f) { return f.careful; }, vip: function (f) { return f.vip; }, repeat: function (f) { return f.repeat; }, notes: function (f) { return f.notes; } };
     var counts = {}; CU_SHOW.forEach(function (s) { counts[s[0]] = people.filter(function (p) { return test[s[0]](flagsOf[p.id]); }).length; });
