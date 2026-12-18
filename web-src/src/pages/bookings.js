@@ -735,6 +735,8 @@ function bkOpenBooking(code, prefill) {
   var page = 1, agents = [];
   function stepFoot(n) {
     return [{ label: 'Cancel', kind: 'o' }, { spacer: true }].concat(n > 1 ? [{ label: 'Back', kind: 'o', icon: 'chevron-left', onClick: function () { goPage(page - 1); return false; } }] : [])
+      /* page 1: the customer can fill in the rest themselves (a blank booking form) */
+      .concat(n === 1 && !pre ? [{ label: 'Send blank form', kind: 'o', icon: 'send', title: 'Save with only the car and the dates; the customer fills in their details, adds their papers and signs', onClick: function () { return save(false, { blank: true }); } }] : [])
       .concat(n < 5 ? [{ label: 'Next: ' + BK_STEPS[n][1], kind: 'c', icon: 'chevron-right', onClick: function () { nextPage(); return false; } }] : [{ label: 'Submit booking', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
   }
   /* page 5: everything on one card per page, each with Change */
@@ -938,6 +940,8 @@ function bkOpenBooking(code, prefill) {
     how = how || {};
     var r = calcNow(), f = r.f;
     var miss = validate(r);
+    /* a blank form: only the car, the dates and the price; the customer types the rest on the booking form */
+    if (how.blank) { miss = miss.filter(function (m) { return m[0] !== 'name' && m[0] !== 'phone' && m[0] !== 'method'; }); if (!f.method) f.method = 'Online Transfer'; f.name = f.name || ''; f.phone = f.phone || ''; }
     if (miss.length) {
       var nameOrPhone = miss.filter(function (m) { return m[0] === 'name' || m[0] === 'phone'; });
       UI.toast(nameOrPhone.length ? 'Add the customer\'s full name and phone number.' : miss.length === 1 ? miss[0][1] + '.' : 'Fill in the fields marked in red.', { tone: 'warn' });
@@ -954,10 +958,10 @@ function bkOpenBooking(code, prefill) {
     /* who the booking is for. Typed details that match a customer on file (phone or IC), without picking them, ask first:
        their record is never overwritten by a new name. A picked customer is renamed only when staff say so. */
     var typedName = f.name.trim().replace(/\s+/g, ' ');
-    var match = !p && !how.who ? custMatch(f) : null;
+    var match = !p && !how.who && !how.blank ? custMatch(f) : null;
     if (match) return bkAsk({ title: 'Is this ' + match.name + '?', text: 'The ' + (normPhone(match.phone) === normPhone(f.phone) ? 'phone number ' + match.phone : 'IC number') + ' belongs to ' + match.name + ', who has ' + plural(custBookings(match), 'booking') + '. Book for ' + match.name + ', or add ' + typedName + ' as a new customer?',
       buttons: [{ label: 'Go back', value: false, kind: 'g' }, { label: 'New customer', value: 'new', kind: 'o' }, { label: 'Use ' + match.name, value: 'use', kind: 'c' }] }).then(again(function (ch) { return { who: ch, match: match }; }));
-    var person = how.who === 'new' ? null : p || (how.who === 'use' ? how.match : null);
+    var person = how.who === 'new' || how.blank ? null : p || (how.who === 'use' ? how.match : null);
     if (person && how.who !== 'use' && !how.rename && typedName.toLowerCase() !== String(person.name || '').trim().replace(/\s+/g, ' ').toLowerCase()) {
       var nb0 = custBookings(person);
       return bkAsk({ title: 'Rename ' + person.name + '?', text: 'This changes the name on ' + person.name + '\'s customer record' + (nb0 ? ' and on all ' + plural(nb0, 'booking') : '') + ' to ' + typedName + '. Booking for someone else, such as a family member? Add them as a new customer instead.',
@@ -988,12 +992,20 @@ function bkOpenBooking(code, prefill) {
     var car = carById(f.car), c = r.c, pk = r.pk, so = (f.startOpt || 'Not chosen').split('|'), eo = (f.endOpt || 'Not chosen').split('|');
     var sOpt = handoverOptions('start').filter(function (o) { return o.value === f.startOpt; })[0], eOpt = handoverOptions('end').filter(function (o) { return o.value === f.endOpt; })[0];
     var phone = f.phone.trim();
+    if (how.blank) {
+      /* the customer record waits for the customer: the booking form fills it in (or moves the booking to them if they are already on file) */
+      var nNext = Math.max.apply(0, d.bookings.map(function (z) { return z.n; }).concat([B().startNo || 0])) + 1;
+      person = DB.add('people', { id: 'cus-' + (d.people.length + 1) + '-' + Date.now().toString(36), i: d.people.length, since: NOW(), flag: '', docs: {}, blacklist: null, notes: [], icCheck: null, formPending: true,
+        name: BK_WAITING + ' (' + B().code + '-' + String(nNext).padStart(5, '0') + ')', phone: '', email: '', address: '', nat: '', ic: '', licenceNo: '', licenceExp: null, emergency: { name: '', phone: '', rel: '' } }, { where: 'Customer', text: DB.actor() + ' sent a blank booking form: the customer fills in their details' });
+      Object.keys(docs).forEach(function (k) { docs[k] = null; });
+      f.filledByAdmin = false; f.submitted = false;
+    }
     /* the customer (decided above): a new record, or the one on file. An existing record only takes the fields that were
        filled in, so a field left empty never blanks it, and the name changes only after "Rename". "Use" (a match by phone
        or IC) only fills the gaps in their record. */
-    var icIn = !cuSeeIc() && !isNew ? (p ? p.ic : '') : (f.ic || '').trim(), tx = function (k) { return String(f[k] || '').trim(); };
+    var icIn = how.blank ? '' : !cuSeeIc() && !isNew ? (p ? p.ic : '') : (f.ic || '').trim(), tx = function (k) { return String(f[k] || '').trim(); };
     var pPatch = { name: typedName, phone: phone, email: tx('email'), address: tx('address'), nat: tx('nat') || 'Malaysian', ic: icIn, licenceNo: tx('licenceNo'), licenceExp: f.licenceExp ? UI.parseDate(f.licenceExp) : null, emergency: { name: tx('emName'), phone: tx('emPhone'), rel: tx('emRel') } };
-    if (person) {
+    if (person && !how.blank) {
       var gapsOnly = how.who === 'use', up = {}, em = Object.assign({}, person.emergency || {}), emCh = false;
       var put = function (k, val) { if (val == null || val === '' || (val instanceof Date && isNaN(val))) return; if (gapsOnly && person[k]) return; if (String(person[k] == null ? '' : person[k]) !== String(val)) up[k] = val; };
       if (how.rename) up.name = typedName;
@@ -1006,7 +1018,7 @@ function bkOpenBooking(code, prefill) {
     }
     if (how.who === 'new' && p) Object.keys(docs).forEach(function (k) { if (docs[k] && docs[k].fromCust) docs[k] = null; });
     if (!person) person = DB.add('people', Object.assign({ id: 'cus-' + (d.people.length + 1) + '-' + Date.now().toString(36), i: d.people.length, since: NOW(), flag: '', docs: {}, blacklist: null, notes: [], icCheck: check.results ? { at: NOW(), by: DB.actor(), valid: !!check.valid, results: check.results, cardName: check.read ? check.read.name : '' } : null }, pPatch), { where: 'Customer', text: DB.actor() + ' added customer ' + pPatch.name });
-    if (isNew) { CU_DOCS.forEach(function (dc) { if (!docs[dc[0]] && person.docs && person.docs[dc[0]]) docs[dc[0]] = Object.assign({}, person.docs[dc[0]]); else if (docs[dc[0]] && person.docs && !person.docs[dc[0]]) person.docs[dc[0]] = docs[dc[0]]; }); }
+    if (isNew && !how.blank) { CU_DOCS.forEach(function (dc) { if (!docs[dc[0]] && person.docs && person.docs[dc[0]]) docs[dc[0]] = Object.assign({}, person.docs[dc[0]]); else if (docs[dc[0]] && person.docs && !person.docs[dc[0]]) person.docs[dc[0]] = docs[dc[0]]; }); }
     Object.keys(docs).forEach(function (k) { if (docs[k]) delete docs[k].fromCust; });
     var rec = { car: car, start: r.s, end: r.e, days: c.days, rate: r.num('rate'), hourly: r.num('hourly'), dep: r.num('dep'), disc: r.num('disc'), deliv: r.num('deliv'), ret: r.num('ret'), others: r.num('others'), rent: c.rent, dmg: c.cover, payable: c.payable,
       pkg: pk ? pk.id : null, cov: f.pkg === 'manual' ? { name: f.covName || 'Cover', daily: +f.covDaily || 0, max: +f.covMax || 0 } : null,
@@ -1029,7 +1041,7 @@ function bkOpenBooking(code, prefill) {
     var nb = Object.assign({ n: n, code: code2, id: code2, received: 0, agent: '', created: NOW(), inspected: false, formId: B().id.slice(0, 3) + '-' + hx(14), agentToken: 'agt-' + hx(20), submittedAt: rec.submitted ? NOW() : null, ip: '', agentIds: agents.slice() }, rec);
     if (nb.submitted) nb.custSig = { typed: person.name };
     if (leadId) nb.lead = leadId;
-    DB.add('bookings', nb, { text: DB.actor() + ' created booking ' + code2 + ' (' + car.plate + ')' });
+    DB.add('bookings', nb, { text: DB.actor() + ' created booking ' + code2 + ' (' + car.plate + ')' + (how.blank ? ' as a blank form for the customer to fill in' : '') });
     /* a booking made from a lead marks that lead as booked */
     var ld = leadId && D().leads ? byId(D().leads, leadId) : null;
     if (ld) DB.update('leads', ld, { status: 'closed', booking: code2, heldUntil: null, reason: 'Booked', closedAt: NOW() }, { where: 'Lead', text: DB.actor() + ' booked the lead of ' + (ld.name || ld.phone) + ' as ' + code2 });
@@ -1199,23 +1211,28 @@ function bkAsk(o) {
 
 /* ---------------- send the booking form (WhatsApp message, made-up send) ---------------- */
 /* after New booking: like a bank app's receipt, with Share (the computer's or phone's share list), WhatsApp and Copy link */
+/* a booking sent as a blank form: its customer record waits for the customer to fill in the form */
+var BK_WAITING = 'Waiting for customer';
+function bkWaiting(p) { return !!p && (p.formPending === true || String(p.name || '').indexOf(BK_WAITING + ' (') === 0); }
+function bkBlankMsg(x, link) { return 'Hi, thank you for booking with ' + B().name + '.\n\nBooking ' + x.code + ': ' + carModel(x.car) + ' (' + x.car.plate + ')\n' + bkWhen(x.start) + ' to ' + bkWhen(x.end) + '\n\nPlease fill in your details, add photos of your IC or passport and driving licence, and sign your booking form here:\n' + link; }
 function bkMadeDialog(x) {
-  var first = x.cust.name.split(' ')[0], link = siteLink(x, '');
-  var msg = 'Hi ' + first + ', thank you for booking with ' + B().name + '.\n\nBooking ' + x.code + ': ' + carModel(x.car) + ' (' + x.car.plate + ')\n' + bkWhen(x.start) + ' to ' + bkWhen(x.end) + '\n\nPlease fill in and sign your booking form here:\n' + link;
+  var blank = bkWaiting(x.cust), first = blank ? 'the customer' : x.cust.name.split(' ')[0], link = siteLink(x, '');
+  var msg = blank ? bkBlankMsg(x, link) : 'Hi ' + first + ', thank you for booking with ' + B().name + '.\n\nBooking ' + x.code + ': ' + carModel(x.car) + ' (' + x.car.plate + ')\n' + bkWhen(x.start) + ' to ' + bkWhen(x.end) + '\n\nPlease fill in and sign your booking form here:\n' + link;
   var row = function (l, v2) { return '<div class="bkx-sr"><span>' + l + '</span><b>' + v2 + '</b></div>'; };
   UI.dialog({ title: '', width: 'sm',
-    body: '<div class="bkx-made"><div class="bkx-made-ic">' + i('check') + '</div><h3>Booking made</h3><p class="b2">' + esc(x.code) + ' · ' + esc(x.cust.name) + '</p>' +
+    body: '<div class="bkx-made"><div class="bkx-made-ic">' + i('check') + '</div><h3>Booking made</h3><p class="b2">' + esc(x.code) + ' · ' + esc(blank ? 'Blank form for the customer' : x.cust.name) + '</p>' +
       '<div class="bkx-made-card">' + row('Car', esc(carModel(x.car) + ' · ' + x.car.plate)) + row('Pick-up', esc(bkWhen(x.start))) + row('Return', esc(bkWhen(x.end))) + (can('bookings.see_amounts') || can('bookings.edit_amounts') ? row('Total', '<span class="num">' + UI.fmt.money(x.payable || 0) + '</span>') : '') + '</div>' +
-      '<p class="b2">Send ' + esc(first) + ' the booking form to fill in and sign.</p></div>',
+      '<p class="b2">' + (blank ? 'Send the customer this link. They fill in their details, add photos of their IC or passport and licence, and sign.' : 'Send ' + esc(first) + ' the booking form to fill in and sign.') + '</p></div>',
     buttons: [{ label: 'Copy link', kind: 'o', icon: 'copy', onClick: function () { UI.copy(link, { label: 'Form link copied' }); return false; } },
       { label: 'Share', kind: 'o', icon: 'share-2', onClick: function () { if (navigator.share) { navigator.share({ title: 'Booking ' + x.code, text: msg }).catch(function () {}); } else UI.copy(msg, { label: 'Message copied' }); return false; } },
       { label: 'Send on WhatsApp', icon: 'brand-whatsapp', onClick: function () {
-        DB.log('Sent', 'Booking', x.code, DB.actor() + ' sent the booking form of ' + x.code + ' to ' + x.cust.name + ' on WhatsApp');
+        DB.log('Sent', 'Booking', x.code, DB.actor() + ' sent the ' + (blank ? 'blank ' : '') + 'booking form of ' + x.code + (blank ? '' : ' to ' + x.cust.name) + ' on WhatsApp');
         var n2 = String(x.cust.phone || '').replace(/\D/g, ''); if (n2.charAt(0) === '0') n2 = '6' + n2;
         window.open('https://wa.me/' + n2 + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
       } }] });
 }
 function bkSendForm(x) {
+  if (bkWaiting(x.cust)) return bkMadeDialog(x);
   var first = x.cust.name.split(' ')[0], link = siteLink(x, '');
   var msg = 'Hi ' + first + ', thank you for booking with ' + B().name + '. Please fill in and sign your booking form for ' + x.code + ' (' + x.car.plate + ', ' + bkWhen(x.start) + ' to ' + bkWhen(x.end) + '): ' + link;
   UI.dialog({ title: 'Send the booking form', text: 'To ' + x.cust.name + ', ' + x.cust.phone, width: 'sm',

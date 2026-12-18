@@ -241,3 +241,10 @@
 .nb-sharebig { width: 100%; min-height: 54px; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #16A34A !important; color: #fff !important; }
 .nb-sharebig svg { width: 20px; height: 20px; }
 .nb-sharehint { text-align: center; margin: 8px 6px 10px; }
+/* blank form: staff choose only the car and the dates, the customer fills in the rest */
+.nb-blank { display: flex; flex-direction: column; gap: 12px; }
+.nb-blank-h { display: flex; gap: 12px; align-items: flex-start; }
+.nb-blank-h > svg { width: 22px; height: 22px; flex: none; margin-top: 2px; color: var(--primary, var(--brand, #1E6BFF)); }
+.nb-blank-h b { display: block; font-size: 15px; margin-bottom: 2px; }
+.nb-blank-btn { width: 100%; justify-content: center; gap: 8px; }
+.nb-blank-btn svg { width: 18px; height: 18px; }

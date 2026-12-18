@@ -36,7 +36,7 @@ var Cust = (function () {
   function notesByCust() { var m = {}; (S.notes || []).forEach(function (n) { (m[n.cust] = m[n.cust] || []).push(n); }); return m; }
   function people() {
     var byKey = {}, order = [], bm = bookingsByCust(), nm = notesByCust();
-    S.customers.forEach(function (c) { var k = keyOf(c); if (!byKey[k]) { byKey[k] = { key: k, members: [] }; order.push(byKey[k]); } byKey[k].members.push(c); });
+    S.customers.forEach(function (c) { if (typeof isWaitingCust === 'function' && isWaitingCust(c)) return; /* a blank form not filled in yet */ var k = keyOf(c); if (!byKey[k]) { byKey[k] = { key: k, members: [] }; order.push(byKey[k]); } byKey[k].members.push(c); });
     order.forEach(function (g) {
       g.bookings = []; g.notes = [];
       g.members.forEach(function (c) { g.bookings = g.bookings.concat(bm[c.id] || []); g.notes = g.notes.concat(nm[c.id] || []); });
