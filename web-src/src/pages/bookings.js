@@ -865,8 +865,10 @@ function bkOpenBooking(code, prefill) {
     if (r.s && r.e && r.e <= r.s) { al.push(UI.alert('Rental end cannot be before rental start.', 'bad')); bad = true; setErr('end', 'Rental end cannot be before rental start', true); }
     else { clearErr('end'); if (f.car && r.s && r.e) {
       /* the availability check runs again only when the car or the dates really changed */
+      /* a rental that is out (Car Delivered) can swap cars: the new car only has to be free from now until the return */
+      var outNow = x && x.status === 'Car Delivered' && (!f.status || f.status === 'Car Delivered'), from = outNow && NOW() > r.s ? new Date(NOW()) : r.s;
       var k2 = f.car + '|' + +r.s + '|' + +r.e;
-      if (avail.key !== k2) { avail.key = k2; avail.res = bkClash(f.car, r.s, r.e, x && x.code); if (carCtl) carCtl.setDates(r.s, r.e, x ? x.code : undefined); }
+      if (avail.key !== k2) { avail.key = k2; avail.res = bkClash(f.car, outNow && f.car !== x.car.id ? from : r.s, r.e, x && x.code); if (carCtl) carCtl.setDates(from, r.e, x ? x.code : undefined); }
       var b = avail.res;
       /* like the reference backend: a new booking is always checked; an existing one only when its car or dates change,
          or it goes from Completed or Cancelled back to an active status. Completed and Cancelled never block. */
@@ -875,6 +877,7 @@ function bkOpenBooking(code, prefill) {
       if (!b.free && need) { bad = true; al.push(UI.alert(bkBusyText(b), 'bad', { html: true })); }
       else if (!b.free) { if (!nonBlock && !ro) al.push(UI.alert(bkBusyText(b) + ' You can still save, because the car and the dates did not change.', 'warn', { html: true })); }
       else if (!ro && b.soon) al.push(UI.alert('Inside the ' + plural(b.gapH, 'hour') + ' gap between rentals. ' + b.soon + '. Check the car can be cleaned in time.', 'warn'));
+      else if (!ro && outNow && f.car !== x.car.id) al.push('<div class="bkx-ok">' + i('circle-check') + esc((carById(f.car) || {}).plate || 'The new car') + ' is free from now until the return. Saving swaps ' + esc(x.car.plate) + ' for it for the rest of the rental.</div>');
       else if (!ro) al.push('<div class="bkx-ok">' + i('circle-check') + 'The car is free for these dates.</div>');
     } else if (r.s && r.e && carCtl) { var k3 = '|' + +r.s + '|' + +r.e; if (avail.key !== k3) { avail.key = k3; carCtl.setDates(r.s, r.e, x ? x.code : undefined); } } }
     /* road tax and insurance must cover the rental */

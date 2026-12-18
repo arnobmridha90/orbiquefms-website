@@ -796,6 +796,12 @@
 
     function applyBooking(x, r, was) {
       var now = vBooking(x), ch = function (k) { return !was || was[k] !== now[k]; }, rates = r.rates = Object.assign({}, r.rates || {});
+      /* a car swapped while the rental is out: keep the swap on record, like the phone app does */
+      if (was && ch('car') && r.car && r.car !== now.car && r.bookingStatus === 'Car Delivered') {
+        var at = new Date().toISOString(), plate = function (id) { var c0 = (d.cars || []).filter(function (c) { return c.id === id; })[0]; return c0 ? c0.plate : 'another car'; };
+        r.carSwaps = (r.carSwaps || []).concat([{ from: r.car, to: now.car, at: at, by: meId }]);
+        r.log = (r.log || []).concat([{ at: at, by: meId, text: 'Changed car (swapped during the rental) from ' + plate(r.car) + ' to ' + plate(now.car), changes: { car: [r.car, now.car] } }]);
+      }
       if (ch('status')) r.bookingStatus = x.status || 'Pending';
       if (ch('pay')) r.paymentStatus = x.pay || '';
       if (ch('start')) r.start = now.start;
