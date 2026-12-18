@@ -22700,11 +22700,11 @@ PAGES['reviews'] = {
    Page: Schedules (#page=schedules)   Owner: builder 3
    Handovers & Schedules: every delivery / pick-up (rental start) and return / drop-off (rental end) as big cards
    for the front desk and drivers, with the agent handover and the customer photo check the staff send out.
-   Address: #page=schedules&tab=all|del|ret&from=2026-10-19&to=2026-10-19  (from=all shows every date)
+   Address: #page=schedules&tab=all|del|ret|late&from=2026-10-19&to=2026-10-19  (from=all shows every date)
             &details=ho-KLT-00412-s   &inspect=agent|customer&booking=KLT-00412 (opens the phone preview)
    =================================================================== */
 var SC_AGENT_SLOTS = [['handover', 'Car Handover', 'car'], ['idCard', 'Customer ID', 'id'], ['licence', 'Customer Driving Licence', 'license'], ['odometer', 'Odometer Photo', 'gauge']];
-var SC_TABS = [{ id: 'all', label: 'All Schedules' }, { id: 'del', label: 'Deliveries only' }, { id: 'ret', label: 'Returns only' }];
+var SC_TABS = [{ id: 'all', label: 'All Schedules' }, { id: 'del', label: 'Deliveries only' }, { id: 'ret', label: 'Returns only' }, { id: 'late', label: 'Needs attention' }];
 
 function scLabel(h) { return !h.label || h.label === 'Not chosen' ? h.kind : h.label; }
 function scStaff(x, d) {
@@ -23035,7 +23035,7 @@ PAGES['schedules'] = {
   render: function (root, ctx) {
     var st = ctx.state, p = ctx.params, d = ctx.data, money = ctx.can('bookings.see_amounts') || ctx.can('calendar.see_amounts');
     var today = UI.isoDate(NOW());
-    if (p.tab && ['all', 'del', 'ret'].indexOf(p.tab) >= 0) st.tab = p.tab; st.tab = st.tab || 'all';
+    if (p.tab && ['all', 'del', 'ret', 'late'].indexOf(p.tab) >= 0) st.tab = p.tab; st.tab = st.tab || 'all';
     if (p.when && ['today', 'tomorrow', 'week', 'upcoming', 'all'].indexOf(p.when) >= 0) { st.when = p.when; }
     else if (p.from === 'all') { st.when = 'all'; }
     else if (p.from) { st.when = 'custom'; st.from = p.from; st.to = p.to || p.from; }
@@ -23058,10 +23058,13 @@ PAGES['schedules'] = {
       '<div class="sc-kinds" id="sc-kinds"></div></div><div id="sc-list" class="sc-list"></div>';
     var listEl = root.querySelector('#sc-list');
 
-    function base() {
+    /* late: the time passed and the car has not gone out / come back yet, from any day (the Needs attention tab) */
+    function isLate(h) { var x = findBooking(h.booking), u = x && scUrgency(h, x); return !!(u && u.tone === 'bad'); }
+    function base(anyDay) {
       var q = tidySearch(st.q || '').toLowerCase(), r = rangeOf(), from = r[0], to = r[1];
       return handovers(d).filter(function (h) {
-        if (from && h.at < from) return false; if (to && h.at > to) return false;
+        if (anyDay) { if (!isLate(h)) return false; }
+        else { if (from && h.at < from) return false; if (to && h.at > to) return false; }
         if (!q) return true;
         var x = findBooking(h.booking); if (!x) return false;
         return UI.wordsMatch([x.code, x.cust.name, x.cust.email, x.car.plate, normPlate(x.car.plate), carName(x.car), scLabel(h), h.note, x.status, x.pay].join(' '), q) || phoneHas(x.cust.phone, q) || matchBookingCode(q, x.code);
@@ -23095,18 +23098,21 @@ PAGES['schedules'] = {
         '<span class="sc-lc">' + (scPapers(h, x).length ? UI.chip(scPapers(h, x)[0].short, 'bad', { icon: 'file-alert' }) : '') + (u ? UI.chip(u.text, u.tone) : '') + (del ? scChecks(h, x, true) : '') + UI.status('booking', x.status) + '</span></div>';
     }
     function draw() {
-      var all = base(), kind = st.kind;
+      var lateTab = st.tab === 'late', late = base(true), all = base(), kind = lateTab ? null : st.kind;
+      /* the date chips and place chips belong to the day's schedule; Needs attention shows every late one */
+      root.querySelector('.sc-when').hidden = lateTab; root.querySelector('.sc-range').hidden = lateTab || st.when !== 'custom'; root.querySelector('#sc-kinds').hidden = lateTab;
       var dels = all.filter(function (h) { return h.kind === 'Delivery'; }), rets = all.filter(function (h) { return h.kind === 'Return'; });
       var count = function (list) { var m = {}; list.forEach(function (h) { var x = findBooking(h.booking); if (!x) return; var k = scKind(h, x); m[k] = (m[k] || 0) + 1; }); return m; };
       var cd = count(dels), cr = count(rets);
       if (kind && !cd[kind] && !cr[kind]) { kind = st.kind = null; }
       var chipRow = function (label, tab, n, m) { return '<div class="sc-krow" data-srow><button type="button" class="ui-fchip sc-ktot" data-ktab="' + tab + '" aria-pressed="' + (st.tab === tab && !kind) + '">' + i(tab === 'del' ? 'truck-delivery' : 'arrow-back-up') + label + ' <span class="n">' + n + '</span></button>' + Object.keys(m).sort(function (a, b) { var r = function (k) { return /^(Pick-up|Drop-off)/.test(k) ? 0 : / Client$/.test(k) ? 1 : / No place$/.test(k) ? 3 : 2; }; return r(a) - r(b) || a.localeCompare(b); }).map(function (k) { return '<button type="button" class="ui-fchip" data-kind="' + esc(k) + '" aria-pressed="' + (kind === k) + '">' + esc(k) + ' <span class="n">' + m[k] + '</span></button>'; }).join('') + '</div>'; };
       root.querySelector('#sc-kinds').innerHTML = chipRow('Pick-ups', 'del', dels.length, cd) + chipRow('Returns', 'ret', rets.length, cr);
-      UI.tabs(root.querySelector('#sc-tabs'), { items: SC_TABS.map(function (t) { return { id: t.id, label: t.label, count: t.id === 'all' ? all.length : t.id === 'del' ? dels.length : rets.length }; }), value: st.tab, onChange: function (id) { st.tab = id; st.kind = null; st.limit = 20; ctx.setParams({ tab: id }, true); draw(); } });
-      var rows = st.tab === 'del' ? dels : st.tab === 'ret' ? rets : all;
+      UI.tabs(root.querySelector('#sc-tabs'), { items: SC_TABS.map(function (t) { return { id: t.id, label: t.label, count: t.id === 'all' ? all.length : t.id === 'del' ? dels.length : t.id === 'ret' ? rets.length : late.length, tone: t.id === 'late' && late.length ? 'bad' : undefined }; }), value: st.tab, onChange: function (id) { st.tab = id; st.kind = null; st.limit = 20; ctx.setParams({ tab: id }, true); draw(); } });
+      var rows = lateTab ? late : st.tab === 'del' ? dels : st.tab === 'ret' ? rets : all;
       if (kind) rows = all.filter(function (h) { var x = findBooking(h.booking); return x && scKind(h, x) === kind; });
+      if (lateTab && !rows.length) { listEl.innerHTML = '<div class="card">' + UI.empty({ icon: 'circle-check', title: st.q ? 'No late handover matches' : 'Nothing needs attention', text: st.q ? 'Clear the search to see every late one.' : 'Every car went out and came back on time.' }) + '</div>'; return; }
       if (!rows.length) { listEl.innerHTML = '<div class="card">' + UI.empty({ icon: 'calendar-off', title: 'No schedules found', text: 'Try another day or clear the search.', action: st.when !== 'upcoming' ? UI.btn('Show all upcoming', { kind: 'o', size: 'sm', attrs: { 'data-when': 'upcoming' } }) : '' }) + '</div>'; return; }
-      var r = rangeOf(), when = st.when === 'all' ? 'every date' : st.when === 'upcoming' ? 'from now on' : r[0] && r[1] && UI.isoDate(r[0]) === UI.isoDate(r[1]) ? UI.fmt.date(r[0]) : (r[0] ? UI.fmt.date(r[0]) : '') + ' to ' + (r[1] ? UI.fmt.date(r[1]) : '');
+      var r = rangeOf(), when = lateTab ? 'late from any day, oldest first' : st.when === 'all' ? 'every date' : st.when === 'upcoming' ? 'from now on' : r[0] && r[1] && UI.isoDate(r[0]) === UI.isoDate(r[1]) ? UI.fmt.date(r[0]) : (r[0] ? UI.fmt.date(r[0]) : '') + ' to ' + (r[1] ? UI.fmt.date(r[1]) : '');
       listEl.innerHTML = (st.compact ? '<div class="card sc-lines">' + rows.slice(0, st.limit).map(line).join('') + '</div>' : rows.slice(0, st.limit).map(card).join('')) + (rows.length > st.limit ? '<div class="sc-moreb">' + UI.btn('Show ' + Math.min(20, rows.length - st.limit) + ' more (' + (rows.length - st.limit) + ' left)', { kind: 'o', attrs: { 'data-sc': 'more' } }) + '</div>' : '') +
         '<p class="sc-count">Showing ' + Math.min(st.limit, rows.length) + ' of ' + plural(rows.length, 'handover') + (kind ? ' (' + esc(kind) + ')' : '') + ', ' + when + '.</p>';
     }
