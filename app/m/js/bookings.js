@@ -609,7 +609,7 @@ function editBk(id) {
     '<div class="two"><label class="field"><span>Pick-up date</span><input class="inp" type="date" id="es_d" value="' + toLocalInput(b.start) + '"' + (started ? ' disabled' : '') + '></label><label class="field"><span>Time</span><input class="inp" type="time" step="900" id="es_t" value="' + toTimeInput(b.start) + '"' + (started ? ' disabled' : '') + '></label></div>' +
     '<div class="two"><label class="field"><span>Return date</span><input class="inp" type="date" id="ee_d" value="' + toLocalInput(b.end) + '"></label><label class="field"><span>Time</span><input class="inp" type="time" step="900" id="ee_t" value="' + toTimeInput(b.end) + '"></label></div>' +
     '<div id="e_bz"></div>' +
-    '<div class="field"><span>Car</span><button type="button" class="carfield picked-car" id="e_car"' + (started ? ' disabled' : '') + '>' + carLine() + '</button>' + (started ? '<span class="hint">The car is out. Swap the car after it comes back.</span>' : '') + '</div>' +
+    '<div class="field"><span>Car</span><button type="button" class="carfield picked-car" id="e_car">' + carLine() + '</button>' + (started ? '<span class="hint" id="e_carh">The car is out with the customer. Swap it if it broke down or needs changing: the new car must be free from now until the return, and the rates stay as agreed.</span>' : '') + '</div>' +
     '<label class="field"><span>Pick-up</span>' + placeSelect('e_pp', 'pick', b.pickKind, b.pickLoc) + '</label>' +
     '<label class="field" id="e_ppn_w"' + (b.pickKind === 'client' ? '' : ' hidden') + '><span>Delivery address</span><input class="inp" id="e_ppn" value="' + esc(b.pickNote) + '" placeholder="Address or landmark"></label>' +
     '<label class="field"><span>Return</span>' + placeSelect('e_rp', 'ret', b.retKind, b.retLoc) + '</label>' +
@@ -626,7 +626,7 @@ function editBk(id) {
       };
       var preview = function () {
         var v = get(), t = Object.assign({}, b, { start: v.s.toISOString(), end: v.e.toISOString(), rates: d.rates, cover: v.cover });
-        var bad = !(v.e > v.s), bz = bad ? null : busy(d.car, v.s, v.e, b.id);
+        var bad = !(v.e > v.s), bz = bad ? null : busy(d.car, bkFreeFrom(b, v.s, d.car), v.e, b.id);
         $('#e_bz').innerHTML = bad ? '<div class="banner red">' + I('warn') + '<div>Return must be after pick-up</div></div>' : !bz.free ? '<div class="banner red">' + I('warn') + '<div><b>' + esc(car(d.car).plate) + ' is not free:</b> ' + esc(bz.reason) + '. ' + (bz.booking && started ? 'The car is out, so move ' + esc(bz.booking.code) + ' to another car first.' : 'Pick other dates or another car.') +
           (bz.booking && can('bookings.edit') ? '<button type="button" class="btn sm ghost bk-openclash" data-open="' + bz.booking.id + '">Open ' + esc(bz.booking.code) + ' to give it another car</button>' : '') + '</div></div>' : bz.soon ? '<div class="banner amber">' + I('clock') + '<div>Check the turnaround: ' + esc(bz.soon) + '.</div></div>' : '';
         var was = calcBooking(b).payable, now = calcBooking(t).payable, diff = now - was;
@@ -644,17 +644,24 @@ function editBk(id) {
       $('#e_pp', sh).addEventListener('change', function () { var v = parsePlace(this.value); $('#e_ppn_w').hidden = v.kind !== 'client'; d.rates.delivery = placeFee(v.kind, v.id, 'pick'); var i = $('[data-rate=delivery]', sh); if (i) i.value = money2(d.rates.delivery); preview(); });
       $('#e_rp', sh).addEventListener('change', function () { var v = parsePlace(this.value); $('#e_rpn_w').hidden = v.kind !== 'client'; d.rates['return'] = placeFee(v.kind, v.id, 'ret'); var i = $('[data-rate=return]', sh); if (i) i.value = money2(d.rates['return']); preview(); });
       $$('[data-rate]', sh).forEach(function (i) { i.addEventListener('input', function () { var v = parseMoney(i.value); i.classList.toggle('bad', i.value !== '' && isNaN(v)); d.rates[i.dataset.rate] = isNaN(v) ? 0 : v; preview(); }); });
-      $$('[data-ext]', sh).forEach(function (btn) { btn.onclick = function () { var e = new Date(fromInputs($('#ee_d').value, $('#ee_t').value).getTime() + (+btn.dataset.ext) * DAY); $('#ee_d').value = toLocalInput(e); $('#ee_t').value = toTimeInput(e); preview(); var bz = busy(d.car, get().s, e, b.id); say(bz.free ? 'Return moved to ' + bkWhen(e) : 'Not free: ' + bz.reason); }; });
+      $$('[data-ext]', sh).forEach(function (btn) { btn.onclick = function () { var e = new Date(fromInputs($('#ee_d').value, $('#ee_t').value).getTime() + (+btn.dataset.ext) * DAY); $('#ee_d').value = toLocalInput(e); $('#ee_t').value = toTimeInput(e); preview(); var bz = busy(d.car, bkFreeFrom(b, get().s, d.car), e, b.id); say(bz.free ? 'Return moved to ' + bkWhen(e) : 'Not free: ' + bz.reason); }; });
       $('#e_car', sh).onclick = function () {
         var v = get(); if (!(v.e > v.s)) { say('Fix the dates first'); return; }
-        Pickers.car({ start: v.s, end: v.e, exceptId: b.id, selected: d.car, title: 'Swap the car', onPick: function (c) {
-          if (c.id !== d.car) { d.car = c.id; d.rates.daily = c.rate; d.rates.hourly = c.hourly; if (c.deposit != null) d.rates.deposit = c.deposit; $$('[data-rate]', sh).forEach(function (i) { i.value = money2(d.rates[i.dataset.rate]); }); say('Rates follow the new car'); }
+        Pickers.car({ start: started ? bkFreeFrom(b, v.s, null) : v.s, end: v.e, exceptId: b.id, selected: d.car, title: started ? 'Swap the car for the rest of the rental' : 'Swap the car', onPick: function (c) {
+          if (c.id !== d.car && started) { d.car = c.id; say(c.id === b.car ? 'Back to ' + c.plate : 'Swapping to ' + c.plate + '. Rates stay as agreed'); }
+          else if (c.id !== d.car) { d.car = c.id; d.rates.daily = c.rate; d.rates.hourly = c.hourly; if (c.deposit != null) d.rates.deposit = c.deposit; $$('[data-rate]', sh).forEach(function (i) { i.value = money2(d.rates[i.dataset.rate]); }); say('Rates follow the new car'); }
           $('#e_car').innerHTML = carLine(); preview();
         } });
       };
       $('#e_save', sh).onclick = function () { bkSaveEdit(id, get(), d); };
       preview();
     });
+}
+/* availability of a car for a booking from s: a rental that is already out only needs the car from now on (the time
+   before now was on the car it had then), so a swap checks now..return. The car it already has keeps the whole range. */
+function bkFreeFrom(b, s, carId) {
+  if (!b || b.bookingStatus !== 'Car Delivered' || (carId && carId === b.car)) return s;
+  var now = new Date(); return now > s ? now : s;
 }
 /* delivery to (or collection from) the client needs an address, the same rule as New booking. Shows the error under the field; returns it or '' */
 function bkEditAddrErr(sh) {
@@ -674,7 +681,7 @@ function bkSignedFor(b) { var c = car(b.car) || {}; return (c.plate || '') + ', 
 function bkSaveEdit(id, v, d, okSigned) {
   var b = bk(id), ch = [], changes = {};
   if (!(v.e > v.s)) { say('Return must be after pick-up'); return; }
-  var bz = busy(d.car, v.s, v.e, b.id); if (!bz.free) { say(car(d.car).plate + ': ' + bz.reason); return; }
+  var bz = busy(d.car, bkFreeFrom(b, v.s, d.car), v.e, b.id); if (!bz.free) { say(car(d.car).plate + ': ' + bz.reason); return; }
   if ($$('.bk-amts .inp.bad').length) { say('Fix the amounts in red, for example 150.00'); return; }
   var addrErr = bkEditAddrErr(document); if (addrErr) { say(addrErr); return; }
   var before = calcBooking(b).payable;
@@ -695,7 +702,12 @@ function bkSaveEdit(id, v, d, okSigned) {
   var set = function (k, val, text) { var old = b[k]; if (JSON.stringify(old) === JSON.stringify(val)) return; changes[k] = [old, val]; b[k] = val; if (text) ch.push(text); };
   if (v.s.getTime() !== new Date(b.start).getTime() || v.e.getTime() !== new Date(b.end).getTime()) ch.push('dates to ' + dShort(v.s) + ' ' + hm(v.s) + ' to ' + dShort(v.e) + ' ' + hm(v.e));
   set('start', v.s.toISOString()); set('end', v.e.toISOString());
-  if (d.car !== b.car) set('car', d.car, 'car to ' + car(d.car).plate);
+  if (d.car !== b.car) {
+    var swapOut = b.bookingStatus === 'Car Delivered', oldCar = b.car, oldPlate = (car(oldCar) || {}).plate || 'the old car';
+    set('car', d.car, swapOut ? 'car (swapped during the rental) from ' + oldPlate + ' to ' + car(d.car).plate + ' (' + dShort(new Date()) + ' ' + hm(new Date()) + ')' : 'car to ' + car(d.car).plate);
+    /* an ongoing rental keeps a list of its swaps, so the cars it used stay on record */
+    if (swapOut) { b.carSwaps = (b.carSwaps || []).concat([{ from: oldCar, to: d.car, at: new Date().toISOString(), by: S.me }]); }
+  }
   var pn = v.pp.kind === 'client' ? $('#e_ppn').value.trim() : '', rn = v.rp.kind === 'client' ? $('#e_rpn').value.trim() : '';
   if (v.pp.kind !== b.pickKind || v.pp.id !== (b.pickLoc || null) && v.pp.kind !== 'client' || pn !== (b.pickNote || '')) { set('pickKind', v.pp.kind); set('pickLoc', v.pp.id); set('pickNote', pn); ch.push('pick-up to ' + placeText(b, 'pick')); }
   if (v.rp.kind !== b.retKind || v.rp.id !== (b.retLoc || null) && v.rp.kind !== 'client' || rn !== (b.retNote || '')) { set('retKind', v.rp.kind); set('retLoc', v.rp.id); set('retNote', rn); ch.push('return to ' + placeText(b, 'ret')); }
