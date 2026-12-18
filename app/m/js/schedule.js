@@ -2,10 +2,11 @@
    #schedule (and the old #schedules): every pick-up, delivery and return, like the reference's Handovers & Schedules.
    Search across all upcoming days, range chips, day strip with counts, All / Deliveries / Returns, Mine, per-kind chips,
    rows with Call, WhatsApp, Navigate, Start handover, Assign task and inspection links. Pull down to refresh.
-   Always opens on Today when entered from Home or More. */
+   Always opens on Today when entered from Home or More.
+   Two views: the day's schedule (only handovers on the days picked) and Needs attention (every late handover, any day). */
 
-var sched = { range: 'today', date: '', tab: 'all', mine: false, kind: '', q: '', updated: null };
-function schedReset() { sched = { range: 'today', date: '', tab: 'all', mine: false, kind: '', q: '', updated: new Date().toISOString() }; }
+var sched = { view: 'day', range: 'today', date: '', tab: 'all', mine: false, kind: '', q: '', updated: null };
+function schedReset() { sched = { view: 'day', range: 'today', date: '', tab: 'all', mine: false, kind: '', q: '', updated: new Date().toISOString() }; }
 VIEW_STATE.push(schedReset);
 window.addEventListener('hashchange', function (e) {
   var nm = route().name, old = '';
@@ -15,6 +16,7 @@ window.addEventListener('hashchange', function (e) {
     schedReset();
     if (q.range) sched.range = q.range;
     if (q.date) { sched.range = 'date'; sched.date = q.date; }
+    if (q.view === 'late') sched.view = 'late';
     render(false);
   }
 });
@@ -102,17 +104,16 @@ function schedRow(ev) {
 
 VIEWS.schedule = function (r) {
   if (!sched.updated) sched.updated = new Date().toISOString();
-  var all = schedEvents(), q = sched.q.trim(), now = new Date();
-  var showOverdue = q || sched.range === 'today' || sched.range === 'all' || sched.range === 'week';
-  var inRange = all.filter(function (e) { return q ? (e.at >= sod(now) || e.overdue) : (schedInRange(e, sched.range, sched.date) || (showOverdue && e.overdue)); });
-  if (sched.mine) inRange = inRange.filter(function (e) { return schedMine(e.b); });
+  var all = schedEvents(), q = sched.q.trim(), now = new Date(), late = sched.view === 'late';
+  /* Needs attention: every late handover from any day. The day's view: only handovers on the days picked (late ones there too). */
+  var lateAll = all.filter(function (e) { return e.overdue && (!sched.mine || schedMine(e.b)); });
+  var inRange = late ? lateAll.slice() : all.filter(function (e) { return q ? e.at >= sod(now) : schedInRange(e, sched.range, sched.date); });
+  if (sched.mine && !late) inRange = inRange.filter(function (e) { return schedMine(e.b); });
   if (q) inRange = inRange.filter(function (e) { return schedMatch(e, q); });
   var kinds = (sched.tab !== 'in' ? schedKinds(inRange, 'out') : []).concat(sched.tab !== 'out' ? schedKinds(inRange, 'in') : []).filter(function (k) { return k.n > 0 || k.label === sched.kind; });
   var list = inRange.filter(function (e) { return (sched.tab === 'all' || e.type === sched.tab) && (!sched.kind || e.label === sched.kind); });
-  list.sort(function (a, b) { return (b.overdue - a.overdue) || (a.at - b.at); });
+  list.sort(function (a, b) { return a.at - b.at; });
   var nOut = inRange.filter(function (e) { return e.type === 'out'; }).length, nIn = inRange.length - nOut;
-  /* the header counts the days picked; late ones from earlier days are counted apart */
-  var early = inRange.filter(function (e) { return e.overdue && !sameDay(e.at, now) && (q || !schedInRange(e, sched.range, sched.date)); }), hOut = nOut - early.filter(function (e) { return e.type === 'out'; }).length, hIn = nIn - early.filter(function (e) { return e.type !== 'out'; }).length;
 
   /* day strip: two weeks with counts */
   var base = sod(now), strip = '';
@@ -124,25 +125,26 @@ VIEWS.schedule = function (r) {
   }
   var rangeChip = function (v, t) { return '<button type="button" class="fchip' + (!q && sched.range === v ? ' on' : '') + '" data-range="' + v + '">' + t + '</button>'; };
   var pickTxt = sched.range === 'date' && sched.date ? dLong(fromInputs(sched.date, '00:00')) : 'Pick a date';
-  var rangeName = q ? 'All upcoming days' : { today: 'Today', tomorrow: 'Tomorrow', week: 'Next 7 days', all: 'All upcoming', date: sched.date ? dLong(fromInputs(sched.date, '00:00')) : 'Today' }[sched.range];
+  var rangeName = late ? 'Needs attention' : q ? 'All upcoming days' : { today: 'Today', tomorrow: 'Tomorrow', week: 'Next 7 days', all: 'All upcoming', date: sched.date ? dLong(fromInputs(sched.date, '00:00')) : 'Today' }[sched.range];
 
   var body = '';
-  if (!list.length) body = '<div class="empty">' + (q ? 'Nothing upcoming matches “' + esc(q) + '”.' : sched.mine ? 'No handovers for you here. Turn off Mine to see everyone’s.' : 'No handovers ' + (sched.range === 'today' ? 'today' : 'in these days') + '.') + '</div>';
+  if (!list.length) body = '<div class="empty">' + (late ? (q ? 'No late handover matches “' + esc(q) + '”.' : sched.mine ? 'Nothing late for you. Turn off Mine to see everyone’s.' : 'Nothing needs attention. Every car went out and came back on time.') : q ? 'Nothing upcoming matches “' + esc(q) + '”.' : sched.mine ? 'No handovers for you here. Turn off Mine to see everyone’s.' : 'No handovers ' + (sched.range === 'today' ? 'today' : 'in these days') + '.') + '</div>';
   else {
-    var lastDay = '', late = list.filter(function (e) { return e.overdue && !sameDay(e.at, now); }), rest = list.filter(function (e) { return late.indexOf(e) < 0; });
-    if (late.length) body += '<div class="sc-sec red">' + I('warn') + 'Needs attention · ' + late.length + '</div>' + late.map(schedRow).join('');
-    var multi = q || sched.range === 'week' || sched.range === 'all' || late.length;
-    rest.forEach(function (e) {
+    var lastDay = '', multi = late || q || sched.range === 'week' || sched.range === 'all';
+    list.forEach(function (e) {
       var dk = toLocalInput(e.at);
-      if (multi && dk !== lastDay) { lastDay = dk; var cnt = rest.filter(function (x) { return toLocalInput(x.at) === dk; }); body += '<div class="sc-sec">' + esc(dayWord(e.at)) + (dayWord(e.at).indexOf(' ') < 0 ? ', ' + dShort(e.at) : '') + '<span>' + cnt.filter(function (x) { return x.type === 'out'; }).length + ' out · ' + cnt.filter(function (x) { return x.type === 'in'; }).length + ' back</span></div>'; }
+      if (multi && dk !== lastDay) { lastDay = dk; var cnt = list.filter(function (x) { return toLocalInput(x.at) === dk; }); body += '<div class="sc-sec' + (late ? ' red' : '') + '">' + esc(dayWord(e.at)) + (dayWord(e.at).indexOf(' ') < 0 ? ', ' + dShort(e.at) : '') + '<span>' + cnt.filter(function (x) { return x.type === 'out'; }).length + ' out · ' + cnt.filter(function (x) { return x.type === 'in'; }).length + ' back</span></div>'; }
       body += schedRow(e);
     });
   }
+  var lateN = lateAll.length, viewSeg = '<div class="seg2 sc-view">' +
+    '<a href="javascript:void 0" role="button" data-view="day" class="' + (late ? '' : 'on') + '">' + I('cal') + 'Schedule</a>' +
+    '<a href="javascript:void 0" role="button" data-view="late" class="' + (late ? 'on' : '') + (lateN ? ' hot' : '') + '">' + I('warn') + 'Needs attention' + (lateN ? ' <small class="sc-badge">' + lateN + '</small>' : '') + '</a></div>';
 
-  var html = topbar('Schedule', { back: '#more', sub: rangeName + ' · ' + hOut + ' out, ' + hIn + ' back' + (early.length ? ' · ' + early.length + ' late' : ''), right: '<button type="button" class="iconbtn" id="scRefresh" aria-label="Refresh">' + I('reset') + '</button>' }) +
+  var html = topbar('Schedule', { back: '#more', sub: rangeName + ' · ' + nOut + ' out, ' + nIn + ' back', right: '<button type="button" class="iconbtn" id="scRefresh" aria-label="Refresh">' + I('reset') + '</button>' }) +
     '<main class="sc"><div class="sc-ptr" id="scPtr"><span>' + I('reset') + '<i id="scPtrT">Pull to refresh</i></span></div>' +
-    '<div class="sc-sticky"><label class="search">' + I('search') + '<input id="scQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="Name, plate, model, booking or phone" value="' + esc(sched.q) + '">' + (sched.q ? '<button type="button" class="sc-x" id="scX" aria-label="Clear search">' + I('x', 2.2) + '</button>' : '') + '</label></div>' +
-    (q ? '<div class="sc-searching">Searching all upcoming days</div>' : '<div class="chiprow sc-range">' + rangeChip('today', 'Today') + rangeChip('tomorrow', 'Tomorrow') + rangeChip('week', 'This week') +
+    viewSeg + '<div class="sc-sticky"><label class="search">' + I('search') + '<input id="scQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="Name, plate, model, booking or phone" value="' + esc(sched.q) + '">' + (sched.q ? '<button type="button" class="sc-x" id="scX" aria-label="Clear search">' + I('x', 2.2) + '</button>' : '') + '</label></div>' +
+    (late ? '<div class="sc-searching">Late handovers from every day, oldest first</div>' : q ? '<div class="sc-searching">Searching all upcoming days</div>' : '<div class="chiprow sc-range">' + rangeChip('today', 'Today') + rangeChip('tomorrow', 'Tomorrow') + rangeChip('week', 'This week') +
       '<button type="button" class="fchip' + (sched.range === 'date' ? ' on' : '') + '" id="scPick">' + I('cal') + esc(pickTxt) + '</button>' + rangeChip('all', 'All upcoming') + '</div>' +
       '<div class="sc-days" id="scDays">' + strip + '</div>') +
     '<input type="date" id="scDate" class="sc-date" value="' + esc(sched.date || toLocalInput(now)) + '" tabindex="-1" aria-hidden="true">' +
@@ -165,6 +167,7 @@ function schedWire() {
   var di = $('#scDate'), pk = $('#scPick');
   if (pk) pk.onclick = function () { try { if (di.showPicker) { di.showPicker(); return; } } catch (e) {} di.focus(); di.click(); };
   di.onchange = function () { if (!di.value) return; sched.range = 'date'; sched.date = di.value; sched.kind = ''; render(); };
+  $$('[data-view]').forEach(function (el) { el.onclick = function () { sched.view = el.dataset.view; sched.tab = 'all'; sched.kind = ''; render(); window.scrollTo(0, 0); }; });
   $$('[data-tab]').forEach(function (el) { el.onclick = function () { sched.tab = el.dataset.tab; sched.kind = ''; render(); }; });
   $('#scMine').onclick = function () { sched.mine = !sched.mine; render(); };
   $$('[data-kind]').forEach(function (el) { el.onclick = function () { var k = el.dataset.kind; if (sched.kind === k) { sched.kind = ''; sched.tab = 'all'; } else { sched.kind = k; sched.tab = /^(Pick-up|Delivery)/.test(k) ? 'out' : 'in'; } render(); }; });

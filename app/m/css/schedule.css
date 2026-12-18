@@ -23,6 +23,11 @@
 .sc-day.on { background: var(--dark); border-color: var(--dark); }
 .sc-day.on span, .sc-day.on span b, .sc-day.on small { color: #fff; }
 .sc-day.on span { opacity: .8; }
+.sc-view { margin: 4px 0 8px; }
+.sc-view a { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; }
+.sc-view a svg { width: 16px; height: 16px; }
+.sc-view a.hot:not(.on) { color: var(--t-red); }
+.sc-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--t-red); color: #fff; font-size: 11.5px; font-weight: 700; }
 .sc-tabs { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .sc-seg { flex: 1; grid-template-columns: 1fr 1fr 1fr; margin-bottom: 0; }
 .sc-seg a { padding: 9px 0; font-size: 13.5px; min-height: 38px; }
