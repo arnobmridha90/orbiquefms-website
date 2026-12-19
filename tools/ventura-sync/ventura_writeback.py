@@ -98,6 +98,18 @@ def local(v):
     return t.replace(microsecond=0).isoformat()
 
 
+def pay_view(p):
+    """What Ventura holds of a payment: when one of these differs from the last copy, the payment was changed in FMS."""
+    at = p.get('at')
+    try:
+        at = dt.datetime.fromisoformat(str(at).replace('Z', '+00:00')).astimezone(dt.timezone.utc).replace(second=0, microsecond=0).isoformat() if at else None
+    except ValueError:
+        pass
+    return ([(i.get('kind'), round(float(i.get('amt') or 0) * 100)) for i in p.get('items') or []], p.get('method') or None, at,
+            (p.get('ref') or '').strip(), (p.get('note') or '').strip(), p.get('cashTo') if p.get('method') == 'Cash' else None,
+            None if p.get('afterCharge') is None else round(float(p['afterCharge']) * 100))
+
+
 def amt(v):
     return '%.2f' % float(v or 0)
 
@@ -397,11 +409,35 @@ class WriteBack:
 
     def payment(self, r, vid, p, last):
         old = {q['id']: q for q in (last.get('payments') or [])}
-        pv = num(p['id'], 'p') or num(next((k for k, f in self.st['idmap'].get('payments', {}).items() if f == p['id']), None), 'p')
+        # a payment that was changed before is known by its newest Ventura number (idmap), so look there first
+        pv = num(next((k for k, f in self.st['idmap'].get('payments', {}).items() if f == p['id']), None), 'p') or num(p['id'], 'p')
         if pv is not None or p['id'] in old:
-            if p.get('voided') and not (old.get(p['id']) or {}).get('voided') and pv is not None and not self.dry:
+            was = old.get(p['id']) or {}
+            if p.get('voided') and not was.get('voided') and pv is not None and not self.dry:
                 self.v.call('POST', '/api/billing/admin/payments/%d/void/' % pv, {'reason': p.get('voidReason') or 'Voided in Orbique FMS'})
+            elif pv is not None and was and not p.get('voided') and not was.get('voided') and pay_view(p) != pay_view(was):
+                self.replace_payment(r, vid, p, pv)
             return
+        self.record_payment(r, vid, p)
+
+    def replace_payment(self, r, vid, p, pv):
+        """A payment changed in FMS (amount, type, method, day, reference, note). Ventura's admin API cannot change a payment,
+        so the old one is voided there and the corrected one recorded in its place; the FMS payment keeps its id
+        (idmap: new Ventura number -> FMS id) and Ventura's voided copy comes back as '<FMS id>-r<old number>'."""
+        if self.dry:
+            self.log('would replace payment %s (Ventura %d) on booking %d' % (p['id'], pv, vid))
+            return
+        made = self.record_payment(r, vid, p, why='Corrected copy of payment %d' % pv)
+        if not made:
+            raise Refused('the corrected payment was not recorded, so the old one is kept')
+        self.v.call('POST', '/api/billing/admin/payments/%d/void/' % pv,
+                    {'reason': 'Changed in Orbique FMS' + (': ' + p['editReason'] if p.get('editReason') else '') + ' (replaced by payment %d)' % made})
+        maps = self.st['idmap'].setdefault('payments', {})
+        maps['p%d' % pv] = '%s-r%d' % (p['id'], pv)
+        maps['p%d' % made] = p['id']
+        self.log('payment %s changed in FMS: Ventura payment %d voided, %d recorded in its place' % (p['id'], pv, made))
+
+    def record_payment(self, r, vid, p, why=None):
         if p.get('voided'):
             return
         lines = [{'kind': V_KIND.get(i.get('kind'), 'other'), 'amount': amt(i.get('amt'))} for i in p.get('items') or [] if float(i.get('amt') or 0) > 0]
@@ -409,7 +445,7 @@ class WriteBack:
             return
         m = p.get('method') or 'Cash'
         body = {'booking': vid, 'lines': lines, 'method': m, 'paid_at': local(p.get('at')), 'reference': p.get('ref') or '',
-                'note': ' · '.join(x for x in [p.get('note'), self.by_note(r)] if x), 'issue_receipt': True,
+                'note': ' · '.join(x for x in [p.get('note'), self.by_note(r), why] if x), 'issue_receipt': True,
                 'update_payment_status': False}
         if m == 'Card' and p.get('afterCharge') is not None:
             body['amount_after_charge'] = amt(p['afterCharge'])
@@ -426,8 +462,9 @@ class WriteBack:
             return
         res = self.v.call('POST', '/api/billing/admin/payments/split/', body)
         made = (res or {}).get('payments') or []
-        if made:
+        if made and not why:
             self.remember('payments', 'p', made[0]['id'], p['id'])
+        if made:
             for path in [s for s in [p.get('slip')] + list(p.get('slips') or []) if isinstance(s, str) and s.startswith('file:')][:5]:
                 try:
                     data, ctype = self.fms.download(path[5:])
@@ -435,6 +472,8 @@ class WriteBack:
                                 raw=multipart('file', path.rsplit('/', 1)[-1], data, ctype), ctype=MULTIPART)
                 except (Refused, RuntimeError) as e:
                     self.log('slip not attached to Ventura payment %s: %s' % (made[0]['id'], str(e)[:200]))
+            return made[0]['id']
+        return None
 
     # customers: Ventura keeps them on the booking, so the newest booking of the customer carries the change
     def w_customers(self, r, c, last):

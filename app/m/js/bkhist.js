@@ -84,10 +84,19 @@
     if (k === 'payments' && ch.items) {
       ch.items.forEach(function (it) {
         var a = it.o, b = it.n;
-        if (!a && b) out.push(said('Payment added: ' + payText(b, c)));
+        if (!a && b && b.voided && /-r\d+$/.test(String(it.id || ''))) out.push(said('Old copy of a changed payment kept as void: ' + payText(b, c)));
+        else if (!a && b) out.push(said('Payment added: ' + payText(b, c)));
         else if (a && !b) out.push(said('Payment removed: ' + payText(a, c)));
         else if (b.voided && !a.voided) out.push(said('Payment voided: ' + payText(a, c) + (b.voidReason ? ' (' + b.voidReason + ')' : '')));
         else if (!b.voided && a.voided) out.push(said('Payment brought back: ' + payText(b, c)));
+        else if (b.editedAt && b.editedAt !== a.editedAt) {
+          out.push(said('Payment changed' + (b.editReason ? ' (' + b.editReason + ')' : '') + ':'));
+          if (payText(a, c) !== payText(b, c)) out.push(line('Payment', payText(a, c), payText(b, c)));
+          if (a.at !== b.at && Math.abs(new Date(a.at) - new Date(b.at)) >= 60000) out.push(line('Received on', c.when(a.at), c.when(b.at)));
+          if ((a.ref || '') !== (b.ref || '')) out.push(line('Reference', a.ref || '', b.ref || ''));
+          if ((a.note || '') !== (b.note || '')) out.push(line('Payment note', a.note || '', b.note || ''));
+          if (a.method === 'Cash' && b.method === 'Cash' && (a.cashTo || '') !== (b.cashTo || '')) out.push(line('Cash to', a.cashTo ? c.staff(a.cashTo) : '', b.cashTo ? c.staff(b.cashTo) : ''));
+        }
         else if (payTotal(a) !== payTotal(b) || a.method !== b.method) out.push(line('Payment', payText(a, c), payText(b, c)));
         else if ((b.slips || []).length + (b.slip ? 1 : 0) > (a.slips || []).length + (a.slip ? 1 : 0)) out.push(said('Slip added to the payment of ' + c.money(payTotal(b))));
         else if (b.bankedAt && !a.bankedAt) out.push(said('Payment of ' + c.money(payTotal(b)) + ' marked as banked in'));

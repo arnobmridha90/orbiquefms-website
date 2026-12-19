@@ -533,6 +533,73 @@ function invVoidPayment(p) {
   });
 }
 
+/* ---------------- edit a recorded payment (what for, amounts, method, who has the cash, when, reference, note) ----------------
+   The payment keeps its id and receipt; what it was is kept in p.edits [{at, by, reason, was}]. Its receipt total and the
+   booking's received amount and payment status follow. A payment from a deposit is voided and recorded again instead. */
+function invPayWas(p) { return { items: invItems(p).map(function (it) { return { kind: it.kind, amount: it.amount }; }), amount: p.amount, method: p.method, depositedTo: p.depositedTo || '', heldBy: p.heldBy || null, at: p.at, ref: p.ref || '', note: p.note || '', afterCharge: p.afterCharge == null ? null : p.afterCharge }; }
+function invPayEditText(was, p) {
+  var bits = [], kinds = function (x) { return invItems(x).map(function (it) { return it.kind; }).join(', '); };
+  if (Math.abs((+was.amount || 0) - (+p.amount || 0)) >= .005) bits.push(UI.fmt.money(was.amount) + ' to ' + UI.fmt.money(p.amount));
+  if (kinds(was) !== kinds(p)) bits.push(kinds(was) + ' to ' + kinds(p));
+  if (was.method !== p.method) bits.push(methodLabel(was.method) + ' to ' + methodLabel(p.method));
+  else if ((was.depositedTo || '') !== (p.depositedTo || '')) bits.push(was.depositedTo + ' to ' + p.depositedTo);
+  if (was.at && p.at && Math.abs(new Date(was.at) - new Date(p.at)) >= 6e4) bits.push('received ' + UI.fmt.dateTime(was.at) + ' to ' + UI.fmt.dateTime(p.at));
+  if ((was.ref || '') !== (p.ref || '')) bits.push('reference ' + (was.ref || 'empty') + ' to ' + (p.ref || 'empty'));
+  if ((was.note || '') !== (p.note || '')) bits.push('note changed');
+  if (p.method === 'Card' && was.method === 'Card' && was.afterCharge !== p.afterCharge) bits.push('after charge ' + (was.afterCharge != null ? UI.fmt.money(was.afterCharge) : 'empty') + ' to ' + (p.afterCharge != null ? UI.fmt.money(p.afterCharge) : 'empty'));
+  return bits.join(', ') || 'details changed';
+}
+function invPayEditOff() { var b = typeof B === 'function' ? B() : null, m = b && b.mirror; return m && !m.payEdit ? 'Editing payments turns on here once the sync with ' + (m.from || 'the other system') + ' is updated. Until then, void the payment and record it again.' : ''; }
+function invEditPayment(p) {
+  if (!can('billing.void')) { UI.toast('You cannot change payments. Ask the owner for "Void documents".', { tone: 'warn' }); return; }
+  if (p.void) { UI.toast('This payment is void, so it cannot be changed.', { tone: 'warn' }); return; }
+  if (p.method === 'Deposit adjustment') { UI.dialog({ title: 'This payment cannot be changed', width: 'sm', body: UI.alert('It was taken from a deposit. Void it and record it again, so the deposit is put right too.', 'info'), buttons: [{ label: 'Close', kind: 'g' }] }); return; }
+  if (invPayEditOff()) { UI.toast(invPayEditOff(), { tone: 'info' }); return; }
+  var x = findBooking(p.booking); if (!x) { UI.toast('The booking of this payment is not here.', { tone: 'warn' }); return; }
+  var st = invPayState(x.code), err = '', reason = '';
+  INV_KINDS.forEach(function (k) { st.items[k] = { on: false, amount: '', touched: true }; });
+  invItems(p).forEach(function (it) { if (st.items[it.kind]) { st.items[it.kind].on = true; st.items[it.kind].amount = invR2(it.amount).toFixed(2); } });
+  st.method = p.method; st.depositedTo = p.depositedTo || (p.method === 'Card' ? 'Stripe' : p.method === 'Online Transfer' ? 'Bank' : 'Cash to ' + (p.heldBy || me().name));
+  st.at = p.at instanceof Date ? p.at : new Date(p.at); st.ref = p.ref || ''; st.note = p.note || ''; st.afterCharge = p.method === 'Card' && p.afterCharge != null ? invR2(p.afterCharge).toFixed(2) : null;
+  st.exceptPayment = p.id;
+  var html = function () {
+    return '<div class="col gap16">' + UI.alert('Now: ' + invKindsText(p) + ' ' + UI.fmt.money(p.amount) + ' · ' + methodLabel(p.method) + ' · ' + UI.fmt.dateTime(p.at) + '. Change what is wrong and say why: it is kept in the booking\'s history with what it was before.', 'info') +
+      invPayFieldsHtml(st, x, { methods: LISTS.methods.filter(function (m) { return m !== 'Deposit adjustment'; }) }) + UI.textarea({ key: 'note', label: 'Note (optional)', rows: 2, value: st.note }) +
+      UI.textarea({ key: 'why', label: 'Why is it being changed?', rows: 2, value: reason, placeholder: 'For example: wrong amount typed' }) + (err ? UI.alert(err, 'bad') : '') + '</div>';
+  };
+  var save = function (d) {
+    invPayKeep(d.body, st); var f = UI.form(d.body); reason = String(f.why || '').trim();
+    err = invPayProblem(st, x);
+    if (!err && !reason) err = 'Type why the payment is being changed.';
+    if (err) { redraw(); return false; }
+    var lines = invItemLines(st.items), total = invR2(sum(lines.map(function (it) { return it.amount; }))), was = invPayWas(p);
+    var staff = st.method === 'Cash' && (st.depositedTo || '').indexOf('Cash to ') === 0 ? st.depositedTo.slice(8) : null;
+    var patch = { items: lines, kind: lines[0].kind, amount: total, method: st.method, depositedTo: st.depositedTo, heldBy: st.method === 'Cash' ? staff || me().name : null, afterCharge: st.method === 'Card' ? st.afterValue : null,
+      at: Math.abs(new Date(st.at) - new Date(p.at)) < 6e4 ? p.at : st.at, ref: st.ref || '', note: (st.note || '').trim() };
+    var after = Object.assign({}, p, patch);
+    if (JSON.stringify(invPayWas(after)) === JSON.stringify(was)) { UI.toast('Nothing was changed'); return true; }
+    var text = invPayEditText(was, after);
+    patch.edits = (p.edits || []).concat([{ at: NOW(), by: me().name, reason: reason, was: was }]); patch.editedAt = NOW(); patch.editedBy = me().name; patch.editReason = reason;
+    DB.update('payments', p, patch, { action: 'Changed', where: 'Payment', text: me().name + ' changed the payment on ' + x.code + ': ' + text + ' (' + reason + ')' });
+    var said = [];
+    if (p.receipt && !invRcpElsewhere()) { var r = byId(D().receipts, p.receipt); if (r && r.status !== 'Void') { var s = invRcpSum(invRcpLive(r)); DB.update('receipts', r, { amount: s.amount, kind: s.kind, method: s.method }, { silent: true }); said.push('Receipt ' + r.no + ' is updated' + ((r.sent || []).length ? ': it was already sent, so send it again' : '')); } }
+    /* the payment status follows the money: back when less is paid now, forward when more is */
+    var cur = x.pay || '', ns = null;
+    if (cur === 'Full Payment Received' && !coversTotal(x)) ns = coversDeposit(x) && x.dep > 0 ? 'Deposit Received' : 'Deposit due';
+    else if (cur === 'Deposit Received' && !coversDeposit(x)) ns = 'Deposit due';
+    var tmp = { pay: ns || cur }; var up = payStatusAfter(Object.assign({}, x, tmp), p); if (up) ns = up;
+    var bp = { received: invReceived(x.code) }; if (ns && ns !== cur) bp.pay = ns;
+    DB.update('bookings', x, bp, { silent: !bp.pay, text: me().name + ' changed the payment status of ' + x.code + ' to ' + bp.pay + ' (a payment was changed)' });
+    if (bp.pay) said.push(x.code + ' is now ' + bp.pay);
+    UI.toast('Payment changed.' + (said.length ? ' ' + said.join('. ') + '.' : ''));
+    return true;
+  };
+  var dl = UI.dialog({ title: 'Edit payment', subtitle: x.code + ' · ' + x.cust.name, width: 'md', body: function (el) { el.innerHTML = html(); }, buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Save changes', icon: 'check', onClick: save }] });
+  dl.el.classList.add('inv-rp');
+  var redraw = function () { invPayKeep(dl.body, st); var w = dl.body.querySelector('[data-key="why"]'); if (w) reason = w.value; dl.refresh(); };
+  invPayWire(dl.body, function () { return st; }, function () { err = ''; redraw(); });
+  return dl;
+}
 /* redraw a form after a field changed without losing the field the person tabbed or tapped into next */
 function invRedrawSoon(root, redraw) {
   setTimeout(function () {
@@ -718,7 +785,7 @@ function invPayWire(el, getSt, redraw) {
     var key = t.getAttribute('data-key');
     if (key === 'upd') st.updTouched = true;
     if (key === 'method' || key === 'depOf' || key === 'mkReceipt' || key === 'upd') { invPayKeep(cardOf(t), st); redraw(t); return; }
-    if (key === 'ref') { invPayKeep(cardOf(t), st); var was = !!st.refUsed; st.refUsed = invRefUsed(st.ref); if (was || st.refUsed) redraw(t); return; }
+    if (key === 'ref') { invPayKeep(cardOf(t), st); var was = !!st.refUsed; st.refUsed = invRefUsed(st.ref, { exceptPayment: st.exceptPayment }); if (was || st.refUsed) redraw(t); return; }
     if (key === 'afterCharge') { invPayKeep(cardOf(t), st); st.afterErr = ''; redraw(t); }
   });
   el.addEventListener('input', function (ev) {
@@ -761,7 +828,7 @@ function invPayProblem(st, x) {
     if (total > left + .004) { st.depErr = 'Only ' + UI.fmt.money(left) + ' is left of the deposit of ' + src + ', less than ' + UI.fmt.money(total) + '.'; return st.depErr; }
   } else {
     if (st.method === 'Cash' && !st.depositedTo) return 'Choose who has the cash.';
-    st.refUsed = invRefUsed(st.ref); if (st.refUsed) return invUsedText(st.refUsed);
+    st.refUsed = invRefUsed(st.ref, { exceptPayment: st.exceptPayment }); if (st.refUsed) return invUsedText(st.refUsed);
   }
   if (st.method === 'Card') {
     var ac = st.afterCharge == null ? invAfterCharge(total, st.feePct) : Number(String(st.afterCharge).replace(/,/g, ''));
@@ -1283,6 +1350,7 @@ function invRowMenu(btn, kind, x, ctx) {
     items.push({ label: 'Add payment slip...', icon: 'photo-plus', disabled: !can('billing.record_payment') || !!x.void || x.method === 'Deposit adjustment', onClick: function () { invAddSlip(x); } });
     if (x.receipt) items.push({ label: 'Preview receipt ' + x.receipt, icon: 'eye', onClick: function () { invPreview(x.receipt); } });
     if (x.method === 'Deposit adjustment' && API.openDeposit) items.push({ label: 'Open the deposit of ' + (x.depositOf || bk), icon: 'cash-banknote', onClick: function () { API.openDeposit(x.depositOf || bk); } });
+    items.push({ label: 'Edit payment...', icon: 'pencil', disabled: !can('billing.void') || !!x.void || x.method === 'Deposit adjustment', hint: !can('billing.void') ? 'Needs "Void documents"' : x.void ? 'Void payments cannot be changed' : x.method === 'Deposit adjustment' ? 'From a deposit: void it and record it again' : '', onClick: function () { invEditPayment(x); } });
     items.push({ divider: true }, { label: 'Void payment...', icon: 'ban', danger: true, disabled: !can('billing.void') || !!x.void, hint: !can('billing.void') ? 'Needs "Void documents"' : x.void ? 'Already void' : '', onClick: function () { invVoid('payment', x); } });
   } else {
     var p = kind === 'receipt' ? invPayOf(x) : null, sl = kind === 'receipt' ? [].concat.apply([], invRcpPays(x).map(function (q) { return q.slips || []; })) : [];
@@ -1471,6 +1539,7 @@ API.bankIn = function (userId) { invBankInSheet(userId || null); };
 API.viewBankIn = function (id) { var b = byId(D().bankIns || [], id); if (b) invBankInSlip(b); };
 API.voidBankIn = function (id) { var b = byId(D().bankIns || [], id); if (b) invVoidBankIn(b); };
 API.canVoidBankIn = function (id) { var b = byId(D().bankIns || [], id); return !!b && invCanVoidBankIn(b); };
+API.editPayment = function (paymentId) { var p = byId(D().payments, paymentId); if (p) invEditPayment(p); };
 API.voidPayment = function (paymentId) { var p = byId(D().payments, paymentId); if (p) invVoid('payment', p); };
 window.invBankInSheet = invBankInSheet;
 window.addEventListener('resize', UI.debounce(function () { invFit(document.getElementById('ui-layer')); }, 120));

@@ -72,6 +72,23 @@ function payFindDup(hash, ref, exceptPayId) {
 function payDupText(d) { return 'This slip was already recorded on ' + d.b.code + ' on ' + dFull(d.p.made || d.p.at) + ' (' + cust(d.b.cust).name + ', ' + rm(payTotal(d.p)) + (d.p.ref ? ', reference ' + d.p.ref : '') + ')'; }
 /* the car has not come back yet: its own deposit is still the security for the rental */
 function payDepHeld(b) { return ['Car Returned', 'Completed', 'Cancelled'].indexOf(b.bookingStatus) < 0; }
+/* what changed on an edited payment, in words: "RM 760.00 -> RM 700.00, Transfer -> Cash" */
+function payEditText(was, p) {
+  if (!was) return 'details changed';
+  var bits = [], kinds = function (x) { return (x.items || []).map(function (i) { return i.kind; }).join(', '); };
+  if (Math.abs(payTotal(was) - payTotal(p)) >= 0.005) bits.push(rm(payTotal(was)) + ' to ' + rm(payTotal(p)));
+  if (kinds(was) !== kinds(p)) bits.push(kinds(was) + ' to ' + kinds(p));
+  else if (JSON.stringify((was.items || []).map(function (i) { return +i.amt; })) !== JSON.stringify((p.items || []).map(function (i) { return +i.amt; })) && !bits.length) bits.push('amounts split differently');
+  if (was.method !== p.method) bits.push(methodText(was.method) + ' to ' + methodText(p.method));
+  else if (p.method === 'Cash' && (was.cashTo || null) !== (p.cashTo || null)) bits.push('cash to ' + (who(was.cashTo) || 'nobody') + ' to ' + (who(p.cashTo) || 'nobody'));
+  if (was.at && p.at && Math.abs(new Date(was.at) - new Date(p.at)) >= 60000) bits.push('received ' + dShort(was.at) + ' ' + hm(was.at) + ' to ' + dShort(p.at) + ' ' + hm(p.at));
+  if ((was.ref || '') !== (p.ref || '')) bits.push('reference ' + (was.ref || 'empty') + ' to ' + (p.ref || 'empty'));
+  if ((was.note || '') !== (p.note || '')) bits.push('note changed');
+  if (p.method === 'Card' && was.afterCharge !== p.afterCharge && was.method === 'Card') bits.push('after charge ' + (was.afterCharge != null ? rm(was.afterCharge) : 'empty') + ' to ' + (p.afterCharge != null ? rm(p.afterCharge) : 'empty'));
+  return bits.join(', ') || 'details changed';
+}
+/* a company copied from another system edits payments only once its sync writes the change back (identity.mirror.payEdit) */
+function payEditOff() { var m = window.FMS_MIRROR; return m && !m.payEdit ? 'Editing payments turns on here once the sync with ' + (m.from || 'the other system') + ' is updated. Until then, void it and record it again.' : ''; }
 function payRerender() { var n = route().name; if (n === 'booking' || n === 'invoices' || n === 'deposit' || n === 'deposits' || n === 'home' || n === 'money') render(false, true); }
 
 var Pay = (function () {
@@ -439,14 +456,100 @@ var Pay = (function () {
         (!p.voided && can('billing.record_payment') && sl.length < 10 ? '<button type="button" class="btn ghost" id="pdadd">' + I('camera') + 'Add slip</button>' : '') +
         (!p.voided && rcp && !rcp.voided && can('billing.send') ? '<button type="button" class="btn" id="pdsend">' + I('wa') + 'Send receipt on WhatsApp</button>' : '') +
         (!p.voided && (!rcp || rcp.voided) && !Docs.elsewhere() && can('billing.issue_receipt') ? '<button type="button" class="btn" id="pdmk">' + I('receipt') + 'Create receipt</button>' : '') +
-        (!p.voided && can('billing.void') ? '<button type="button" class="btn link red" id="pdvoid">Void this payment</button>' : '') + '</div>';
+        (!p.voided && can('billing.void') && p.method !== 'Deposit adjustment' ? '<button type="button" class="btn ghost" id="pdedit">' + I('edit') + 'Edit payment</button>' : '') +
+        (!p.voided && can('billing.void') ? '<button type="button" class="btn link red" id="pdvoid">Void this payment</button>' : '') + '</div>' +
+        ((p.edits || []).length ? '<div class="pd-edits"><div class="sec"><h2>Changes</h2></div>' + p.edits.slice().reverse().map(function (e) { return '<div class="small muted pd-edit">' + esc(dFull(e.at) + ', ' + hm(e.at)) + ' · ' + esc(who(e.by) || 'Unknown') + ': ' + esc(payEditText(e.was, p)) + (e.reason ? ' (' + esc(e.reason) + ')' : '') + '</div>'; }).join('') + '</div>' : '');
       body.innerHTML = h;
       $$('[data-slip]', body).forEach(function (el) { el.onclick = function () { viewSlips(b.id, p.id, +el.dataset.slip); }; });
       var r = $('#pdrcp', body); if (r) r.onclick = function () { Docs.previewReceipt(rcp); };
       var a = $('#pdadd', body); if (a) a.onclick = function () { addSlip(b, p, draw); };
       var s = $('#pdsend', body); if (s) s.onclick = function () { Docs.sendWa('receipt', rcp.id); };
       var mk = $('#pdmk', body); if (mk) mk.onclick = function () { var res = Docs.addToReceipt(b, p); if (!res) return; bLog(b, 'Receipt ' + res.receipt.no + (res.made ? ' created' : ' updated') + ' for a payment of ' + rm(payTotal(p))); save(); say('Receipt ' + res.receipt.no + ' is ready'); draw(); payRerender(); };
+      var ed = $('#pdedit', body); if (ed) ed.onclick = function () { editSheet(b, p, function () { draw(); payRerender(); }); };
       var v = $('#pdvoid', body); if (v) v.onclick = function () { askVoid(b, p, function () { closeSheet(); payRerender(); }); };
+    }
+    draw();
+    return sh;
+  }
+  /* ---------- edit a recorded payment: what it paid for, the amounts, how, when, reference and note ----------
+     The payment keeps its id; what it was before is kept in p.edits [{at, by, reason, was}]. The receipt and the booking's
+     payment status follow. A payment taken from a deposit is voided and recorded again instead (the deposit moves with it). */
+  function editPay(b, p, o) {
+    var said = [], was = { items: (p.items || []).map(function (i) { return { kind: i.kind, amt: i.amt }; }), method: p.method, at: p.at, ref: p.ref || '', note: p.note || '', cashTo: p.cashTo || null, afterCharge: p.afterCharge == null ? null : p.afterCharge };
+    var now = new Date().toISOString();
+    p.items = o.items.map(function (i) { return { kind: i.kind, amt: Math.round(+i.amt * 100) / 100 }; });
+    p.method = o.method; p.at = o.at || p.at; p.ref = String(o.ref || '').trim(); p.note = String(o.note || '').trim();
+    p.cashTo = o.method === 'Cash' ? (o.cashTo || p.cashTo || S.me) : null; if (o.method === 'Cash') p.depositedTo = 'staff'; else if (o.method === 'Card') p.depositedTo = 'stripe'; else if (o.method === 'Online Transfer') p.depositedTo = 'bank';
+    if (p.cashToName && o.method !== 'Cash') p.cashToName = null; else if (o.method === 'Cash' && p.cashTo !== was.cashTo) p.cashToName = (staff(p.cashTo) || {}).name || null;
+    p.afterCharge = o.method === 'Card' && o.afterCharge != null ? Math.round(+o.afterCharge * 100) / 100 : null;
+    if (o.method !== 'Cash') p.cdm = false;
+    p.edits = (p.edits || []).concat([{ at: now, by: S.me, reason: o.reason || '', was: was }]);
+    p.editedAt = now; p.editedBy = S.me; p.editReason = o.reason || '';
+    var r = Docs.dropPayment(b, p); if (r && !r.voided) said.push('Receipt ' + r.receipt.no + ' is updated' + (r.receipt.sent ? '. It was already sent: send the new one' : ''));
+    bLog(b, 'Payment changed: ' + payEditText(was, p) + (o.reason ? ' (' + o.reason + ')' : ''));
+    /* the payment status follows the money: back when less is paid now, forward when more is */
+    var down = statusAfterVoid(b, 'a payment was changed'), up = nextPaymentStatus(b, p.items);
+    if (up) setPaymentStatus(b, up, 'a payment was changed');
+    var st = up || down; if (st != null) said.push(st ? 'The booking is now ' + st : 'The payment status is cleared');
+    save();
+    return said;
+  }
+  function editSheet(b, p, done) {
+    if (!can('billing.void')) { say('Ask the owner for Void payments access'); return; }
+    if (p.method === 'Deposit adjustment') { say('A payment from a deposit cannot be changed: void it and record it again'); return; }
+    if (payEditOff()) { say(payEditOff()); return; }
+    var at = new Date(p.at || Date.now());
+    var st = { items: KIND_ORDER.map(function (k) { var it = (p.items || []).filter(function (i) { return i.kind === k; })[0]; return { kind: k, on: !!it, amt: it ? money2(it.amt) : '' }; }),
+      method: p.method === 'Online Transfer' || p.method === 'Cash' || p.method === 'Card' ? p.method : 'Online Transfer', cashTo: p.cashTo || S.me, after: p.afterCharge != null ? money2(p.afterCharge) : '',
+      date: toLocalInput(at), time: toTimeInput(at), ref: p.ref || '', note: p.note || '', reason: '', checked: false };
+    var sh = sheet(sheetHead('Edit payment', b.code + ' · ' + cust(b.cust).name) + '<div class="pay-body pe-body"></div>', null, { full: true, cls: 'pay-sheet', stack: true });
+    var body = $('.pe-body', sh);
+    function ticked() { return st.items.filter(function (i) { return i.on; }); }
+    function total() { return ticked().reduce(function (s, i) { var v = parseMoney(i.amt); return s + (isNaN(v) ? 0 : v); }, 0); }
+    function problems() {
+      var pr = {};
+      if (!ticked().length) pr.none = 'Tick at least one thing this payment is for.';
+      ticked().forEach(function (i) { var a = String(i.amt).trim(); if (!a) pr[i.kind] = 'Enter the amount'; else if (isNaN(parseMoney(a))) pr[i.kind] = 'Enter an amount like 150 or 150.50'; else if (parseMoney(a) <= 0) pr[i.kind] = 'The amount must be more than zero'; });
+      var d = fromInputs(st.date || '', st.time || '00:00'); if (!st.date || isNaN(d)) pr.at = 'Pick the day it was received'; else if (d.getTime() > Date.now() + 60000) pr.at = 'The day cannot be in the future';
+      if (st.method === 'Card' && String(st.after).trim() && isNaN(parseMoney(st.after))) pr.after = 'Enter an amount like 150 or 150.50';
+      if (!st.reason.trim()) pr.reason = 'Type why it is being changed';
+      return pr;
+    }
+    function draw() {
+      var pr = st.checked ? problems() : {};
+      var h = '<div class="hint pe-was">Now: ' + esc((p.items || []).map(function (i) { return i.kind + ' ' + rm(i.amt); }).join(', ')) + ' · ' + esc(payMethodText(p)) + ' · ' + esc(dFull(p.at) + ', ' + hm(p.at)) + '</div>';
+      h += '<div class="pay-h">What is this payment for?</div><div class="card pay-items' + (pr.none ? ' bad' : '') + '">' + st.items.map(function (i, n) {
+        return '<div class="pay-it' + (i.on ? ' on' : '') + '"><button type="button" class="pay-tick" data-tick="' + n + '" aria-pressed="' + (i.on ? 'true' : 'false') + '"><span class="box">' + (i.on ? I('check', 3) : '') + '</span><span class="grow"><b>' + esc(i.kind) + '</b></span></button>' +
+          (i.on ? '<div class="rmfield pay-amt"><input class="inp num' + (pr[i.kind] ? ' bad' : '') + '" data-amt="' + n + '" inputmode="decimal" placeholder="0.00" value="' + esc(i.amt) + '" aria-label="' + esc(i.kind) + ' amount (RM)"></div>' : '') +
+          (pr[i.kind] ? '<span class="err pay-err">' + esc(pr[i.kind]) + '</span>' : '') + '</div>';
+      }).join('') + '<div class="pay-tot"><span class="muted"></span><b class="money" id="petot">Total ' + rm(total()) + '</b></div></div>' + (pr.none ? '<span class="err-text">' + pr.none + '</span>' : '');
+      h += '<div class="pay-h">How was it paid?</div><div class="seg pay-meth">' + METHODS.filter(function (x) { return x[0] !== 'Deposit adjustment'; }).map(function (x) { return '<button type="button" class="' + (st.method === x[0] ? 'on' : '') + '" data-meth="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+      if (st.method === 'Cash') { var c = staff(st.cashTo) || me(); h += '<div class="field"><span>Cash to staff</span><button type="button" class="carfield picked-car pay-cashto" id="pecash"><span class="av sm" style="background:' + avColor(c.name) + '">' + initials(c.name) + '</span><span class="grow"><span class="pk-plate pay-pn">' + esc(c.name) + (c.id === S.me ? ' (me)' : '') + '</span><span class="pk-sub">Who has the cash · tap to change</span></span>' + I('chev') + '</button></div>'; }
+      if (st.method === 'Card') h += '<label class="field"><span>Amount after charge (optional)</span><div class="rmfield"><input class="inp num' + (pr.after ? ' bad' : '') + '" id="peafter" inputmode="decimal" placeholder="' + esc(cardAfter(total()) != null ? money2(cardAfter(total())) : '') + '" value="' + esc(st.after) + '"></div>' + (pr.after ? '<span class="err">' + esc(pr.after) + '</span>' : '<span class="hint">Empty: ' + feeText() + ' is taken off</span>') + '</label>';
+      h += '<div class="pay-h">Received on</div><div class="two pay-dt"><input class="inp' + (pr.at ? ' bad' : '') + '" type="date" id="pedate" max="' + toLocalInput(new Date()) + '" value="' + esc(st.date) + '" aria-label="Day"><input class="inp" type="time" id="petime" value="' + esc(st.time) + '" aria-label="Time"></div>' + (pr.at ? '<span class="err-text">' + esc(pr.at) + '</span>' : '');
+      h += '<label class="field pay-gap"><span>Reference (optional)</span><input class="inp" id="peref" maxlength="100" autocomplete="off" value="' + esc(st.ref) + '"></label>' +
+        '<label class="field"><span>Note (optional)</span><textarea class="inp" id="penote" rows="2" maxlength="1000">' + esc(st.note) + '</textarea></label>' +
+        '<label class="field"><span>Why is it being changed?</span><textarea class="inp' + (pr.reason ? ' bad' : '') + '" id="pereason" rows="2" maxlength="300" placeholder="For example: wrong amount typed">' + esc(st.reason) + '</textarea>' + (pr.reason ? '<span class="err">' + esc(pr.reason) + '</span>' : '<span class="hint">Kept in the booking’s history with what it was before.</span>') + '</label>';
+      h += '<div class="sheet-foot"><button type="button" class="btn" id="pego">' + I('check') + '<span>Save changes</span></button></div>';
+      body.innerHTML = h;
+      $$('[data-tick]', body).forEach(function (el) { el.onclick = function () { var it = st.items[+el.dataset.tick]; it.on = !it.on; draw(); }; });
+      $$('[data-amt]', body).forEach(function (el) { el.oninput = function () { st.items[+el.dataset.amt].amt = el.value; var t = $('#petot', body); if (t) t.textContent = 'Total ' + rm(total()); }; });
+      $$('[data-meth]', body).forEach(function (el) { el.onclick = function () { st.method = el.dataset.meth; draw(); }; });
+      var pc = $('#pecash', body); if (pc) pc.onclick = function () { Pickers.staff({ title: 'Who has the cash?', selected: [st.cashTo], onPick: function (x) { if (x) { st.cashTo = x.id; draw(); } } }); };
+      var bind = function (id, k) { var el = $(id, body); if (el) el.oninput = el.onchange = function () { st[k] = el.value; }; };
+      bind('#peafter', 'after'); bind('#pedate', 'date'); bind('#petime', 'time'); bind('#peref', 'ref'); bind('#penote', 'note'); bind('#pereason', 'reason');
+      $('#pego', body).onclick = go;
+    }
+    function go() {
+      st.checked = true; var pr = problems();
+      if (Object.keys(pr).length) { draw(); var bad = $('.bad', body); if (bad && bad.scrollIntoView) bad.scrollIntoView({ block: 'center' }); return; }
+      var it = ticked().map(function (i) { return { kind: i.kind, amt: parseMoney(i.amt) }; }), d = fromInputs(st.date, st.time || '00:00');
+      var o = { items: it, method: st.method, cashTo: st.cashTo, afterCharge: st.method === 'Card' ? (String(st.after).trim() ? parseMoney(st.after) : cardAfter(it.reduce(function (s, i) { return s + i.amt; }, 0))) : null,
+        at: Math.abs(d.getTime() - new Date(p.at).getTime()) < 60000 ? p.at : d.toISOString(), ref: st.ref, note: st.note, reason: st.reason.trim() };
+      var same = paySig(o.items, o.method, o.ref, o.note) === paySig(p.items || [], p.method, p.ref, p.note) && o.at === p.at && (o.method !== 'Cash' || o.cashTo === p.cashTo) && (o.method !== 'Card' || o.afterCharge === p.afterCharge);
+      if (same) { closeSheet(); say('Nothing was changed'); return; }
+      var said = editPay(b, p, o); closeSheet();
+      setTimeout(function () { if (done) done(); say('Payment changed' + (said.length ? '. ' + said.join('. ') : '')); }, 30);
     }
     draw();
     return sh;
@@ -774,7 +877,7 @@ var Pay = (function () {
     return sh;
   }
 
-  return { open: open, slip: slip, record: record, 'void': voidPay, askVoid: askVoid, detail: function (bookingId, payId) { var b = bk(bookingId); if (b) detail(b, payId); }, viewSlips: viewSlips, addSlip: function (bookingId, payId) { var b = bk(bookingId), p = b && byId(b.payments || [], payId); if (p) addSlip(b, p); },
+  return { open: open, slip: slip, record: record, 'void': voidPay, askVoid: askVoid, edit: function (bookingId, payId) { var b = bk(bookingId), p = b && byId(b.payments || [], payId); if (p) editSheet(b, p, payRerender); }, editPay: editPay, detail: function (bookingId, payId) { var b = bk(bookingId); if (b) detail(b, payId); }, viewSlips: viewSlips, addSlip: function (bookingId, payId) { var b = bk(bookingId), p = b && byId(b.payments || [], payId); if (p) addSlip(b, p); },
     slipSrc: slipSrc, over: payOver, left: payLeft, depositLeft: payDepositLeft };
 })();
 
