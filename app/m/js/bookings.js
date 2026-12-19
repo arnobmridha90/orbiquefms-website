@@ -479,7 +479,7 @@ VIEWS.booking = function (r) {
     (window.Summons && Summons.forBooking ? Summons.forBooking(b.id) || '' : '') +
     '<div class="sec"><h2>Staff</h2></div>' + bkStaff(b) +
     (b.note ? '<div class="sec"><h2>Note</h2></div><div class="card bk-note">' + esc(b.note) + '</div>' : '') +
-    '<div class="sec"><h2>History</h2><span class="small muted">Who changed what</span></div><div class="list"><div id="bkhist" style="padding:4px 14px"></div></div>' +
+    bkHistBlock() +
     '<div class="bk-danger">' + (UPCOMING.indexOf(st) >= 0 && can('bookings.edit') ? '<button class="btn danger" onclick="cancelBk(\'' + b.id + '\')">Cancel booking</button>' : '') +
     (can('bookings.delete') ? '<button class="btn link red" onclick="deleteBk(\'' + b.id + '\')">' + I('trash') + 'Delete booking</button>' : '') + '</div>' +
     '</main>';
@@ -487,7 +487,23 @@ VIEWS.booking = function (r) {
   setTimeout(function () { bkHistMount(b, seeAmt); }, 0);
   return { html: html };
 };
+/* History opens and closes with the arrow; the phone remembers the choice (closed at first: it can be long) */
+function bkHistOpen() { try { return localStorage.getItem('fms.bkHistOpen') === '1'; } catch (x) { return false; } }
+function bkHistBlock() {
+  var open = bkHistOpen();
+  return '<button type="button" class="sec bk-hist-h' + (open ? ' open' : '') + '" aria-expanded="' + open + '" aria-controls="bkhistw" onclick="bkHistToggle(this)"><h2>History</h2><span class="small muted">Who changed what' +
+    '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></span></button>' +
+    '<div class="list" id="bkhistw"' + (open ? '' : ' hidden') + '><div id="bkhist" style="padding:4px 14px"></div></div>';
+}
+function bkHistToggle(btn) {
+  var open = btn.getAttribute('aria-expanded') !== 'true', w = document.getElementById('bkhistw');
+  btn.setAttribute('aria-expanded', open); btn.classList.toggle('open', open); if (w) w.hidden = !open;
+  try { localStorage.setItem('fms.bkHistOpen', open ? '1' : '0'); } catch (x) {}
+  if (open && bkHistToggle.last) bkHistMount(bkHistToggle.last.b, bkHistToggle.last.seeAmt);
+}
 function bkHistMount(b, seeAmt) {
+  bkHistToggle.last = { b: b, seeAmt: seeAmt };
+  if (!bkHistOpen()) return;   /* loaded when opened */
   var el = document.getElementById('bkhist'); if (!el || !window.BkHist) return;
   BkHist.mount(el, { id: b.id, log: b.log, ctx: {
     car: function (id) { var c = car(id); return c ? c.plate : 'another car'; }, cust: function (id) { return cust(id).name; },

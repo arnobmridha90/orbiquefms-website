@@ -1068,8 +1068,23 @@
         var code = (B.code || 'BKG') + '-' + String(n.data).padStart(5, '0'); r.no = n.data;
         if (code !== r.code) renameBooking(u.web, r.code, code, n.data); r.code = code;
       }) : Promise.resolve();
+      /* a record already on the server gets only what this computer changed, applied to the record as it is now
+         (app/m/js/recpatch.js + fms_patch_records): a screen that missed live updates never puts back old values */
+      var base = !isNew && RAW[u.coll] && RAW[u.coll][r.id] && window.RecPatch ? RAW[u.coll][r.id] : null;
       return pre.then(function () { return uploadData(r, u.coll); }).then(function () {
-        return sb.from('records').upsert({ org_id: org.id, coll: u.coll, id: r.id, data: r, deleted: !!u.del });
+        if (!base) return sb.from('records').upsert({ org_id: org.id, coll: u.coll, id: r.id, data: r, deleted: !!u.del });
+        var p = RecPatch.diff(base, r);
+        if (!p && !u.del) return { data: [{ id: r.id, data: r }] };
+        return sb.rpc('fms_patch_records', { p_org: org.id, p_coll: u.coll, p_rows: [{ id: r.id, deleted: !!u.del, patch: p || {} }] }).then(function (res) {
+          if (res.error && (res.error.code === 'PGRST202' || res.error.code === '42883')) return sb.from('records').upsert({ org_id: org.id, coll: u.coll, id: r.id, data: r, deleted: !!u.del });
+          if (res.error) return res;
+          var d = ((res.data || [])[0] || {}).data;
+          if (d) {
+            if (r.signature === 'lazy:sig' && typeof d.signature === 'string' && d.signature.indexOf('data:') === 0) d.signature = 'lazy:sig';
+            if (JSON.stringify(d) !== JSON.stringify(r)) { r = u.rec = d; if (!pending) { pending = true; clearTimeout(rtimer); rtimer = setTimeout(refresh, 1500); } }
+          }
+          return res;
+        });
       }).then(function (res) {
         if (res.error && u.coll === 'bookings' && res.error.code === '23505') { r.isNew = true; return save(u); }
         if (res.error) {

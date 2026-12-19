@@ -274,9 +274,9 @@ var FMS_CLOUD = (function () {
       list.forEach(function (r) {
         if (!r || !r.id) return; seen[r.id] = 1;
         var j = JSON.stringify(r);
-        if (snap[c][r.id] !== j) ups.push({ coll: c, rec: r, json: j });
+        if (snap[c][r.id] !== j) ups.push({ coll: c, rec: r, json: j, base: snap[c][r.id] });
       });
-      if (!APPEND_ONLY[c]) Object.keys(snap[c]).forEach(function (id) { if (!seen[id]) ups.push({ coll: c, rec: JSON.parse(snap[c][id]), json: null, del: true }); });
+      if (!APPEND_ONLY[c]) Object.keys(snap[c]).forEach(function (id) { if (!seen[id]) ups.push({ coll: c, rec: JSON.parse(snap[c][id]), json: null, del: true, base: snap[c][id] }); });
     });
     var blobs = [];
     if (JSON.stringify(S.settings) !== blobSnap.settings && (ws.role === 'owner' || ws.role === 'manager')) blobs.push({ key: 'settings', v: S.settings });
@@ -296,7 +296,40 @@ var FMS_CLOUD = (function () {
       .catch(function (err) { problem('save', err); })
       .then(function () { flushing = false; if (again) { again = false; flush(); } });
   }
+  /* Records already on the server get only what this phone changed (app/m/js/recpatch.js + fms_patch_records,
+     migration 0014), applied to the record as it is now: a phone that missed live updates can never put back old values
+     (VEN-00745, 19 Dec 2026). New records are saved whole. */
   function writeRows(coll, list) {
+    var olds = window.RecPatch ? list.filter(function (u) { return u.base; }) : [], news = list.filter(function (u) { return olds.indexOf(u) < 0; });
+    return Promise.all([olds.length ? patchRows(coll, olds) : null, news.length ? upsertRows(coll, news) : null]);
+  }
+  function patchRows(coll, list) {
+    var send = [];
+    list.forEach(function (u) {
+      var p = RecPatch.diff(JSON.parse(u.base), u.rec);
+      if (!p && !u.del) { snap[coll][u.rec.id] = u.json; return; }
+      send.push({ u: u, row: { id: u.rec.id, deleted: !!u.del, patch: p || {} } });
+    });
+    if (!send.length) return Promise.resolve();
+    return sb.rpc('fms_patch_records', { p_org: ws.id, p_coll: coll, p_rows: send.map(function (x) { return x.row; }) }).then(function (r) {
+      if (r.error && (r.error.code === 'PGRST202' || r.error.code === '42883')) return upsertRows(coll, send.map(function (x) { return x.u; }));   /* the database is not updated yet */
+      if (r.error) { send.forEach(function (x) { var u = x.u; if (u.del) delete snap[coll][u.rec.id]; else snap[coll][u.rec.id] = u.json; }); problem(coll, r.error); return; }
+      var got = {}; (r.data || []).forEach(function (x) { got[x.id] = x.data; });
+      send.forEach(function (x) {
+        var u = x.u, d = got[u.rec.id];
+        if (u.del) { delete snap[coll][u.rec.id]; return; }
+        if (!d) { snap[coll][u.rec.id] = u.json; return; }
+        /* this phone keeps the light copy of a drawn signature */
+        if (u.rec.signature === 'lazy:sig' && typeof d.signature === 'string' && d.signature.indexOf('data:') === 0) d.signature = 'lazy:sig';
+        var dj = JSON.stringify(d); snap[coll][u.rec.id] = dj;
+        if (dj === u.json) return;
+        /* the record holds more than this phone knew (someone else's changes): show it, unless it was changed here again */
+        var arr = S[coll] || [], i = arr.findIndex(function (z) { return z.id === u.rec.id; });
+        if (i >= 0 && JSON.stringify(arr[i]) === u.json) { arr[i] = d; dirtyRemote = true; }
+      });
+    });
+  }
+  function upsertRows(coll, list) {
     var rows = list.map(function (u) { return { org_id: ws.id, coll: coll, id: u.rec.id, data: u.rec, deleted: !!u.del }; });
     return sb.from('records').upsert(rows).then(function (r) {
       if (!r.error) { list.forEach(function (u) { if (u.del) delete snap[coll][u.rec.id]; else snap[coll][u.rec.id] = u.json; }); return; }
@@ -478,6 +511,29 @@ var FMS_CLOUD = (function () {
       }
       if (m.new && m.new.key === 'settings' && window.fmsTz && fmsTz.set(((m.new.data || {}).v || {}).timeZone || null)) dirtyRemote = true;   /* time zone changed on another device */
     }).subscribe();
+    /* a phone asleep or in the background misses live updates: when the app comes back, read what changed meanwhile */
+    var seenAt = Date.now(), hiddenAt = 0;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (!hiddenAt || Date.now() - hiddenAt < 15000) return;
+      var since = new Date(Math.min(seenAt, hiddenAt) - 120000).toISOString(); seenAt = Date.now();
+      sb.from('records_light').select('coll,id,data,deleted,updated_at').eq('org_id', org).gte('updated_at', since).order('updated_at').limit(2000).then(function (r) {
+        if (r.error || !r.data || !r.data.length) return;
+        var moved = false;
+        r.data.forEach(function (row) {
+          if (!S[row.coll] || !snap[row.coll]) return;
+          var j = JSON.stringify(row.data); if (snap[row.coll][row.id] === j) return;
+          var list = S[row.coll], i = list.findIndex(function (z) { return z.id === row.id; });
+          /* changed on this phone and not saved yet: leave it, the save keeps both */
+          if (i >= 0 && snap[row.coll][row.id] !== undefined && JSON.stringify(list[i]) !== snap[row.coll][row.id]) return;
+          if (row.deleted) { if (i >= 0) list.splice(i, 1); delete snap[row.coll][row.id]; }
+          else { if (i >= 0) list[i] = row.data; else list.unshift(row.data); snap[row.coll][row.id] = j; }
+          if (row.coll === 'bookings' && row.data.no >= (S.nextNo || 0)) S.nextNo = row.data.no + 1;
+          moved = true;
+        });
+        if (moved) dirtyRemote = true;
+      });
+    });
     sb.channel('org-' + org).on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: 'org_id=eq.' + org }, function (m) {
       var row = m.new; if (!row || !row.coll || !S[row.coll]) return;
       var j = JSON.stringify(row.data);
