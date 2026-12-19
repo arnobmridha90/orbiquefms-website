@@ -206,6 +206,9 @@ function bkAgreement(x) {
       buttons: [{ label: 'Close', kind: 'g' }, { label: 'Copy booking form link', kind: 'o', icon: 'copy', onClick: function () { bkLinkCopy(x, ''); return false; } }, { label: 'Complete Booking Form', icon: 'device-mobile', onClick: function () { S.bf.code = x.code; S.bf.screen = 0; A.sec('bf'); } }] });
     return;
   }
+  /* the real app: the same agreement the customer downloads from the booking link (one layout everywhere, as Ventura's
+     staff 'View PDF' opened the booking site's download page) */
+  if (window.FMS_REAL && x.formId) { DB.log('Viewed a document', 'Booking', x.code, DB.actor() + ' opened the agreement of ' + x.code); window.open(siteLink(x, 'pdf'), '_blank', 'noopener'); return; }
   return bkAgreementPdf(x);
 }
 function bkAgreementPdf(x) {

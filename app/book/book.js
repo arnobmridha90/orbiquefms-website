@@ -69,7 +69,7 @@
   function errBox() { return S.err ? '<div class="bk-err" role="alert">' + esc(S.err) + '</div>' : ''; }
 
   /* ---------- rules and terms ---------- */
-  function fines() { var f = D.company.fines || {}, mo = D.booking.money; return { smoking: f.smoking || 200, dashcam: f.dashcam || 200, key: f.key || 600, toll: f.toll || 10, late: f.late || mo.hourly || 20 }; }
+  function fines() { var f = D.company.fines || {}, mo = D.booking.money; return { smoking: f.smoking || 200, dashcam: f.dashcam || 200, key: f.key || 600, toll: f.toll || 10, late: f.late || 20 }; }
   function ruleList() {
     var f = fines(), co = D.company.short || D.company.name, sv = (window.RULE_SVGS || []).slice();
     if (sv.length === 12) {
@@ -167,8 +167,16 @@
     return '<div class="bf-intro"><div style="display:flex;align-items:baseline;justify-content:space-between"><div class="bf-step">Step ' + step + ' of ' + STEPS + (label ? ' · ' + label : '') + '</div>' + (next ? '<div class="bf-id">Then: ' + next + '</div>' : '') + '</div>' +
       bars(step) + '<h1 class="bf-h1" style="margin-top:4px">' + title + '</h1>' + (lead ? '<p class="bf-lead">' + lead + '</p>' : '') + '</div>';
   }
+  /* how long, in words: "1 day 7 hours", "5 hours 30 min" */
+  function hoursText(h) { var m = Math.round(h * 60), H = Math.floor(m / 60), mm = m % 60; return [H ? plural(H, 'hour') : '', mm ? mm + ' min' : ''].filter(Boolean).join(' '); }
+  function durationText(mo) { var h = Math.max(0, (mo.secs - mo.days * 86400) / 3600); return [mo.days ? plural(mo.days, 'day') : '', h > 0.01 ? hoursText(h) : ''].filter(Boolean).join(' ') || '0 hours'; }
+  /* the rent as the company prices it: full days at the day rate, then the hours left at the hour rate, never more than one more day */
   function moneyRows() {
-    var mo = D.booking.money, rows = [['Rent (' + (mo.days ? plural(mo.days, 'day') : 'by the hour') + ')', mo.rent]];
+    var mo = D.booking.money, rows = [], h = Math.max(0, (mo.secs - mo.days * 86400) / 3600), dayPart = mo.days ? (+mo.daily || 0) * mo.days : 0, part = Math.round((mo.rent - dayPart) * 100) / 100;
+    var capped = h > 0.01 && +mo.daily > 0 && (+mo.hourly || 0) * h > +mo.daily + 0.005;
+    if (mo.days) rows.push(['Rent (' + plural(mo.days, 'day') + ' at ' + rm(mo.daily) + ' a day)', dayPart]);
+    if (h > 0.01) rows.push([(mo.days ? 'Extra ' + hoursText(h) : 'Rent (' + hoursText(h)) + (capped ? (mo.days ? ' (charged as one more day)' : ', charged as one day)') : (mo.days ? ' at ' + rm(mo.hourly) + ' an hour' : ' at ' + rm(mo.hourly) + ' an hour)')), part]);
+    if (!rows.length) rows.push(['Rent', mo.rent]);
     if (mo.cover) rows.push(['Damage coverage' + (mo.coverName ? ' (' + mo.coverName + ')' : ''), mo.cover]);
     if (mo.delivery) rows.push(['Delivery', mo.delivery]); if (mo['return']) rows.push(['Return', mo['return']]); if (mo.others) rows.push(['Other charges', mo.others]);
     return rows;
@@ -326,71 +334,223 @@
       '<div class="bf-act nb">' + waBtn('WhatsApp ' + (D.company.short || D.company.name), 'Hi, about booking ' + D.booking.code + ': ') + '</div>';
   }
 
-  /* =================== the agreement PDF =================== */
-  function loadImg(url) {
+  /* =================== the agreement PDF ===================
+     The same layout as the original rental agreement this app replaced (3 pages: renter, car and fees; inspection and
+     handover photos; terms and both signatures), in the company's own logo, colours, details and time zone. */
+  function loadEl(url) {
     if (!url) return Promise.resolve(null);
-    return (/^data:/.test(url) ? Promise.resolve(url) : fetch(url).then(function (r) { if (!r.ok) throw new Error('photo'); return r.blob(); }).then(function (b) { return URL.createObjectURL(b); })).then(function (u) {
-      return new Promise(function (res) { var im = new Image(); im.onload = function () { var k = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); var x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); res({ data: cv.toDataURL('image/jpeg', 0.85), w: cv.width, h: cv.height }); }; im.onerror = function () { res(null); }; im.src = u; });
+    return (/^data:/.test(url) ? Promise.resolve({ u: url, own: false }) : fetch(url).then(function (r) { if (!r.ok) throw new Error('photo'); return r.blob(); }).then(function (b) { return { u: URL.createObjectURL(b), own: true }; })).then(function (s) {
+      return new Promise(function (res) { var im = new Image(); im.onload = function () { if (s.own) setTimeout(function () { URL.revokeObjectURL(s.u); }, 0); res(im.naturalWidth ? im : null); }; im.onerror = function () { res(null); }; im.src = s.u; });
     }).catch(function () { return null; });
+  }
+  function canvasOf(w, h) { var cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w)); cv.height = Math.max(1, Math.round(h)); return cv; }
+  /* a signature as it is (clear background kept), as a PNG */
+  function pngOf(im, max) {
+    if (!im) return null;
+    var k = Math.min(1, (max || 1200) / Math.max(im.naturalWidth, im.naturalHeight)), cv = canvasOf(im.naturalWidth * k, im.naturalHeight * k);
+    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+    return { data: cv.toDataURL('image/png'), w: cv.width, h: cv.height };
+  }
+  /* a photo cut to fill a box of w x h (the middle kept), as the original agreement shows them */
+  function coverOf(im, w, h) {
+    if (!im) return null;
+    var ar = w / h, iw = im.naturalWidth, ih = im.naturalHeight, sw = iw, sh = ih;
+    if (iw / ih > ar) sw = ih * ar; else sh = iw / ar;
+    var ow = Math.min(900, sw), cv = canvasOf(ow, ow / ar), x = cv.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
+    return { data: cv.toDataURL('image/jpeg', 0.84), w: cv.width, h: cv.height };
+  }
+  /* the logo for the dark band at the top: a dark logo on a clear background has its black and grey parts turned
+     white (colours kept), as the original agreement shows the logo; a light logo or one on its own background stays as it is */
+  function logoOnDark(im) {
+    if (!im) return null;
+    var k = Math.min(1, 700 / Math.max(im.naturalWidth, im.naturalHeight)), cv = canvasOf(im.naturalWidth * k, im.naturalHeight * k), x = cv.getContext('2d');
+    x.drawImage(im, 0, 0, cv.width, cv.height);
+    try {
+      var d = x.getImageData(0, 0, cv.width, cv.height), p = d.data, lum = 0, n = 0, clear = 0;
+      for (var i = 0; i < p.length; i += 4) { if (p[i + 3] < 40) { clear++; continue; } lum += 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; n++; }
+      if (n && clear > p.length / 40 && lum / n < 110) {
+        for (var j = 0; j < p.length; j += 4) {
+          if (!p[j + 3]) continue;
+          var mx = Math.max(p[j], p[j + 1], p[j + 2]), mn = Math.min(p[j], p[j + 1], p[j + 2]);
+          if (mx - mn < 48) { var v = 255 - (0.299 * p[j] + 0.587 * p[j + 1] + 0.114 * p[j + 2]); v = Math.max(v, 200); p[j] = p[j + 1] = p[j + 2] = v; }
+        }
+        x.putImageData(d, 0, 0);
+      }
+    } catch (e) { /* keep the logo as it is */ }
+    return { data: cv.toDataURL('image/png'), w: cv.width, h: cv.height };
+  }
+  var COUNTRY = { '60': 'Malaysia', '65': 'Singapore', '62': 'Indonesia', '66': 'Thailand', '63': 'the Philippines', '673': 'Brunei', '84': 'Vietnam', '91': 'India', '94': 'Sri Lanka', '880': 'Bangladesh', '61': 'Australia', '64': 'New Zealand', '44': 'the United Kingdom', '971': 'the United Arab Emirates', '966': 'Saudi Arabia', '1': 'the United States' };
+  function tzShort() {
+    var fixed = { 'Asia/Kuala_Lumpur': 'MYT', 'Asia/Kuching': 'MYT', 'Asia/Singapore': 'SGT', 'Asia/Jakarta': 'WIB', 'Asia/Bangkok': 'ICT', 'Asia/Manila': 'PHT', 'Asia/Brunei': 'BNT', 'Asia/Kolkata': 'IST', 'Asia/Dubai': 'GST' };
+    if (fixed[TZ]) return fixed[TZ];
+    try { var p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, timeZoneName: 'short' }).formatToParts(new Date()).filter(function (x) { return x.type === 'timeZoneName'; })[0]; return p ? p.value : ''; } catch (e) { return ''; }
+  }
+  /* "17/10/2026" and "17/10/2026, 09:00 am MYT", as the original agreement writes them */
+  var dmy = function (iso) { return iso ? fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; };
+  var when = function (iso) { return iso ? dmy(iso) + ', ' + fmt(iso, { hour: '2-digit', minute: '2-digit', hour12: true }).toLowerCase() + (tzShort() ? ' ' + tzShort() : '') : ''; };
+  /* the middle of an IC / passport number hidden, as on the original agreement: 900203-02-5106 -> 900XXX-XX-X106 */
+  function maskId(v) {
+    var s = String(v || ''), n = s.replace(/[^0-9A-Za-z]/g, '').length, seen = 0;
+    if (n < 7) return s;
+    return s.replace(/[0-9A-Za-z]/g, function (c) { seen++; return seen <= 3 || seen > n - 3 ? c : 'X'; });
   }
   function makePdf() {
     var P = D.pdf, b = D.booking, c = D.car, cu = D.customer, co = D.company, mo = b.money;
-    var photos = [co.logoSm || co.logo, P.companySignature, P.signature].concat(P.customerPhotos || []).concat(P.agent ? [P.agent.handover, P.agent.id, P.agent.licence, P.agent.odometer] : []);
-    return Promise.all(photos.map(function (u, k) { return k === 0 ? loadImg(u).then(function (r) { return r || (co.logo !== u ? loadImg(co.logo) : null); }) : loadImg(u); })).then(function (im) {
-      var logo = im[0], csig = im[1], sig = im[2], cph = im.slice(3, 3 + (P.customerPhotos || []).length), ag = P.agent ? im.slice(3 + (P.customerPhotos || []).length) : [];
-      var J = window.jspdf.jsPDF, pdf = new J({ unit: 'mm', format: 'a4' }), W = 210, H = 297, M = 14, y = 0;
-      var hex = function (h) { h = String(h || '#0F4C81').replace('#', ''); var n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }, pri = hex(co.primary), dark = hex(co.dark);
-      var font = function (s, st, col) { pdf.setFont('helvetica', st || 'normal'); pdf.setFontSize(s); var k = col || [30, 30, 35]; pdf.setTextColor(k[0], k[1], k[2]); };
-      var ensure = function (h) { if (y + h > H - 18) { pdf.addPage(); y = 18; } };
-      var wrap = function (t, x, yy, w, lh) { var lines = pdf.splitTextToSize(String(t || ''), w); pdf.text(lines, x, yy); return yy + lines.length * (lh || 4.4); };
-      var band = function (t) { ensure(14); pdf.setFillColor(dark[0], dark[1], dark[2]); pdf.rect(M, y, W - 2 * M, 6.5, 'F'); font(9, 'bold', [255, 255, 255]); pdf.text(t, M + 2, y + 4.6); y += 9; };
-      var pairs = function (rows) { rows.forEach(function (r) { ensure(6); font(8.5, 'normal', [110, 110, 120]); pdf.text(r[0], M + 2, y + 3.5); font(9, 'bold'); var y2 = wrap(r[1] == null || r[1] === '' ? '-' : r[1], M + 52, y + 3.5, W - 2 * M - 54, 4.2); y = Math.max(y + 5.4, y2 - 2); }); y += 3; };
-      var signedAt = b.submittedAt, idno = cu.passport && !/malaysia/i.test(cu.nationality || '') ? cu.passport : (cu.ic || cu.passport);
-      /* header */
-      y = 14; if (logo) { var lh = 16, lw = Math.min(40, lh * logo.w / logo.h); pdf.addImage(logo.data, 'JPEG', M, y, lw, lh); }
-      font(13, 'bold', dark); pdf.text(co.legal || co.name, logo ? M + 44 : M, y + 5); font(8.5, 'normal', [90, 90, 100]);
-      var hy = wrap([co.regNo ? 'Reg. no. ' + co.regNo : '', co.address, [co.phone, co.email].filter(Boolean).join(' · ')].filter(Boolean).join('\n'), logo ? M + 44 : M, y + 10, 90, 3.8);
-      font(15, 'bold', pri); pdf.text('RENTAL AGREEMENT', W - M, y + 5, { align: 'right' }); font(9, 'normal', [70, 70, 80]); pdf.text('Booking ID: ' + b.code, W - M, y + 11, { align: 'right' }); pdf.text('Signed ' + dt(signedAt), W - M, y + 16, { align: 'right' });
-      y = Math.max(hy, y + 20) + 2; pdf.setDrawColor(pri[0], pri[1], pri[2]); pdf.setLineWidth(0.6); pdf.line(M, y, W - M, y); y += 6;
-      font(9.5); y = wrap('This car rental agreement is made between ' + (co.legal || co.name) + (co.regNo ? ' (registration no. ' + co.regNo + ')' : '') + ', trading as ' + co.name + ' ("the Company"), and ' + cu.name + ', IC / passport no. ' + (idno || '-') + (cu.address ? ', of ' + cu.address.replace(/\s*\n\s*/g, ', ') : '') + ' ("the Renter").', M, y, W - 2 * M, 4.6) + 4;
-      band('RENTER INFORMATION');
-      pairs([['Full name', cu.name], ['Address', (cu.address || '').replace(/\s*\n\s*/g, ', ')], ['Phone', cu.phone], ['Email', cu.email], ['Nationality', cu.nationality], ['IC / passport no.', idno], ['Licence no.', cu.licenceNo], ['Licence expiry', cu.licenceExp ? dFull(cu.licenceExp + 'T12:00:00+08:00') : ''], ['Emergency contact', [(cu.emergency || {}).name, (cu.emergency || {}).relation ? '(' + cu.emergency.relation + ')' : ''].filter(Boolean).join(' ')], ['Emergency phone', (cu.emergency || {}).phone]]);
-      band('VEHICLE');
-      pairs([['Make and model', c.name], ['Year', c.year], ['Plate', c.plate], ['Colour', c.color], ['Seats', c.seats]]);
-      band('RENTAL PERIOD AND FEES');
-      pairs([['Pick-up', dt(b.start) + (b.pickup ? ' · ' + b.pickup : '')], ['Return', dt(b.end) + (b.dropoff ? ' · ' + b.dropoff : '')], ['Rent per day', rm(mo.daily)], ['Rent per hour', rm(mo.hourly)]]);
-      var rows = moneyRows(); if (mo.discount) rows.push(['Discount', -mo.discount]); rows.push(['Security deposit (refundable)', mo.deposit]);
-      rows.forEach(function (r) { ensure(6); font(9); pdf.text(r[0], M + 2, y + 4); pdf.text((r[1] < 0 ? '- ' : '') + rm(Math.abs(r[1])), W - M - 2, y + 4, { align: 'right' }); pdf.setDrawColor(230, 230, 235); pdf.setLineWidth(0.2); pdf.line(M, y + 6, W - M, y + 6); y += 6.5; });
-      ensure(8); font(10.5, 'bold', pri); pdf.text('Total payable', M + 2, y + 5); pdf.text(rm(mo.payable), W - M - 2, y + 5, { align: 'right' }); y += 10;
-      /* inspection */
-      pdf.addPage(); y = 18; band('VEHICLE INSPECTION AND HANDOVER REPORT');
-      font(9, 'bold'); pdf.text('Customer inspection photos' + (P.customerAt ? ' (' + dt(P.customerAt) + ')' : ''), M, y + 2); y += 6;
-      var cw = (W - 2 * M - 8) / 3;
-      if (!cph.length) { font(9, 'normal', [120, 120, 130]); pdf.text('No photos yet.', M, y + 2); y += 8; }
-      cph.forEach(function (p, n) { var col = n % 3; if (col === 0 && n) y += 48; if (col === 0) ensure(48); var x0 = M + col * (cw + 4); pdf.setFillColor(236, 237, 241); pdf.rect(x0, y, cw, 36, 'F'); if (p) { var k = Math.min(cw / p.w, 36 / p.h), w = p.w * k, h = p.h * k; pdf.addImage(p.data, 'JPEG', x0 + (cw - w) / 2, y + (36 - h) / 2, w, h); } font(7.5, 'normal', [90, 90, 100]); wrap('Photo ' + (n + 1) + ((P.customerNotes || [])[n] ? ': ' + P.customerNotes[n] : ''), x0, y + 40, cw, 3.2); });
-      if (cph.length) y += 50;
-      ensure(60); font(9, 'bold'); pdf.text('Agent handover' + (P.agent && P.agent.at ? ' (' + dt(P.agent.at) + ')' : ''), M, y + 2); y += 6;
-      if (!P.agent) { font(9, 'normal', [120, 120, 130]); pdf.text('Not done yet.', M, y + 2); y += 8; }
-      else {
-        var aw = (W - 2 * M - 12) / 4;
-        [['Handover', ag[0]], ['Customer ID', ag[1]], ['Driving licence', ag[2]], ['Odometer', ag[3]]].forEach(function (a, n) { var x0 = M + n * (aw + 4); pdf.setFillColor(236, 237, 241); pdf.rect(x0, y, aw, 30, 'F'); if (a[1]) { var k = Math.min(aw / a[1].w, 30 / a[1].h), w = a[1].w * k, h = a[1].h * k; pdf.addImage(a[1].data, 'JPEG', x0 + (aw - w) / 2, y + (30 - h) / 2, w, h); } font(8, 'bold'); pdf.text(a[0], x0, y + 34); });
-        y += 40; font(9); pdf.text('Odometer: ' + (P.agent.km != null ? Number(P.agent.km).toLocaleString('en-MY') + ' km' : '-'), M, y); y += 5;
-        if (P.agent.note) { y = wrap('Agent notes: ' + P.agent.note, M, y, W - 2 * M) + 2; }
+    var cphotos = P.customerPhotos || [], ag = P.agent;
+    var urls = [co.logo || co.logoSm, P.companySignature, P.signature].concat(cphotos).concat(ag ? [ag.handover, ag.id, ag.licence, ag.odometer] : []);
+    return Promise.all(urls.map(function (u, k) { return k === 0 ? loadEl(u).then(function (r) { return r || (co.logoSm && co.logoSm !== u ? loadEl(co.logoSm) : null); }) : loadEl(u); })).then(function (im) {
+      var J = window.jspdf.jsPDF, pdf = new J({ unit: 'mm', format: 'a4' }), W = 210, H = 297, M = 7.5, CW = W - 2 * M;
+      var hex = function (h, d) { h = String(h || d).replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); var n = parseInt(h, 16); if (isNaN(n)) return hex(d, d); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+      var pri = hex(co.primary, '#0F4C81'), dark = hex(co.dark, '#111111'), INK = [34, 34, 34], MUTE = [102, 102, 102], BODY = [68, 68, 68], RULE = [226, 226, 226];
+      var lum = (0.299 * pri[0] + 0.587 * pri[1] + 0.114 * pri[2]) / 255; if (lum > 0.62) pri = dark;   /* a very light brand colour cannot be read on white */
+      var font = function (s, st, col) { pdf.setFont('helvetica', st || 'normal'); pdf.setFontSize(s); var k = col || INK; pdf.setTextColor(k[0], k[1], k[2]); };
+      var lines = function (t, w) { return pdf.splitTextToSize(String(t == null ? '' : t), w); };
+      var trading = co.name || co.short || co.legal, short = co.short || co.name || '', country = COUNTRY[String(co.country || '60')] || 'Malaysia';
+      var logo = logoOnDark(im[0]), csig = pngOf(im[1], 700), sig = pngOf(im[2], 700);
+      var cimg = im.slice(3, 3 + cphotos.length), aimg = ag ? im.slice(3 + cphotos.length) : [];
+      var idno = cu.passport && !/malaysia/i.test(cu.nationality || '') ? cu.passport : (cu.ic || cu.passport), idShown = maskId(idno);
+      var signedAt = b.submittedAt, addr = String(cu.address || '').replace(/\s*\n\s*/g, ', ');
+      var dash = function (v) { return v == null || v === '' ? '-' : String(v); };
+
+      /* every page: the dark band with the company name and logo, then the booking ID */
+      var header = function () {
+        pdf.setFillColor(dark[0], dark[1], dark[2]); pdf.roundedRect(M, 5.3, CW, 19, 2.6, 2.6, 'F');
+        var maxW = CW - (logo ? 58 : 12), fs = 18; font(fs, 'bolditalic', [255, 255, 255]);
+        var nm = String(short).toUpperCase(); while (fs > 10 && pdf.getTextWidth(nm) > maxW) { fs -= 1; pdf.setFontSize(fs); }
+        pdf.text(nm, M + 4.5, 13.8, { charSpace: 0.25 });
+        font(9.5, 'normal', [232, 232, 232]); pdf.text('Car rental agreement', M + 4.5, 20);
+        if (logo) { var lh = 14, lw = lh * logo.w / logo.h; if (lw > 44) { lw = 44; lh = lw * logo.h / logo.w; } pdf.addImage(logo.data, 'PNG', W - M - 4.5 - lw, 5.3 + (19 - lh) / 2, lw, lh); }
+        font(10, 'bold', INK); pdf.text('Booking ID: ' + b.code, W / 2, 30.8, { align: 'center' });
+      };
+      var heading = function (t, y, rule) {
+        font(10, 'bold', pri); pdf.text(t.toUpperCase(), M, y, { charSpace: 0.35 });
+        if (rule !== false) { pdf.setDrawColor(pri[0], pri[1], pri[2]); pdf.setLineWidth(0.5); pdf.line(M, y + 2.4, W - M, y + 2.4); }
+        return y + 2.4;
+      };
+      /* a row of label / value cells, each with a thin line under it; returns where the next row starts */
+      var cellRow = function (cells, y) {
+        var bottom = y + 9.4;
+        cells.forEach(function (cl) { var ls = lines(dash(cl.v), cl.w - 1); bottom = Math.max(bottom, y + 9.4 + (ls.length - 1) * 4.4); });
+        cells.forEach(function (cl) {
+          font(8, 'normal', MUTE); pdf.text(cl.l, cl.x, y + 4.8);
+          font(10, 'normal', INK); pdf.text(lines(dash(cl.v), cl.w - 1), cl.x, y + 9.4, { lineHeightFactor: 1.25 });
+          pdf.setDrawColor(RULE[0], RULE[1], RULE[2]); pdf.setLineWidth(0.25); pdf.line(cl.x, bottom + 2.8, cl.x + cl.w, bottom + 2.8);
+        });
+        return bottom + 2.2;
+      };
+      var cw3 = (CW - 8) / 3, x3 = function (i) { return M + i * (cw3 + 4); };
+      var grid3 = function (rows, y) { rows.forEach(function (r) { var cells = [], i = 0; r.forEach(function (cl) { var span = cl[2] || 1; cells.push({ l: cl[0], v: cl[1], x: x3(i), w: span * cw3 + (span - 1) * 4 }); i += span; }); y = cellRow(cells, y); }); return y; };
+
+      /* ---------- page 1: renter, car, period and fees ---------- */
+      header();
+      font(9.5, 'normal', BODY);
+      var intro = 'This Rental Agreement is made between ' + (co.legal || trading) + (co.regNo ? ' (Company Registration No. ' + co.regNo + ')' : '') + ', a company incorporated and operating in ' + country + ', trading as ' + trading +
+        ' (“the Company”), and ' + (cu.name || '-') + ', holder of IC/Passport No. ' + dash(idShown) + (addr ? ', residing at ' + addr : '') + ' (“the Renter”).';
+      var il = lines(intro, CW); pdf.text(il, M, 36.6, { lineHeightFactor: 1.5 }); var y = 36.6 + (il.length - 1) * 4.9;
+      var em = cu.emergency || {};
+      y = heading('Renter information', y + 11.2);
+      y = grid3([[['Full name', cu.name], ['Address', addr, 2]], [['Phone number', cu.phone], ['Email', cu.email], ['Nationality', cu.nationality]],
+        [['IC / Passport no.', idShown], ['Driving licence no.', cu.licenceNo], ['Licence expiry', cu.licenceExp ? dmy(cu.licenceExp + 'T12:00:00+08:00') : '']],
+        [['Emergency contact', em.name], ['Emergency contact phone', em.phone], ['Relationship', em.relation]]], y);
+      y = heading('Vehicle', y + 7.6);
+      y = grid3([[['Make and model', c.name], ['Year', c.year], ['Plate number', c.plate]], [['Colour', c.color], ['Seats', c.seats], ['Road tax valid until', c.roadTax ? dmy(String(c.roadTax).slice(0, 10) + 'T12:00:00+08:00') : '']]], y);
+      y = heading('Rental period and fees', y + 7.6);
+      var px = [0, 48.9, 97.9, 135.1, 166.5].map(function (v) { return M + v; }), pw = [45, 45, 33.5, 27.5, CW - 166.5];
+      y = cellRow([['Pick-up', when(b.start)], ['Return', when(b.end)], ['Duration', durationText(mo)], ['Rent per day', rm(mo.daily)], ['Rent per hour', rm(mo.hourly)]].map(function (cl, i) { return { l: cl[0], v: cl[1], x: px[i], w: pw[i] }; }), y);
+      var rows = moneyRows(); if (mo.discount) rows.push(['Discount', -mo.discount]); rows.push(['Security deposit', mo.deposit, 'refundable']);
+      y += 2.2;
+      rows.forEach(function (r) {
+        y += 5.66; font(10, 'normal', BODY); pdf.text(r[0], M, y);
+        if (r[2]) { var lw = pdf.getTextWidth(r[0] + ' '); font(7.5, 'normal', [22, 128, 61]); pdf.text(r[2], M + lw, y); }
+        font(10, 'bold', INK); pdf.text((r[1] < 0 ? '- ' : '') + rm(Math.abs(r[1])), W - M, y, { align: 'right' });
+        pdf.setDrawColor(RULE[0], RULE[1], RULE[2]); pdf.setLineWidth(0.25); pdf.line(M, y + 1.8, W - M, y + 1.8);
+      });
+      y += 7.8; font(10.5, 'bold', INK); pdf.text('Total payable', M, y); font(15, 'bold', pri); pdf.text(rm(mo.payable), W - M, y + 0.4, { align: 'right' });
+
+      /* ---------- page 2: inspection and handover ---------- */
+      pdf.addPage(); header();
+      y = heading('Vehicle inspection and handover report', 38.6);
+      font(9, 'bold', INK); pdf.text('Customer inspection photos' + (P.customerAt ? '  ' : ''), M, 46.3);
+      if (P.customerAt) { var tw = pdf.getTextWidth('Customer inspection photos  '); font(8, 'normal', MUTE); pdf.text('sent ' + when(P.customerAt), M + tw, 46.3); }
+      var gap = 3.9, cwid = (CW - 3 * gap) / 4;
+      var card = function (x, yy, h, pic, cap, sub) {
+        pdf.setDrawColor(208, 208, 208); pdf.setLineWidth(0.3); pdf.setFillColor(255, 255, 255); pdf.roundedRect(x, yy, cwid, h, 1.5, 1.5, 'FD');
+        var ih = h - (sub ? 11 : 8.4), iw = cwid - 3.4; pdf.setFillColor(236, 236, 236); pdf.rect(x + 1.7, yy + 1.7, iw, ih, 'F');
+        var pc = coverOf(pic, iw, ih);
+        if (pc) pdf.addImage(pc.data, 'JPEG', x + 1.7, yy + 1.7, iw, ih); else { font(7.5, 'bold', [150, 150, 150]); pdf.text('No photo', x + cwid / 2, yy + 1.7 + ih / 2 + 1, { align: 'center' }); }
+        font(7.5, 'normal', [80, 80, 80]); pdf.text(cap, x + cwid / 2, yy + h - (sub ? 5.3 : 2.6), { align: 'center' });
+        if (sub) { font(6.8, 'normal', MUTE); var sl = lines(sub, cwid - 3); pdf.text(sl[0] + (sl.length > 1 ? '…' : ''), x + cwid / 2, yy + h - 2.2, { align: 'center' }); }
+      };
+      var slots = Math.max(8, Math.ceil(cimg.length / 4) * 4), crow = slots / 4, ch = Math.min(59, (122.5 - (crow - 1) * 4.5) / crow);
+      for (var s = 0; s < slots; s++) {
+        var note = (P.customerNotes || [])[s];
+        card(M + (s % 4) * (cwid + gap), 49.8 + Math.floor(s / 4) * (ch + 4.5), ch, cimg[s] || null, s < cimg.length ? 'Photo #' + (s + 1) : '', s < cimg.length && note ? note : '');
       }
-      /* terms and signatures */
-      pdf.addPage(); y = 18; var terms = termList(); band('TERMS AND CONDITIONS (' + terms.length + ' terms)');
-      var tw = (W - 2 * M - 8) / 2, cy = [y, y], ci = 0, maxY = H - 84;
-      terms.forEach(function (t, n) { font(7.4, 'normal', [50, 50, 60]); var lines = pdf.splitTextToSize((n + 1) + '. ' + (t[0] ? t[0] + '. ' : '') + t[1], tw); if (cy[ci] + lines.length * 3.3 > maxY) { if (ci === 0) ci = 1; else { pdf.addPage(); cy = [18, 18]; ci = 0; } } pdf.text(lines, M + ci * (tw + 8), cy[ci]); cy[ci] += lines.length * 3.3 + 1.4; });
-      y = Math.max(cy[0], cy[1], H - 80) + 4;
-      var by = y; font(9, 'bold'); pdf.text('For ' + (co.legal || co.name), M, by); pdf.text('Renter: ' + cu.name, W / 2 + 4, by);
-      if (csig) { var k1 = Math.min(60 / csig.w, 18 / csig.h); pdf.addImage(csig.data, 'JPEG', M, by + 3, csig.w * k1, csig.h * k1); }
-      if (sig) { var k2 = Math.min(60 / sig.w, 18 / sig.h); pdf.addImage(sig.data, 'JPEG', W / 2 + 4, by + 3, sig.w * k2, sig.h * k2); }
-      else { pdf.setFont('times', 'italic'); pdf.setFontSize(20); pdf.setTextColor(25, 35, 90); pdf.text(P.signatureTyped || cu.name, W / 2 + 4, by + 15); }
-      font(8.5, 'normal', [80, 80, 90]); pdf.text(P.companySigner || co.legal || co.name, M, by + 25); pdf.text('Date: ' + dFull(signedAt), M, by + 29.5);
-      pdf.text('Signed electronically on ' + dt(signedAt) + ' (Malaysia time)', W / 2 + 4, by + 25); pdf.text('IP address: ' + (P.signIp || 'not recorded'), W / 2 + 4, by + 29.5);
-      font(8.5, 'italic', [80, 80, 90]); wrap('By signing, the Renter agrees to the terms of this agreement, and the Company agrees to rent the car described above to the Renter on these terms.', M, by + 38, W - 2 * M);
-      var n = pdf.getNumberOfPages();
-      for (var pg = 1; pg <= n; pg++) { pdf.setPage(pg); if (pg > 1) { font(8, 'bold', [90, 90, 100]); pdf.text('Booking ID: ' + b.code, W - M, 10, { align: 'right' }); } font(7.5, 'normal', [120, 120, 130]); pdf.text('Signed electronically by ' + cu.name + ' on ' + dt(signedAt) + ' · ' + b.code + ' · Page ' + pg + ' of ' + n, M, H - 10); }
+      y = 49.8 + crow * ch + (crow - 1) * 4.5 + 8.4;
+      font(9, 'bold', INK); pdf.text('Agent handover verification', M, y);
+      if (ag && ag.at) { var tw2 = pdf.getTextWidth('Agent handover verification  '); font(8, 'normal', MUTE); pdf.text('done ' + when(ag.at), M + tw2, y); }
+      var ay = y + 3.8, ah = Math.min(59, 249.9 - 4 - ay), km = ag && ag.km != null && ag.km !== '' ? Number(ag.km).toLocaleString('en-MY') + ' km' : '';
+      [['Car handover', aimg[0]], ['Customer ID', aimg[1]], ['Driving licence', aimg[2]], ['Odometer', aimg[3], km]].forEach(function (a, n) { card(M + n * (cwid + gap), ay, ah, a[1] || null, a[0], a[2] || ''); });
+      var ny = ay + ah + 5;
+      var nt = ag ? (ag.note || 'No notes.') : 'The handover check is not done yet. This page fills in when it is done: download the agreement again then.';
+      var nl = lines(nt, CW - 8), nh = Math.max(21, 12 + nl.length * 3.9);
+      pdf.setFillColor(244, 245, 246); pdf.roundedRect(M, ny, CW, nh, 1.5, 1.5, 'F');
+      font(8.5, 'bold', INK); pdf.text('Agent notes', M + 4, ny + 5.2); font(8.5, 'normal', BODY); pdf.text(nl, M + 4, ny + 10.4, { lineHeightFactor: 1.3 });
+
+      /* ---------- page 3: terms (two columns, in a box) and both signatures ---------- */
+      var terms = termList(), half = Math.ceil(terms.length / 2), TW = 84, LH = 3.2;
+      var colX = [M + 10.5, M + 108], numX = [M + 9.6, M + 107.1];
+      var item = function (n) { var t = terms[n]; if (!t) return null; var head = t[0] ? t[0] + '. ' : ''; font(7, 'normal', BODY); return { n: n + 1, head: head, ls: lines(head + t[1], TW - 2) }; };
+      var drawItem = function (it, col, yy) {
+        font(8.5, 'bold', pri); pdf.text(it.n + '.', numX[col], yy + 0.3, { align: 'right' });
+        it.ls.forEach(function (l, k) {
+          var ly = yy + k * LH;
+          if (k === 0 && it.head && l.indexOf(it.head.trim()) === 0) { font(7, 'bold', INK); pdf.text(it.head.trim(), colX[col], ly); var hw = pdf.getTextWidth(it.head.trim()) + 0.9; font(7, 'normal', BODY); pdf.text(l.slice(it.head.length), colX[col] + hw, ly); }
+          else { font(7, 'normal', BODY); pdf.text(l, colX[col], ly); }
+        });
+      };
+      var newTermsPage = function (more) { pdf.addPage(); header(); heading(more ? 'Terms and conditions (continued)' : 'Terms and conditions', 38.6, false); return 41.4; };
+      var boxTop = newTermsPage(false), ty = boxTop + 6.2, limit = 270;
+      var closeBox = function (bottom) { pdf.setDrawColor(215, 215, 215); pdf.setLineWidth(0.3); pdf.roundedRect(M, boxTop, CW, bottom - boxTop, 2, 2, 'S'); };
+      for (var r = 0; r < half; r++) {
+        var L = item(r), R = item(r + half), rh = Math.max(L ? L.ls.length : 0, R ? R.ls.length : 0) * LH;
+        if (ty + rh > limit) { closeBox(ty - 1.6); boxTop = newTermsPage(true); ty = boxTop + 6.2; }
+        if (L) drawItem(L, 0, ty); if (R) drawItem(R, 1, ty);
+        var sep = ty + rh - LH + 2.4;
+        if (r < half - 1) { pdf.setDrawColor(235, 235, 235); pdf.setLineWidth(0.25); if (L) pdf.line(M + 5, sep, M + 96, sep); if (R) pdf.line(M + 102, sep, W - M - 4, sep); }
+        ty = sep + 4.3;
+      }
+      var boxBottom = ty - 1; closeBox(boxBottom);
+      var sy = boxBottom + 16;
+      if (sy + 52 > 276) { pdf.addPage(); header(); sy = 44; }
+      var halfW = 81.5, lx = [M, W - M - halfW], mid = function (i) { return lx[i] + halfW / 2; };
+      var put = function (img, i) { if (!img) return false; var h = 15, w = h * img.w / img.h; if (w > halfW - 6) { w = halfW - 6; h = w * img.h / img.w; } pdf.addImage(img.data, 'PNG', mid(i) - w / 2, sy + 17 - h, w, h); return true; };
+      put(csig, 0);
+      if (!put(sig, 1)) { pdf.setFont('times', 'italic'); pdf.setFontSize(22); pdf.setTextColor(25, 35, 90); pdf.text(P.signatureTyped || cu.name || '', mid(1), sy + 14, { align: 'center' }); }
+      pdf.setDrawColor(170, 170, 170); pdf.setLineWidth(0.3); pdf.line(lx[0], sy + 19.5, lx[0] + halfW, sy + 19.5); pdf.line(lx[1], sy + 19.5, lx[1] + halfW, sy + 19.5);
+      font(10, 'bold', INK); pdf.text('For ' + trading, mid(0), sy + 24, { align: 'center' }); pdf.text('Renter: ' + (cu.name || ''), mid(1), sy + 24, { align: 'center' });
+      font(8, 'normal', BODY);
+      if (P.companySigner) pdf.text(P.companySigner, mid(0), sy + 28, { align: 'center' });
+      pdf.text(dmy(signedAt), mid(0), P.companySigner ? sy + 31.4 : sy + 28, { align: 'center' });
+      pdf.text('Signed electronically on ' + when(signedAt), mid(1), sy + 28, { align: 'center' });
+      pdf.text('IP address: ' + (P.signIp || 'not recorded'), mid(1), sy + 31.4, { align: 'center' });
+      font(8, 'normal', BODY); pdf.text(lines('By signing, the Renter agrees to the terms of this agreement, and the Company agrees to rent the car described above to the Renter on these terms.', CW), M, sy + 44);
+
+      /* ---------- every page: who signed and when, page number, governing law and contact ---------- */
+      var n = pdf.getNumberOfPages(), contact = [co.phone, String(co.site || '').replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, ''), co.email].filter(Boolean).join('   ·   ');
+      for (var pg = 1; pg <= n; pg++) {
+        pdf.setPage(pg);
+        pdf.setDrawColor(70, 70, 70); pdf.setLineWidth(0.3); pdf.line(M, 279.6, W - M, 279.6);
+        pdf.setFillColor(dark[0], dark[1], dark[2]); pdf.circle(M + 1.5, 282.1, 1.45, 'F');
+        pdf.setDrawColor(255, 255, 255); pdf.setLineWidth(0.35); pdf.line(M + 0.85, 282.15, M + 1.35, 282.65); pdf.line(M + 1.35, 282.65, M + 2.2, 281.6);
+        var fx = M + 4.4; font(8, 'normal', INK); pdf.text('Signed electronically by ', fx, 283); fx += pdf.getTextWidth('Signed electronically by') + 1.1;
+        font(8, 'bold', INK); pdf.text(cu.name || '', fx, 283); fx += pdf.getTextWidth(cu.name || '') + 1.3;
+        font(8, 'normal', INK); pdf.text('on ' + when(signedAt), fx, 283);
+        font(8, 'bold', INK); pdf.text(b.code + ' · Page ' + pg + ' of ' + n, W - M, 283, { align: 'right' });
+        pdf.setDrawColor(200, 200, 200); pdf.setLineWidth(0.25); pdf.line(M, 285.6, W - M, 285.6);
+        font(7, 'normal', MUTE); pdf.text('Governing law: ' + country.replace(/^the /, 'The '), M, 289.4); if (contact) pdf.text(contact, W - M, 289.4, { align: 'right' });
+      }
       return pdf.output('blob');
     });
   }
