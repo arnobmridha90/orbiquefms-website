@@ -4,3 +4,5 @@
 .cl-spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid rgba(0,0,0,.12); border-top-color: #244060; animation: clspin .8s linear infinite; flex: none; }
 @keyframes clspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cl-spin { animation-duration: 2.4s; } }
+/* changes waiting for signal (cloud.js badge) */
+.pend-badge { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 60; background: #B45309; color: #fff; border: 0; border-radius: 999px; padding: 10px 16px; font: 600 14px/1.2 inherit; box-shadow: 0 8px 20px -8px rgba(0,0,0,.4); max-width: calc(100% - 32px); }

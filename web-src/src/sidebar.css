@@ -1,0 +1,78 @@
+/* ---------- Sidebar (Arnob 19 Dec 2026, from the "Sidebar V11" reel): a floating rounded bar in the company's own colour
+   (its brand colour at the top fading to near-black), glassy rounded items, the open page as a white tab joined to a
+   white strip on the right edge, search and the signed-in person inside the bar. Folded: a slim column of round icons
+   that grow under the pointer, with the name as a tooltip. Colours come from each company's brand (--primary). ---------- */
+.d-shell,.d-shell.rail{background:none}
+.d-nav{
+  --nv-ink:rgb(255 255 255 / .92); --nv-dim:rgb(255 255 255 / .58); --nv-glass:rgb(255 255 255 / .08); --nv-line:rgb(255 255 255 / .10);
+  position:sticky;top:calc(var(--sx-h) + 12px);align-self:flex-start;margin:12px 0 12px 12px;height:calc(100vh - var(--sx-h) - 24px);width:268px;
+  border-radius:28px;overflow:hidden;color:var(--nv-ink);
+  background:
+    radial-gradient(120% 40% at 30% 0%, rgb(255 255 255 / .18), transparent 60%),
+    linear-gradient(180deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 62%, #160d14) 38%, color-mix(in srgb, var(--primary) 18%, #120c12) 72%, #100b10 100%);
+  box-shadow:0 24px 50px -18px rgb(var(--primary-rgb) / .55), 0 8px 20px -10px rgb(0 0 0 / .45), inset 0 1px 0 rgb(255 255 255 / .18);
+  display:flex;flex-direction:column;transition:width .28s cubic-bezier(.2,.8,.2,1)
+}
+/* the white strip the open page joins */
+.d-nav::after{content:'';position:absolute;top:10px;bottom:10px;right:0;width:12px;border-radius:12px 0 0 12px;background:rgb(255 255 255 / .96);pointer-events:none;opacity:.98}
+.d-nav-head{padding:16px 22px 8px 16px;min-height:66px}
+.d-logo .mk{width:40px;height:40px;border-radius:50%;background:rgb(255 255 255 / .16);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .22)}
+.d-logo .mk svg,.d-logo .mk img{width:30px;height:30px}
+.d-logo .wm b,:root[data-theme="dark"] .d-logo .wm b{color:#fff;text-transform:none;font-size:16px;letter-spacing:0}
+.d-logo .wm small{color:var(--nv-dim);letter-spacing:.04em;font-size:11.5px;font-weight:600;text-transform:none}
+.d-pin,.d-navx{color:#fff;background:rgb(255 255 255 / .14);width:30px;height:30px}
+.d-pin:hover,.d-navx:hover{background:rgb(255 255 255 / .26)}
+.d-nsearch{display:flex;align-items:center;gap:8px;margin:4px 24px 6px 14px;height:40px;padding:0 10px 0 12px;border-radius:14px;border:1px solid var(--nv-line);background:var(--nv-glass);color:var(--nv-dim);font-size:14px;text-align:left;white-space:nowrap;overflow:hidden}
+.d-nsearch i{font-size:18px;flex:none}
+.d-nsearch kbd{margin-left:auto;font:600 11px/1 ui-monospace,Menlo,monospace;padding:4px 6px;border-radius:6px;background:rgb(255 255 255 / .14);color:#fff}
+.d-nsearch:hover{background:rgb(255 255 255 / .14);color:#fff}
+.d-menu{padding:2px 12px 14px 14px;scrollbar-width:none}
+.d-menu::-webkit-scrollbar{display:none}
+.d-sec{color:var(--nv-dim);font-size:11.5px;font-weight:700;letter-spacing:.08em;padding:16px 10px 4px}
+.d-item{color:var(--nv-ink);border-radius:14px;margin-top:6px;min-height:42px;padding:8px 12px;background:var(--nv-glass);border:1px solid var(--nv-line);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .18s,transform .18s,border-radius .18s,margin .18s;font-size:14.5px}
+.d-item i{font-size:20px;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.d-item:hover{background:rgb(255 255 255 / .16);color:#fff}
+/* the open page: a white tab joined to the strip on the right */
+.d-item[aria-current="page"],.d-item[data-cur="1"]{background:#fff;color:color-mix(in srgb, var(--primary) 70%, #111);border-color:#fff;box-shadow:none;border-radius:14px 0 0 14px;margin-right:-12px;width:calc(100% + 12px);font-weight:700}
+.d-item[aria-current="page"] i{color:var(--primary)}
+.d-sub.open > .d-item{background:rgb(255 255 255 / .14)}
+.d-subs{margin:2px 0 4px 18px;border-left:1px solid var(--nv-line);padding-left:6px}
+.d-child{background:transparent;border-color:transparent;min-height:36px;font-size:13.5px;color:var(--nv-dim)}
+.d-child:hover{color:#fff}
+.d-child .d-bullet{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.7;flex:none}
+.d-child[aria-current="page"]{border-radius:12px 0 0 12px}
+.d-nuser{display:flex;align-items:center;gap:10px;margin:6px 24px 14px 14px;padding:8px 10px;border-radius:16px;border:1px solid var(--nv-line);background:rgb(0 0 0 / .22);color:#fff;text-align:left;white-space:nowrap;overflow:hidden;min-height:52px}
+.d-nuser:hover{background:rgb(255 255 255 / .1)}
+.d-nuser .lbl{display:flex;flex-direction:column;min-width:0;flex:1}
+.d-nuser b{font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.d-nuser small{font-size:12px;color:var(--nv-dim);overflow:hidden;text-overflow:ellipsis}
+.d-nuser > i{font-size:18px;color:var(--nv-dim)}
+.d-nav-av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:linear-gradient(135deg, color-mix(in srgb, var(--primary) 60%, #ffb36b), color-mix(in srgb, var(--primary) 40%, #ff6b8a));box-shadow:0 0 0 2px rgb(255 255 255 / .25);position:relative}
+.d-nav-av::after{content:'';position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:var(--success);box-shadow:0 0 0 2px #1a1016}
+/* the top bar no longer needs its own search on a wide screen: it is in the menu */
+@media (min-width:1200px){.d-top .d-search{visibility:hidden}}
+
+/* ---------- folded: a slim column of round icons that grow under the pointer ---------- */
+.d-shell.rail .d-nav,.d-shell.rail .d-nav:hover{width:78px;box-shadow:0 24px 50px -18px rgb(var(--primary-rgb) / .55), 0 8px 20px -10px rgb(0 0 0 / .45), inset 0 1px 0 rgb(255 255 255 / .18)}
+.d-shell.rail .d-nav .wm,.d-shell.rail .d-nav .lbl,.d-shell.rail .d-nav .chev,.d-shell.rail .d-nav .d-subs,.d-shell.rail .d-nav::after{display:none}
+.d-shell.rail .d-nav .d-pin{display:grid;margin:0 auto}
+.d-shell.rail .d-nav-head,.d-shell.rail .d-nav:not(:hover) .d-nav-head{flex-direction:column;justify-content:center;padding:14px 0 6px;gap:8px}
+.d-shell.rail .d-nav .d-sec,.d-shell.rail .d-nav:not(:hover) .d-sec{height:1px;padding:0;margin:10px 18px;background:var(--nv-line);font-size:0}
+.d-shell.rail .d-nsearch,.d-shell.rail .d-nuser{justify-content:center;margin:6px auto;width:46px;height:46px;padding:0;border-radius:50%}
+.d-shell.rail .d-nuser{background:transparent;border:0}
+.d-shell.rail .d-menu{padding:2px 0 10px;display:flex;flex-direction:column;align-items:center}
+.d-shell.rail .d-item,.d-shell.rail .d-nav:not(:hover) .d-item{width:46px;height:46px;min-height:46px;padding:0;justify-content:center;border-radius:50%;margin:5px auto 0}
+.d-shell.rail .d-item[aria-current="page"]{margin-right:auto;width:46px;border-radius:50%;box-shadow:0 0 0 4px rgb(255 255 255 / .16)}
+.d-shell.rail .d-item:hover{transform:scale(1.16)}
+.d-shell.rail .d-item:hover i{transform:scale(1.12)}
+.d-shell.rail .d-item:has(+ .d-item:hover),.d-shell.rail .d-item:hover + .d-item{transform:scale(1.07)}
+/* the name next to a folded icon: the browser tooltip (title) */
+
+/* ---------- phones and tablets: the same bar slides in from the left ---------- */
+@media (max-width:1199px){
+  .d-nav{position:fixed;left:0;top:calc(var(--sx-h) + 8px);margin:0 0 0 8px;height:calc(100vh - var(--sx-h) - 16px);width:280px!important;transform:translateX(-110%)}
+  .d-shell.open .d-nav{transform:none}
+  .d-shell.rail .d-nav .wm,.d-shell.rail .d-nav .lbl{display:initial}
+}
+@media (max-width:760px){.d-nav{top:8px!important;height:calc(100vh - 16px)!important}}
+@media (prefers-reduced-motion:reduce){.d-item,.d-item i,.d-nav{transition:none}.d-shell.rail .d-item:hover,.d-shell.rail .d-item:hover i{transform:none}}

@@ -84,7 +84,8 @@ function bkLinkCopy(x, kind) {
   var label = { '': 'Booking form link copied', pdf: 'Agreement link copied', agent: 'Agent inspection link copied', customer: 'Customer inspection link copied' }[kind || ''];
   UI.copy(siteLink(x, kind || ''), { label: label });
 }
-var BK_STEPS = [['car', 'Car and dates'], ['user', 'Customer'], ['calculator', 'Rental and cost'], ['map-pin', 'Delivery and pick-up'], ['list-check', 'Summary']];
+/* Arnob 19 Dec 2026: date, time and free cars first and together; pick-up and drop-off last; the same order as the phone */
+var BK_STEPS = [['car', 'Dates and car'], ['user', 'Customer'], ['calculator', 'Price'], ['map-pin', 'Pick-up and drop-off'], ['list-check', 'Check']];
 function bkStepsHtml(n) {
   return '<ol class="bkx-steps" aria-label="New booking pages">' + BK_STEPS.map(function (s, k) { var m = k + 1; return '<li class="' + (m === n ? 'on' : m < n ? 'done' : '') + '"><button type="button" data-bkx-step="' + m + '"' + (m === n ? ' aria-current="step"' : '') + '><span class="bkx-stn">' + (m < n ? i('check') : m) + '</span><span class="bkx-stl">' + s[1] + '</span></button></li>'; }).join('') + '</ol>';
 }
@@ -599,10 +600,12 @@ function bkOpenBooking(code, prefill) {
     if (p && can('customer_notes.view')) hCust += '<section class="bkx-sec" id="bkx-notes"></section>';
     if (x && can('customers.check_ic')) hCust += sect('Check IC', 'id-badge-2', '<div id="bkx-ic"></div>', { coll: true, shut: true });
     /* 2. car and dates */
-    var hCar = sect('Car and dates', 'car', '<div class="bkx-g"><div class="full" id="bkx-carpick"></div><div class="full" id="bkx-carnote" hidden></div>' +
+    /* the dates come first: the car list then shows which cars are free on them */
+    var hCar = sect(isNew ? 'Date, time and car' : 'Car and dates', 'car', '<div class="bkx-g">' +
       UI.dateTimeField({ key: 'start', label: 'Rental start', value: v.start, required: true, style: 'grid-column:span 2', disabled: ro }) +
       UI.dateTimeField({ key: 'end', label: 'Rental end', value: v.end, required: true, style: 'grid-column:span 2', chips: false, disabled: ro }) +
       (ro ? '' : '<div class="full bkx-lens" role="group" aria-label="Rental length"><span class="b2">Length</span>' + BK_LENS.map(function (l) { return '<button type="button" class="ui-fchip" data-bkx-len="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '<span class="bkx-durtx" id="bkx-durtx"></span></div>') +
+      '<div class="full" id="bkx-carpick"></div><div class="full" id="bkx-carnote" hidden></div>' +
       '<div class="full" id="bkx-alerts"></div></div>', { id: 'bkx-s-car' });
     /* 3. prices and cover */
     var hPrice = seeAmt ? sect('Prices and cover', 'calculator', '<div class="bkx-g">' + (!amt && !ro ? '<div class="full">' + UI.alert('You can add bookings, but setting the prices needs the "Edit amounts" access. The prices come from the car.', 'pri') + '</div>' : '') +
@@ -612,15 +615,17 @@ function bkOpenBooking(code, prefill) {
       '<div class="full bkx-calc" id="bkx-calc"></div></div>', { id: 'bkx-s-price' })
       : '<p class="b2 bkx-hidamt">Prices are hidden for you. Paid and due show under Status.</p>';
     /* 4. pick-up and return */
-    var hHand = sect('Pick-up and return', 'map-pin', '<div class="bkx-g">' + UI.select({ key: 'startOpt', label: 'Start of rental', options: bkHandoverOpts('start', v.startOpt), value: v.startOpt, style: 'grid-column:span 2' }) + UI.select({ key: 'endOpt', label: 'End of rental', options: bkHandoverOpts('end', v.endOpt), value: v.endOpt, style: 'grid-column:span 2' }) +
+    var hHand = sect(isNew ? 'Pick-up and drop-off' : 'Pick-up and return', 'map-pin', '<div class="bkx-g">' + UI.select({ key: 'startOpt', label: 'Start of rental', options: bkHandoverOpts('start', v.startOpt), value: v.startOpt, style: 'grid-column:span 2' }) + UI.select({ key: 'endOpt', label: 'End of rental', options: bkHandoverOpts('end', v.endOpt), value: v.endOpt, style: 'grid-column:span 2' }) +
       (seeAmt ? money('deliv', 'Delivery charge') + money('ret', 'Return charge') + '<p class="b2 bkx-feehint" style="grid-column:span 2">Picking a place fills its delivery or return charge from Settings.</p>' : '') +
       UI.input({ key: 'delNote', label: 'Delivery / pick-up note', value: v.delNote, style: 'grid-column:span 2', placeholder: 'For example: hotel lobby, call on arrival' }) + UI.input({ key: 'retNote', label: 'Return / drop-off note', value: v.retNote, style: 'grid-column:span 2' }) + '</div>' +
       (x ? '<div id="bkx-fees"></div>' : ''), { id: 'bkx-s-hand' });
     if (x) { var sm = d.summons.filter(function (z) { return z.booking === x.code; }); if (sm.length && can('summons.view')) hHand += sect('Summons on this booking (' + sm.length + ')', 'gavel', '<div class="bkx-sum">' + sm.map(function (z) { return '<button type="button" class="bkx-sumr" data-bkx-sum="' + z.id + '"><span class="grow"><b>' + esc(z.authority) + ' ' + esc(z.notice) + '</b><small>' + esc(z.offence) + ' · ' + UI.fmt.dateTime(z.at) + '</small></span>' + UI.money(z.fine) + UI.status('summons', z.status, null, { sm: true }) + '</button>'; }).join('') + '</div>'); }
     /* 5. payment and status */
     var locked = !canPickRefunded({ end: v.end, pay: x ? x.pay : '' });
-    var hPay = sect('Payment method and status', 'credit-card', '<div class="bkx-g3">' + UI.select({ key: 'method', label: 'Payment Method', required: true, options: LISTS.bookingMethods || LISTS.methods, value: v.method }) +
-      bkLockRefunded(UI.select({ key: 'pay', label: 'Payment Status', options: bkPayOptions(locked), value: v.pay, disabled: !chSt }), locked) + UI.select({ key: 'status', label: 'Booking Status', options: LISTS.bookingStatus, value: v.status, disabled: !chSt }) + '</div><p class="b2 bkx-rule" id="bkx-rule"></p>' + (chSt ? '' : '<p class="b2">Changing a status needs the "Change status" access.</p>'), { id: 'bkx-s-pay' });
+    /* a new booking takes no payment method or payment status: money counts once a payment is recorded (offered after saving) */
+    var hidN = isNew ? function (h) { return '<div hidden>' + h + '</div>'; } : function (h) { return h; };
+    var hPay = sect(isNew ? 'Status' : 'Payment method and status', 'credit-card', '<div class="bkx-g3">' + hidN(UI.select({ key: 'method', label: 'Payment Method', required: true, options: LISTS.bookingMethods || LISTS.methods, value: v.method })) +
+      hidN(bkLockRefunded(UI.select({ key: 'pay', label: 'Payment Status', options: bkPayOptions(locked), value: v.pay, disabled: !chSt }), locked)) + UI.select({ key: 'status', label: 'Booking Status', options: LISTS.bookingStatus, value: v.status, disabled: !chSt }) + '</div><p class="b2 bkx-rule" id="bkx-rule"></p>' + (chSt ? '' : '<p class="b2">Changing a status needs the "Change status" access.</p>'), { id: 'bkx-s-pay' });
     /* 6. admin */
     hPay += sect('Admin', 'signature', '<div class="bkx-g3"><div class="bkx-sigsel">' + UI.select({ key: 'signature', label: 'Authority Signature', options: [['', 'No signature']].concat(d.signatures.map(function (s) { return [s.id, s.name]; })), value: v.signature, disabled: !can('signatures.use_on_booking') }) + '<span class="bkx-sigimg"></span></div>' +
       UI.switch({ key: 'filledByAdmin', label: 'Filled by Admin', help: 'Staff typed the customer details', checked: v.filledByAdmin }) + UI.switch({ key: 'submitted', label: 'Is Submitted', help: 'The customer signed the booking form', checked: v.submitted }) + '</div>', { id: 'bkx-s-admin' });
@@ -639,7 +644,7 @@ function bkOpenBooking(code, prefill) {
     var hAgent = isNew && !ro ? sect('Agent', 'user-check', '<p class="b2">Who hands over and collects the car. They get a pick-up and a return task, and a notification.</p><div id="bkx-agents"></div>', { id: 'bkx-s-agent' }) : '';
     /* 8. history: who changed what (app/m/js/bkhist.js), loaded after the booking opens */
     var hHist = x && window.BkHist ? sect('History', 'history', '<p class="b2">Who changed what on this booking, newest first: staff, the customer on the booking link and the sync.</p><div id="bkx-hist"></div>', { coll: true, shut: false, id: 'bkx-s-hist' }) : '';
-    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hId + hCust + hChk + hFiles) + pg(3, hPrice + hAgent + hPay) + pg(4, hHand) + pg(5, '<div id="bkx-summary"></div>') : hCar + hPrice + hHand + hCust + hPay + hFiles + hHist;
+    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hCust + hId + hChk + hFiles) + pg(3, hPrice) + pg(4, hHand + hAgent) + pg(5, '<div id="bkx-summary"></div>' + hPay) : hCar + hPrice + hHand + hCust + hPay + hFiles + hHist;
     return h + '</div>';
   }
   /* handover fees recorded on this booking (from expenses): who recorded which fee */
@@ -690,7 +695,7 @@ function bkOpenBooking(code, prefill) {
   var dr = UI.drawer({
     /* on a phone the code alone, so it never breaks across two lines beside the header buttons (the subtitle names the customer and car) */
     title: isNew ? (pre ? 'New Booking for ' + pre.name : 'New Booking') : (window.matchMedia('(max-width:760px)').matches ? '' : ro ? 'Booking ' : 'Edit Booking ') + x.code,
-    subtitle: isNew ? 'Check the car is free, then the customer, the cost, delivery and a last look.' : x.cust.name + ' · ' + x.car.plate + ' · ' + carName(x.car), width: isNew ? 900 : 1180, data: { key: key },
+    subtitle: isNew ? 'Dates and a free car, then the customer, the price, pick-up and drop-off, and a last look.' : x.cust.name + ' · ' + x.car.plate + ' · ' + carName(x.car), width: isNew ? 900 : 1180, data: { key: key },
     actions: x ? UI.iconBtn('copy', 'Copy the booking form link', { attrs: { 'data-bs': 'copy' } }) + (can('bookings.view_documents') ? UI.iconBtn('file-type-pdf', 'Agreement PDF', { attrs: { 'data-bs': 'pdf' } }) : '') + (can('bookings.delete') ? UI.iconBtn('trash', 'Delete this booking', { attrs: { 'data-bs': 'del' } }) : '') : '',
     body: function (el, ctl) {
       dr = ctl;
@@ -756,10 +761,10 @@ function bkOpenBooking(code, prefill) {
     var opt = function (k) { var o = handoverOptions(k === 'startOpt' ? 'start' : 'end').filter(function (z) { return z.value === f[k]; })[0]; return o ? o.label.replace(/ \(RM.*$/, '') : 'Not chosen'; };
     var nd = Object.keys(docs).filter(function (k) { return docs[k]; }).length, money = function (n) { return '<span class="num">' + UI.fmt.money(n || 0) + '</span>'; };
     var ag = agents.map(function (a) { var e = byId(D().employees, a) || byId(D().users, a); return e ? e.name : a; });
-    box.innerHTML = card(1, 'Car and dates', row('Car', car ? esc(car.plate + ' · ' + carModel(car)) : '<span class="ui-err">No car yet</span>') + row('Pick-up', r.s ? UI.fmt.dateTime(r.s) : '') + row('Return', r.e ? UI.fmt.dateTime(r.e) : '')) +
+    box.innerHTML = card(1, 'Date, time and car', row('Car', car ? esc(car.plate + ' · ' + carModel(car)) : '<span class="ui-err">No car yet</span>') + row('Pick-up', r.s ? UI.fmt.dateTime(r.s) : '') + row('Return', r.e ? UI.fmt.dateTime(r.e) : '')) +
       card(2, 'Customer', row('Name', esc(f.name || '')) + row('Phone', esc(f.phone || '')) + row('IC / Passport', esc(f.ic || '')) + row('Nationality', esc(f.nat || '')) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + UI.fmt.date(UI.parseDate(f.licenceExp)) : ''].filter(Boolean).join(', '))) + row('Papers', nd ? plural(nd, 'file') : 'None yet')) +
-      card(3, 'Rental and cost', (seeAmt ? row('Rent', money(c.rent)) + row('Damage cover', money(c.cover)) + (+f.disc ? row('Discount', '-' + money(+f.disc)) : '') + row('Deposit', money(+f.dep)) : '') + row('Agent', ag.length ? esc(ag.join(', ')) : 'Auto-assign') + row('Payment', esc([f.method, f.status, f.pay].filter(Boolean).join(' · ')))) +
-      card(4, 'Delivery and pick-up', row('Pick-up', esc(opt('startOpt')) + (f.delNote ? '<small>' + esc(f.delNote) + '</small>' : '')) + row('Return', esc(opt('endOpt')) + (f.retNote ? '<small>' + esc(f.retNote) + '</small>' : '')) + (seeAmt && (+f.deliv || +f.ret) ? row('Charges', money((+f.deliv || 0) + (+f.ret || 0))) : '')) +
+      card(3, 'Price', (seeAmt ? row('Rent', money(c.rent)) + row('Damage cover', money(c.cover)) + (+f.disc ? row('Discount', '-' + money(+f.disc)) : '') + row('Deposit', money(+f.dep)) : '')) +
+      card(4, 'Pick-up and drop-off', row('Agent', ag.length ? esc(ag.join(', ')) : 'Auto-assign') + row('Pick-up', esc(opt('startOpt')) + (f.delNote ? '<small>' + esc(f.delNote) + '</small>' : '')) + row('Return', esc(opt('endOpt')) + (f.retNote ? '<small>' + esc(f.retNote) + '</small>' : '')) + (seeAmt && (+f.deliv || +f.ret) ? row('Delivery and return fees', money((+f.deliv || 0) + (+f.ret || 0))) : '')) +
       (seeAmt && c.payable != null ? '<section class="bkx-sec bkx-sumtot"><div class="bkx-sec-b bkx-sr"><span>Total payable</span><b>' + money(c.payable) + '</b></div></section>' : '');
   }
   /* page 2: a photo placed in the frame, read in the browser, fills the customer */

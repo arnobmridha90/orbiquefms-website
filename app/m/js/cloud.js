@@ -19,7 +19,7 @@ var FMS_CLOUD = (function () {
   var READ_ONLY = { googleReviews: 1 };                   /* written only by a server function (google-reviews); the app never saves them */
   var APPEND_ONLY = { audit: 1, staffChat: 1 };          /* the app trims these lists in memory; trimming never deletes rows */
   var LOCAL_ONLY = ['notifs', 'recentCars', 'recentBookings', 'dueSeen'];
-  var ws = null, user = null, snap = {}, blobSnap = {}, timer = null, flushing = false, again = false, dirtyRemote = false, failedOnce = {};
+  var ws = null, user = null, snap = {}, blobSnap = {}, timer = null, flushing = false, again = false, dirtyRemote = false, failedOnce = {}, netDown = false, retryMs = 0, retryT = null;
   var host = function () { return document.getElementById('app'); };
 
   /* ---------- small screens of our own (before the app starts) ---------- */
@@ -173,6 +173,7 @@ var FMS_CLOUD = (function () {
       window.FMS_CAR_ORDER = { ids: co0 && Array.isArray(co0.data.v) ? co0.data.v : [], canEdit: w.role === 'owner' || w.role === 'manager', save: saveCarOrderCloud };
       /* the company's time zone: every date and time follows it, wherever this phone is (tz.js) */
       if (window.fmsTz) fmsTz.set(d.settings.timeZone || null);
+      restorePending(w.slug, d);
       sortLists(d);
       var org = res[2].data || {}, idt = Object.assign({}, org.identity || w.identity || {});
       d.nextNo = org.next_no || 1;
@@ -198,10 +199,16 @@ var FMS_CLOUD = (function () {
       if (!logoMark()) signQueued();
       subscribe(w.id);
       savePush();
+      if (pendingCount()) setTimeout(flush, 1500);
+      window.addEventListener('online', function () { retryMs = 0; flush(); });
       if (window.FMSNative && FMSNative.onSignedIn) FMSNative.onSignedIn(); /* the phone app (app/s/native/bridge.js) */
       if (MIRROR && !(MIRROR.writable || []).length) setTimeout(function () { say(mirrorText()); }, 800);
       syncProblems((res[1].filter(function (b) { return b.key === 'syncProblems'; })[0] || { data: {} }).data.v);
-      setInterval(function () { if (dirtyRemote && !SHEETS.length) { dirtyRemote = false; render(false, true); } }, 1500);
+      /* colleagues' changes are drawn when this person is not in the middle of something: never while typing, within 3 s
+         of a tap, or on the New booking pages (19 Dec 2026: the form redrew under the finger and taps were lost) */
+      var lastTouch = 0; ['pointerdown', 'keydown', 'input', 'scroll'].forEach(function (ev) { window.addEventListener(ev, function () { lastTouch = Date.now(); }, { passive: true, capture: true }); });
+      var busyNow = function () { var a = document.activeElement; return Date.now() - lastTouch < 3000 || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || /^#new\b/.test(location.hash); };
+      setInterval(function () { if (dirtyRemote && !SHEETS.length && !busyNow()) { dirtyRemote = false; render(false, true); } }, 1500);
     }).catch(function (err) { signInScreen(start, 'Could not load your company: ' + (err.message || err), true); });
   }
   var READY = null;
@@ -282,19 +289,20 @@ var FMS_CLOUD = (function () {
     if (JSON.stringify(S.settings) !== blobSnap.settings && (ws.role === 'owner' || ws.role === 'manager')) blobs.push({ key: 'settings', v: S.settings });
     if (S.assistant && JSON.stringify(S.assistant) !== blobSnap.assistant && (ws.role === 'owner' || ws.role === 'manager')) blobs.push({ key: 'assistant', v: S.assistant });
     if (S.prefs && JSON.stringify(S.prefs) !== blobSnap[prefsKey]) blobs.push({ key: prefsKey, v: S.prefs });
-    if (!ups.length && !blobs.length) { flushing = false; return; }
+    if (!ups.length && !blobs.length) { flushing = false; afterFlush(); return; }
+    netDown = false; keepPending(ups);
     Promise.all(ups.map(function (u) { return u.del ? Promise.resolve() : uploadPhotos(u.rec, u.coll).then(function () { u.json = JSON.stringify(u.rec); }); }))
       .then(function () {
         var byColl = {};
         ups.forEach(function (u) { (byColl[u.coll] = byColl[u.coll] || []).push(u); });
         var jobs = Object.keys(byColl).map(function (c) { return writeRows(c, byColl[c]); });
         blobs.forEach(function (b) {
-          jobs.push(sb.from('blobs').upsert({ org_id: ws.id, key: b.key, data: { v: b.v } }).then(function (r) { if (r.error) problem('settings', r.error); else blobSnap[b.key] = JSON.stringify(b.v); }));
+          jobs.push(sb.from('blobs').upsert({ org_id: ws.id, key: b.key, data: { v: b.v } }).then(function (r) { if (r.error && isNet(r.error)) netDown = true; else if (r.error) problem('settings', r.error); else blobSnap[b.key] = JSON.stringify(b.v); }));
         });
         return Promise.all(jobs);
       })
-      .catch(function (err) { problem('save', err); })
-      .then(function () { flushing = false; if (again) { again = false; flush(); } });
+      .catch(function (err) { if (isNet(err)) netDown = true; else problem('save', err); })
+      .then(function () { flushing = false; afterFlush(); if (again) { again = false; flush(); } });
   }
   /* Records already on the server get only what this phone changed (app/m/js/recpatch.js + fms_patch_records,
      migration 0014), applied to the record as it is now: a phone that missed live updates can never put back old values
@@ -313,6 +321,7 @@ var FMS_CLOUD = (function () {
     if (!send.length) return Promise.resolve();
     return sb.rpc('fms_patch_records', { p_org: ws.id, p_coll: coll, p_rows: send.map(function (x) { return x.row; }) }).then(function (r) {
       if (r.error && (r.error.code === 'PGRST202' || r.error.code === '42883')) return upsertRows(coll, send.map(function (x) { return x.u; }));   /* the database is not updated yet */
+      if (r.error && isNet(r.error)) { netDown = true; return; }   /* no signal: keep it waiting on this phone, try again by itself */
       if (r.error) { send.forEach(function (x) { var u = x.u; if (u.del) delete snap[coll][u.rec.id]; else snap[coll][u.rec.id] = u.json; }); problem(coll, r.error); return; }
       var got = {}; (r.data || []).forEach(function (x) { got[x.id] = x.data; });
       send.forEach(function (x) {
@@ -331,8 +340,16 @@ var FMS_CLOUD = (function () {
   }
   function upsertRows(coll, list) {
     var rows = list.map(function (u) { return { org_id: ws.id, coll: coll, id: u.rec.id, data: u.rec, deleted: !!u.del }; });
-    return sb.from('records').upsert(rows).then(function (r) {
+    /* log lines and chat messages are only ever added: "add unless it is there" needs no right to read them, so every
+       role's actions reach the activity log (19 Dec 2026: only managers could read it, so everyone else's were refused;
+       fms_add_records, migration 0017, adds them with plain inserts, which need no right to read) */
+    var q = APPEND_ONLY[coll]
+      ? sb.rpc('fms_add_records', { p_org: ws.id, p_coll: coll, p_rows: rows.map(function (x) { return { id: x.id, data: x.data, deleted: x.deleted }; }) })
+          .then(function (r) { return r.error && (r.error.code === 'PGRST202' || r.error.code === '42883') ? sb.from('records').upsert(rows) : r; })   /* database not updated yet (migration 0017) */
+      : sb.from('records').upsert(rows);
+    return q.then(function (r) {
       if (!r.error) { list.forEach(function (u) { if (u.del) delete snap[coll][u.rec.id]; else snap[coll][u.rec.id] = u.json; }); return; }
+      if (isNet(r.error)) { netDown = true; return; }
       if (coll === 'bookings' && r.error.code === '23505') return renumber(list);
       /* not allowed (row level security) or another problem: keep what is on this phone, say it once, do not try the same rows again */
       list.forEach(function (u) { if (u.del) delete snap[coll][u.rec.id]; else snap[coll][u.rec.id] = u.json; });
@@ -345,16 +362,94 @@ var FMS_CLOUD = (function () {
       return p.then(function () {
         return sb.from('records').upsert({ org_id: ws.id, coll: 'bookings', id: u.rec.id, data: u.rec, deleted: !!u.del }).then(function (r) {
           if (!r.error) { snap.bookings[u.rec.id] = JSON.stringify(u.rec); return; }
+          if (isNet(r.error)) { netDown = true; return; }
           if (r.error.code !== '23505') { problem('bookings', r.error); return; }
           return sb.rpc('take_booking_no', { p_org: ws.id }).then(function (n) {
             if (n.error) { problem('bookings', n.error); return; }
             var old = u.rec.code; u.rec.no = n.data; u.rec.code = bookingCode(n.data); S.nextNo = Math.max(S.nextNo || 0, n.data + 1);
             say('Booking number ' + old + ' was just taken on another phone. This booking is now ' + u.rec.code + '.');
+            /* the confirmation card and anything else on screen show the new number at once (19 Dec 2026: cards kept the old one) */
+            try { var tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), tn; while ((tn = tw.nextNode())) if (tn.nodeValue.indexOf(old) >= 0) tn.nodeValue = tn.nodeValue.split(old).join(u.rec.code); } catch (x) {}
             return renumber([u]);
           });
         });
       });
     }, Promise.resolve()).then(function () { dirtyRemote = true; });
+  }
+  /* ---------- no signal: nothing recorded is lost ----------
+     A change that could not reach the server (no signal, weak signal, server busy) waits on this phone in localStorage
+     (fms.pending.<company>) as {base, rec}: the record as last saved and as changed here. It is sent again by itself
+     (5 s, then up to every minute, and as soon as the phone is back online), also after the app was closed: on the next
+     start only this phone's changes are put on top of the record as it is on the server. A badge says how many are
+     still waiting. (19 Dec 2026: two payments recorded with no signal were lost.) */
+  function isNet(err) {
+    if (!err) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+    var m = String(err.message || err.details || err || '');
+    return /failed to fetch|networkerror|network request|load failed|timed? ?out|aborted|ECONN|ENOTFOUND|fetch failed|internet/i.test(m) || err.status === 0 || err.status >= 500 || err.code === 'PGRST000' || err.code === 'PGRST001' || err.code === 'PGRST002';
+  }
+  function pendKey() { return 'fms.pending.' + (ws ? ws.slug : CO); }
+  function readPending() { try { return JSON.parse(localStorage.getItem(pendKey()) || '{}') || {}; } catch (x) { return {}; } }
+  function writePending(p) { try { if (Object.keys(p).length) localStorage.setItem(pendKey(), JSON.stringify(p)); else localStorage.removeItem(pendKey()); } catch (x) { /* phone storage full: the change still waits in memory */ } }
+  function keepPending(ups) {
+    var p = readPending();
+    ups.forEach(function (u) { var k = u.coll + '/' + u.rec.id; if (!p[k] || p[k].json !== u.json) p[k] = { coll: u.coll, base: p[k] ? p[k].base : (u.base || null), rec: u.del ? null : JSON.parse(u.json), del: !!u.del, json: u.json }; });
+    writePending(p);
+  }
+  function pendingCount() { return Object.keys(readPending()).length; }
+  function afterFlush() {
+    var p = readPending(), left = {};
+    /* the server answered every row (saved, renumbered or refused with a message): nothing waits. Otherwise keep the rows
+       whose last saved copy is still not what this phone has */
+    if (netDown) Object.keys(p).forEach(function (k) {
+      var x = p[k], s0 = snap[x.coll] ? snap[x.coll][k.slice(x.coll.length + 1)] : undefined;
+      if (x.del ? s0 !== undefined : s0 !== x.json) left[k] = x;
+    });
+    writePending(left);
+    var n = Object.keys(left).length;
+    badge(n);
+    clearTimeout(retryT);
+    if (n || netDown) {
+      if (!retryMs) say('No signal. Your change is kept on this phone and will be sent by itself when the signal is back.');
+      retryMs = Math.min(retryMs ? retryMs * 2 : 5000, 60000);
+      retryT = setTimeout(flush, retryMs);
+    } else {
+      if (retryMs) say('Back online. Everything is saved.');
+      retryMs = 0;
+    }
+  }
+  function badge(n) {
+    var el = document.getElementById('fmsPend');
+    if (!n) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('button'); el.id = 'fmsPend'; el.type = 'button'; el.className = 'pend-badge'; el.onclick = function () { retryMs = 0; flush(); }; document.body.appendChild(el); }
+    el.textContent = n + (n === 1 ? ' change' : ' changes') + ' not sent yet · tap to try now';
+  }
+  function applyPatch(rec, p) {
+    if (!p) return rec;
+    var o = JSON.parse(JSON.stringify(rec || {}));
+    Object.keys(p.set || {}).forEach(function (k) { o[k] = p.set[k]; });
+    (p.unset || []).forEach(function (k) { delete o[k]; });
+    Object.keys(p.items || {}).forEach(function (k) {
+      var arr = Array.isArray(o[k]) ? o[k].slice() : [], it = p.items[k];
+      (it.up || []).forEach(function (x) { var i = arr.findIndex(function (z) { return z && z.id === x.id; }); if (i >= 0) arr[i] = x; else arr.push(x); });
+      arr = arr.filter(function (z) { return !z || (it.del || []).indexOf(z.id) < 0; });
+      o[k] = arr;
+    });
+    Object.keys(p.append || {}).forEach(function (k) { o[k] = (Array.isArray(o[k]) ? o[k] : []).concat(p.append[k]); });
+    return o;
+  }
+  /* on start: put this phone's waiting changes on top of what the server has now */
+  function restorePending(slug, d) {
+    var p; try { p = JSON.parse(localStorage.getItem('fms.pending.' + slug) || '{}') || {}; } catch (x) { p = {}; }
+    Object.keys(p).forEach(function (k) {
+      var x = p[k], c = x.coll, id = k.slice(c.length + 1); if (!d[c]) return;
+      var i = d[c].findIndex(function (r) { return r && r.id === id; });
+      if (x.del) { if (i >= 0) d[c].splice(i, 1); return; }
+      if (i < 0) { d[c].push(x.rec); return; }
+      var mine = window.RecPatch && x.base ? RecPatch.diff(JSON.parse(x.base), x.rec) : null;
+      d[c][i] = mine ? applyPatch(d[c][i], mine) : x.rec;
+    });
+    if (Object.keys(p).length) setTimeout(function () { badge(Object.keys(p).length); }, 500);
   }
   function problem(what, err) {
     var k = what + ':' + (err && (err.code || err.message));

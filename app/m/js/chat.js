@@ -191,3 +191,8 @@ function sendWa(id, text) {
 
 /* quick reply text from company settings: {deliveryFee}, {returnFee}, {company} */
 function fillReply(t) { var b = B(); return String(t).replace(/\{deliveryFee\}/g, rm(b.clientDeliveryFee || 0)).replace(/\{returnFee\}/g, rm(b.clientReturnFee || 0)).replace(/\{company\}/g, b.name); }
+/* "Hand back to assistant": the booking assistant answers this chat again (19 Dec 2026: the button had no action) */
+function handBack(id) {
+  var c = (S.wa || []).filter(function (x) { return x.id === id; })[0]; if (!c) return;
+  c.handled = 'bot'; save(); render(false, true); say('The assistant is answering this chat again');
+}

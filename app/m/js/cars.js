@@ -137,6 +137,7 @@ var CarPage = (function () {
   }
   function draw() {
     var q = CRS.q.trim(), rows = S.cars.map(function (c) { return { c: c, st: M7.carState(c) }; }).filter(function (r) { return matches(r.c, q); });
+    if (!$('#crchips')) return; /* the screen was left before it finished drawing */
     $('#crchips').innerHTML = FILTERS.map(function (f) {
       var n = rows.filter(function (r) { return passes(r.c, r.st, f.k); }).length;
       if (f.k !== 'all' && f.k !== CRS.f && !n && (f.k === 'late' || f.k === 'sold')) return '';

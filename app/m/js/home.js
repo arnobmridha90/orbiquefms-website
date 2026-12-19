@@ -23,7 +23,8 @@ function hoRow(h) {
     '<div class="grow"><div class="t1">' + esc(cu.name) + '</div><div class="t2">' + esc(c.plate || '') + ' · ' + esc(placeText(b, h.type === 'out' ? 'pick' : 'ret')) + '</div></div>' + end + '</a>';
 }
 function installBanner() {
-  if (standalone()) return '';
+  /* never inside the installed phone app (app/s/native) */
+  if (standalone() || window.FMSNative || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) return '';
   var dis = false; try { dis = localStorage.getItem('fms.installHide') === '1'; } catch (e) {}
   if (dis) return '';
   return '<div class="banner hm-install"><a href="#install" class="hm-install-a">' + I('install') + '<div><b>Install the app on this phone.</b> It opens full screen and can send you notifications. <u>How</u></div></a>' +
@@ -187,7 +188,8 @@ VIEWS.home = function () {
 
   var html = topbar(b.short, { sub: WD[now.getDay()] + ', ' + now.getDate() + ' ' + MO[now.getMonth()] }) + '<main class="hm-main"><div class="hm-ptr" id="hmPtr">' + I('reset', 2.2) + '<span>Pull to refresh</span></div>' + installBanner() +
     '<div class="hm-hello"><div class="hm-hi">' + hi + ', ' + esc(firstName(myName())) + '</div><div class="muted small">' + (todo.length ? todo.length + (field ? ' of your' : '') + ' handover' + (todo.length > 1 ? 's' : '') + ' still to do today' : field ? 'All your handovers done for today' : 'All handovers done for today') + ' · Updated ' + hm(HOME.updated) + '</div></div>' +
-    needs + (quick ? '<div class="sec"><h2>Quick actions</h2></div>' + quick : '') + (drafts ? '<div class="hm-drafts">' + drafts + '</div>' : '') + next + '<div class="sec"><h2>At a glance</h2></div>' + tiles + board +
+    /* quick actions first, on the first screen; then what needs this person (19 Dec 2026 design review) */
+    (quick ? '<div class="sec"><h2>Quick actions</h2></div>' + quick : '') + needs + (drafts ? '<div class="hm-drafts">' + drafts + '</div>' : '') + next + '<div class="sec"><h2>At a glance</h2></div>' + tiles + board +
     '<div class="sec"><h2>Latest</h2><a href="#inbox">All</a></div><div class="list">' + (myNotifs().slice(0, 3).map(notifRow).join('') || '<div class="empty">No news yet</div>') + '</div>' +
     '<p class="demo-note">Demo with made-up data · saved on this phone only</p></main>';
   return { html: html, after: function () {

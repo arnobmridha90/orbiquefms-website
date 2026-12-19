@@ -144,7 +144,7 @@ var Maint = (function () {
       ({ due: drawDue, workshop: drawWorkshop, papers: drawPapers, log: drawLog, vendors: drawVendors }[MT.tab] || drawDue)();
     } };
   }
-  function body(html) { $('#mtbody').innerHTML = html; }
+  function body(html) { var el = $('#mtbody'); if (el) el.innerHTML = html; }
 
   /* Due now */
   function drawDue() {

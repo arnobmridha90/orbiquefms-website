@@ -139,3 +139,5 @@
 .pay-slipa { display: flex; gap: 8px; }
 .pay-spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--primary, #2563EB); animation: paySpin .8s linear infinite; margin-top: 2px; }
 @keyframes paySpin { to { transform: rotate(360deg); } }
+/* the arrow on "Upload payment slip" was drawn at the button's full height */
+.pay-slipbtn > svg:last-child { width: 20px; height: 20px; flex: none; color: var(--muted); }

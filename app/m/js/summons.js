@@ -66,6 +66,7 @@ var Summons = (function () {
   }
   function draw() {
     var q = SMS.q.trim(), found = (S.summons || []).filter(function (s) { return matches(s, q); });
+    if (!$('#smchips')) return; /* the screen was left before it finished drawing */
     $('#smchips').innerHTML = FILTERS.map(function (f) { var n = found.filter(function (s) { return !f[2] || f[2].indexOf(s.status) >= 0; }).length; return '<button type="button" class="fchip' + (SMS.f === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + ' <span class="n">' + n + '</span></button>'; }).join('');
     $$('#smchips button').forEach(function (b) { b.onclick = function () { SMS.f = b.dataset.f; draw(); }; });
     var fl = FILTERS.filter(function (f) { return f[0] === SMS.f; })[0] || FILTERS[5];

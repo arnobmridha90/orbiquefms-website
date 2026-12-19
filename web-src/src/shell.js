@@ -341,7 +341,11 @@ function dashShell() {
   return '<div class="d-shell' + (S.rail ? ' rail' : '') + (S.nav ? ' open' : '') + (S.wide === false ? ' boxed' : '') + '"' + (S.lang === 'ar' ? ' dir="rtl"' : '') + ' lang="' + S.lang + '">' +
     '<aside class="d-nav" aria-label="Menu"><div class="d-nav-head"><button type="button" class="d-logo" data-a="nav" data-v="dashboard" style="border:0;background:none;padding:0" aria-label="' + esc(b.name) + ' dashboard">' + mark(b) + '<span class="wm"><b>' + esc(b.short) + '</b><small>' + esc(b.sub || '') + '</small></span></button>' +
     '<button type="button" class="d-pin" data-a="rail" title="' + (S.rail ? 'Keep the menu open' : 'Fold the menu to icons') + '" aria-label="' + (S.rail ? 'Keep the menu open' : 'Fold the menu to icons') + '" aria-pressed="' + !S.rail + '">' + i(S.rail ? 'circle' : 'circle-dot') + '</button><button type="button" class="ib sm d-navx" data-a="burger" aria-label="Close the menu">' + i('x') + '</button></div>' +
-    '<nav class="d-menu">' + nav + '</nav></aside><div class="d-scrim"></div>' +
+    /* search inside the menu, then the menu, then who is signed in (sidebar design Arnob picked, 19 Dec 2026; style in sidebar.css) */
+    '<button type="button" class="d-nsearch" data-a="palette" aria-label="Search (Ctrl K)" title="Search">' + i('search') + '<span class="lbl">' + esc(T('Search')) + '</span><kbd class="lbl">' + (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K') + '</kbd></button>' +
+    '<nav class="d-menu">' + nav + '</nav>' +
+    '<button type="button" class="d-nuser" data-a="usermenu" aria-haspopup="menu" title="' + esc(u ? u.name : b.owner) + '"><span class="d-nav-av">' + initials(u ? u.name : b.owner) + '</span><span class="lbl"><b>' + esc(u ? u.name : b.owner) + '</b><small>' + esc(u && (u.roleName || u.role) ? String(u.roleName || u.role).replace(/^role-/, '').replace(/[-_]/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }) : b.name) + '</small></span>' + i('dots', 'lbl') + '</button>' +
+    '</aside><div class="d-scrim"></div>' +
     '<div class="d-body"><header class="d-top"><div class="d-bar">' +
     '<button type="button" class="ib d-burger" data-a="burger" aria-label="Open the menu">' + i('menu-2') + '</button>' +
     '<div class="d-search"><button type="button" data-a="palette" aria-label="Search (Ctrl K)">' + i('search') + '<span>' + esc(T('Search')) + '</span><kbd>' + (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K') + '</kbd></button></div>' +

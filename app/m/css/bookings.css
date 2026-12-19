@@ -169,3 +169,11 @@
 /* double tap opens a booking: no double-tap zoom, first tap marks the card */
 #bklist a.bk2 { touch-action: manipulation; }
 #bklist a.bk2.tap1 { box-shadow: 0 0 0 2px var(--accent, #2563eb); }
+/* folded Links and Inspection on the booking page */
+.bk-fold { margin: 14px 0 0; }
+.bk-fold > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 12px 2px; min-height: 44px; cursor: pointer; }
+.bk-fold > summary::-webkit-details-marker { display: none; }
+.bk-fold > summary h2 { margin: 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.bk-fold > summary .small { flex: 1; text-align: right; }
+.bk-fold > summary svg { width: 18px; height: 18px; transition: transform .2s; color: var(--muted); }
+.bk-fold[open] > summary svg { transform: rotate(180deg); }

@@ -33,8 +33,8 @@ document.addEventListener('click', function (e) {
 function bkWhen(d) { return dLong(d) + ' ' + hm(d); }
 function bkWhenNw(d) { return '<span class="nowrap">' + dLong(d) + '</span> <span class="nowrap">' + hm(d) + '</span>'; }
 var BK_CHIPS = [
-  ['upcoming', 'Upcoming'], ['out', 'Going out today'], ['back', 'Coming back today'], ['road', 'Out now'], ['late', 'Late'],
-  ['unpaid', 'Money due'], ['unsigned', 'Sent, not signed'], ['notsent', 'Form not sent'], ['done', 'Returned'], ['all', 'All'], ['cancelled', 'Cancelled']
+  ['all', 'All'], ['upcoming', 'Upcoming'], ['out', 'Going out today'], ['back', 'Coming back today'], ['road', 'Out now'], ['late', 'Late'],
+  ['unpaid', 'Money due'], ['unsigned', 'Sent, not signed'], ['notsent', 'Form not sent'], ['done', 'Returned'], ['cancelled', 'Cancelled']
 ];
 /* lists that Home's 'Needs you' opens: same rule, same count. Shown as a chip only while open. */
 var BK_EXTRA = { notback: 'Cars not back', missed: 'Missed pick-ups', depositdue: 'Deposit not received', collect: 'Balance to collect' };
@@ -85,7 +85,8 @@ function bkSortKey() { var k = ''; try { k = localStorage.getItem('fms.bkSort') 
 function bkBase() { var q = bkSearch.trim(); return S.bookings.filter(function (b) { return bkPassFilters(b) && Pickers.bookingMatches(b, q); }); }
 
 VIEWS.bookings = function (r) {
-  var f = BK_TESTS[r.a] ? r.a : 'upcoming';
+  /* Arnob 19 Dec 2026: the list opens on All bookings, newest first, with no grouping by date */
+  var f = BK_TESTS[r.a] ? r.a : 'all';
   var nUp = S.bookings.filter(BK_TESTS.upcoming).length, nRoad = S.bookings.filter(BK_TESTS.road).length;
   var html = topbar('Bookings', { sub: nUp + ' upcoming · ' + nRoad + ' on the road' }) + '<main class="bkpage">' +
     '<div class="bk-tools"><label class="search bk-search">' + I('search') + '<input id="bkq" type="search" placeholder="Name, phone, IC, plate, no." value="' + esc(bkSearch) + '" autocomplete="off" enterkeyhint="search">' +
@@ -120,6 +121,7 @@ function bkMaybeOpen(enter) {
 function bkDraw(f) {
   var base = bkBase();
   var chipsNow = BK_EXTRA[f] ? [[f, BK_EXTRA[f]]].concat(BK_CHIPS) : BK_CHIPS;
+  if (!$('#bkchips')) return; /* the screen was left before it finished drawing */
   $('#bkchips').innerHTML = chipsNow.map(function (l) {
     var n = base.filter(BK_TESTS[l[0]]).length;
     return '<a class="fchip ' + (f === l[0] ? 'on' : '') + '" href="#bookings/' + l[0] + '" onclick="bkGo(event,\'' + l[0] + '\')">' + l[1] + ' <span class="n">' + n + '</span></a>';
@@ -146,7 +148,6 @@ function bkList(list, f, base) {
   }
   var out = '', last = '', max = bkMax[f] || BK_PAGE;
   list.slice(0, max).forEach(function (b) {
-    if (f === 'upcoming') { var d = dayWord(b.start); if (d !== last) { out += '<div class="sec bk-day"><h2>' + d + '</h2></div>'; last = d; } }
     out += bkCard(b);
   });
   if (list.length > max) out += '<button type="button" class="btn ghost bk-more" id="bkmore">Show ' + Math.min(BK_PAGE, list.length - max) + ' more <span class="muted">(' + (list.length - max) + ' left)</span></button>';
@@ -203,7 +204,7 @@ function bkFilterSheet() {
         BKF = { bs: $$('#fbs .on', sh).map(function (x) { return x.dataset.v; }), ps: $$('#fps .on', sh).map(function (x) { return x.dataset.v; }), car: d.car, from: f, to: t };
         closeSheet();
         /* the chip left out every match (Completed under Upcoming): move to a chip that has them */
-        var cur = route().name === 'bookings' && BK_TESTS[route().a] ? route().a : 'upcoming', base = bkBase();
+        var cur = route().name === 'bookings' && BK_TESTS[route().a] ? route().a : 'all', base = bkBase();
         if (base.length && !base.filter(BK_TESTS[cur]).length) { var to = bkChipWith(base, cur); if (to) { setTimeout(function () { history.replaceState(history.state, '', location.pathname + location.search + '#bookings/' + to[0]); render(false); say('Showing them under ' + to[1]); }, 60); return; } }
         render(false, true);
       };
@@ -466,16 +467,17 @@ VIEWS.booking = function (r) {
     '<button class="act" onclick="Share.wa(\'' + esc(cu.phone) + '\', \'\')">' + I('wa') + 'WhatsApp</button>' +
     (canEdit ? '<button class="act" onclick="editBk(\'' + b.id + '\')">' + I('edit') + (st === 'Car Returned' ? 'Note' : 'Change') + '</button>' : '<button class="act" onclick="document.getElementById(\'bkdocs\').scrollIntoView({behavior:\'smooth\'})">' + I('file') + 'Papers</button>') +
     '<button class="act" onclick="Docs.open(\'' + b.id + '\')">' + I('receipt') + 'Invoice</button></div>' +
-    '<div class="sec"><h2>Money</h2>' + dueTag + '</div>' + bkMoneyCard(b, p) + partsChips(b) + moneyBtns + bkDepositChip(b) +
+    '<div class="sec"><h2>Money</h2>' + dueTag + '</div>' + bkMoneyCard(b, p) + moneyBtns + bkDepositChip(b) +
     (pays.length && seeAmt ? '<div class="sec"><h2>Payments</h2><span class="small muted">Tap one to see, edit or void it</span></div><div class="list">' + pays.map(function (x) {
       return '<button class="card2' + (x.voided ? ' muted' : '') + '" onclick="Pay.open(\'' + b.id + '\',{voidId:\'' + x.id + '\'})"><div class="c2-main"><div class="c2-t1">' + esc((x.items || []).map(function (i) { return i.kind; }).join(', ')) + (x.voided ? ' · voided' : x.editedAt ? ' · edited' : '') + '</div><div class="c2-t2">' + dShort(x.at) + ', ' + hm(x.at) + ' · ' + esc(methodText(x.method)) + (x.cashTo ? ' to ' + esc(firstName(who(x.cashTo))) : '') + '</div></div><div class="c2-end money"' + (x.voided ? ' style="text-decoration:line-through"' : '') + '>' + rm(payTotal(x)) + '</div></button>';
     }).join('') + '</div>' : '') +
     '<div class="sec"><h2>Customer</h2></div>' + bkCustCard(b, cu) +
     '<div class="sec" id="bkdocs"><h2>Documents</h2><span class="small ' + (b.submitted ? 'tone-green-text' : 'muted') + '">' + (b.submitted ? 'Form signed on ' + dShort(b.submittedAt || b.created) : 'Form not signed yet') + '</span></div><div class="list">' +
     bkDocRow(b, 'pdf', cu) + '</div>' +
-    '<div class="sec"><h2>Links</h2></div><div class="list">' +
-    bkDocRow(b, 'form', cu) + bkDocRow(b, 'agent', cu) + bkDocRow(b, 'customer', cu) + '</div>' +
-    '<div class="sec"><h2>Inspection</h2></div>' + bkInspection(b) +
+    /* links and inspection folded closed, so the booking page is shorter (open with one tap) */
+    '<details class="bk-fold"><summary><h2>Links</h2><span class="small muted">Booking form, agent and customer links</span>' + I('down') + '</summary><div class="list">' +
+    bkDocRow(b, 'form', cu) + bkDocRow(b, 'agent', cu) + bkDocRow(b, 'customer', cu) + '</div></details>' +
+    '<details class="bk-fold"><summary><h2>Inspection</h2><span class="small muted">' + (b.inspection && b.inspection.agent ? 'Agent check done' : 'Not done yet') + '</span>' + I('down') + '</summary>' + bkInspection(b) + '</details>' +
     (window.Summons && Summons.forBooking ? Summons.forBooking(b.id) || '' : '') +
     '<div class="sec"><h2>Staff</h2></div>' + bkStaff(b) +
     (b.note ? '<div class="sec"><h2>Note</h2></div><div class="card bk-note">' + esc(b.note) + '</div>' : '') +

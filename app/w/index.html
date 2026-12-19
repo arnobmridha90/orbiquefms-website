@@ -4906,6 +4906,86 @@ button.dsh-legi:hover{background:var(--hover)}
   body:has(.exp-fab) #ui-toasts{bottom:calc(20px + env(safe-area-inset-bottom) + 56px + 12px)}
 }
 
+/* ---- sidebar.css ---- */
+/* ---------- Sidebar (Arnob 19 Dec 2026, from the "Sidebar V11" reel): a floating rounded bar in the company's own colour
+   (its brand colour at the top fading to near-black), glassy rounded items, the open page as a white tab joined to a
+   white strip on the right edge, search and the signed-in person inside the bar. Folded: a slim column of round icons
+   that grow under the pointer, with the name as a tooltip. Colours come from each company's brand (--primary). ---------- */
+.d-shell,.d-shell.rail{background:none}
+.d-nav{
+  --nv-ink:rgb(255 255 255 / .92); --nv-dim:rgb(255 255 255 / .58); --nv-glass:rgb(255 255 255 / .08); --nv-line:rgb(255 255 255 / .10);
+  position:sticky;top:calc(var(--sx-h) + 12px);align-self:flex-start;margin:12px 0 12px 12px;height:calc(100vh - var(--sx-h) - 24px);width:268px;
+  border-radius:28px;overflow:hidden;color:var(--nv-ink);
+  background:
+    radial-gradient(120% 40% at 30% 0%, rgb(255 255 255 / .18), transparent 60%),
+    linear-gradient(180deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 62%, #160d14) 38%, color-mix(in srgb, var(--primary) 18%, #120c12) 72%, #100b10 100%);
+  box-shadow:0 24px 50px -18px rgb(var(--primary-rgb) / .55), 0 8px 20px -10px rgb(0 0 0 / .45), inset 0 1px 0 rgb(255 255 255 / .18);
+  display:flex;flex-direction:column;transition:width .28s cubic-bezier(.2,.8,.2,1)
+}
+/* the white strip the open page joins */
+.d-nav::after{content:'';position:absolute;top:10px;bottom:10px;right:0;width:12px;border-radius:12px 0 0 12px;background:rgb(255 255 255 / .96);pointer-events:none;opacity:.98}
+.d-nav-head{padding:16px 22px 8px 16px;min-height:66px}
+.d-logo .mk{width:40px;height:40px;border-radius:50%;background:rgb(255 255 255 / .16);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .22)}
+.d-logo .mk svg,.d-logo .mk img{width:30px;height:30px}
+.d-logo .wm b,:root[data-theme="dark"] .d-logo .wm b{color:#fff;text-transform:none;font-size:16px;letter-spacing:0}
+.d-logo .wm small{color:var(--nv-dim);letter-spacing:.04em;font-size:11.5px;font-weight:600;text-transform:none}
+.d-pin,.d-navx{color:#fff;background:rgb(255 255 255 / .14);width:30px;height:30px}
+.d-pin:hover,.d-navx:hover{background:rgb(255 255 255 / .26)}
+.d-nsearch{display:flex;align-items:center;gap:8px;margin:4px 24px 6px 14px;height:40px;padding:0 10px 0 12px;border-radius:14px;border:1px solid var(--nv-line);background:var(--nv-glass);color:var(--nv-dim);font-size:14px;text-align:left;white-space:nowrap;overflow:hidden}
+.d-nsearch i{font-size:18px;flex:none}
+.d-nsearch kbd{margin-left:auto;font:600 11px/1 ui-monospace,Menlo,monospace;padding:4px 6px;border-radius:6px;background:rgb(255 255 255 / .14);color:#fff}
+.d-nsearch:hover{background:rgb(255 255 255 / .14);color:#fff}
+.d-menu{padding:2px 12px 14px 14px;scrollbar-width:none}
+.d-menu::-webkit-scrollbar{display:none}
+.d-sec{color:var(--nv-dim);font-size:11.5px;font-weight:700;letter-spacing:.08em;padding:16px 10px 4px}
+.d-item{color:var(--nv-ink);border-radius:14px;margin-top:6px;min-height:42px;padding:8px 12px;background:var(--nv-glass);border:1px solid var(--nv-line);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .18s,transform .18s,border-radius .18s,margin .18s;font-size:14.5px}
+.d-item i{font-size:20px;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.d-item:hover{background:rgb(255 255 255 / .16);color:#fff}
+/* the open page: a white tab joined to the strip on the right */
+.d-item[aria-current="page"],.d-item[data-cur="1"]{background:#fff;color:color-mix(in srgb, var(--primary) 70%, #111);border-color:#fff;box-shadow:none;border-radius:14px 0 0 14px;margin-right:-12px;width:calc(100% + 12px);font-weight:700}
+.d-item[aria-current="page"] i{color:var(--primary)}
+.d-sub.open > .d-item{background:rgb(255 255 255 / .14)}
+.d-subs{margin:2px 0 4px 18px;border-left:1px solid var(--nv-line);padding-left:6px}
+.d-child{background:transparent;border-color:transparent;min-height:36px;font-size:13.5px;color:var(--nv-dim)}
+.d-child:hover{color:#fff}
+.d-child .d-bullet{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.7;flex:none}
+.d-child[aria-current="page"]{border-radius:12px 0 0 12px}
+.d-nuser{display:flex;align-items:center;gap:10px;margin:6px 24px 14px 14px;padding:8px 10px;border-radius:16px;border:1px solid var(--nv-line);background:rgb(0 0 0 / .22);color:#fff;text-align:left;white-space:nowrap;overflow:hidden;min-height:52px}
+.d-nuser:hover{background:rgb(255 255 255 / .1)}
+.d-nuser .lbl{display:flex;flex-direction:column;min-width:0;flex:1}
+.d-nuser b{font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.d-nuser small{font-size:12px;color:var(--nv-dim);overflow:hidden;text-overflow:ellipsis}
+.d-nuser > i{font-size:18px;color:var(--nv-dim)}
+.d-nav-av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:linear-gradient(135deg, color-mix(in srgb, var(--primary) 60%, #ffb36b), color-mix(in srgb, var(--primary) 40%, #ff6b8a));box-shadow:0 0 0 2px rgb(255 255 255 / .25);position:relative}
+.d-nav-av::after{content:'';position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:var(--success);box-shadow:0 0 0 2px #1a1016}
+/* the top bar no longer needs its own search on a wide screen: it is in the menu */
+@media (min-width:1200px){.d-top .d-search{visibility:hidden}}
+
+/* ---------- folded: a slim column of round icons that grow under the pointer ---------- */
+.d-shell.rail .d-nav,.d-shell.rail .d-nav:hover{width:78px;box-shadow:0 24px 50px -18px rgb(var(--primary-rgb) / .55), 0 8px 20px -10px rgb(0 0 0 / .45), inset 0 1px 0 rgb(255 255 255 / .18)}
+.d-shell.rail .d-nav .wm,.d-shell.rail .d-nav .lbl,.d-shell.rail .d-nav .chev,.d-shell.rail .d-nav .d-subs,.d-shell.rail .d-nav::after{display:none}
+.d-shell.rail .d-nav .d-pin{display:grid;margin:0 auto}
+.d-shell.rail .d-nav-head,.d-shell.rail .d-nav:not(:hover) .d-nav-head{flex-direction:column;justify-content:center;padding:14px 0 6px;gap:8px}
+.d-shell.rail .d-nav .d-sec,.d-shell.rail .d-nav:not(:hover) .d-sec{height:1px;padding:0;margin:10px 18px;background:var(--nv-line);font-size:0}
+.d-shell.rail .d-nsearch,.d-shell.rail .d-nuser{justify-content:center;margin:6px auto;width:46px;height:46px;padding:0;border-radius:50%}
+.d-shell.rail .d-nuser{background:transparent;border:0}
+.d-shell.rail .d-menu{padding:2px 0 10px;display:flex;flex-direction:column;align-items:center}
+.d-shell.rail .d-item,.d-shell.rail .d-nav:not(:hover) .d-item{width:46px;height:46px;min-height:46px;padding:0;justify-content:center;border-radius:50%;margin:5px auto 0}
+.d-shell.rail .d-item[aria-current="page"]{margin-right:auto;width:46px;border-radius:50%;box-shadow:0 0 0 4px rgb(255 255 255 / .16)}
+.d-shell.rail .d-item:hover{transform:scale(1.16)}
+.d-shell.rail .d-item:hover i{transform:scale(1.12)}
+.d-shell.rail .d-item:has(+ .d-item:hover),.d-shell.rail .d-item:hover + .d-item{transform:scale(1.07)}
+/* the name next to a folded icon: the browser tooltip (title) */
+
+/* ---------- phones and tablets: the same bar slides in from the left ---------- */
+@media (max-width:1199px){
+  .d-nav{position:fixed;left:0;top:calc(var(--sx-h) + 8px);margin:0 0 0 8px;height:calc(100vh - var(--sx-h) - 16px);width:280px!important;transform:translateX(-110%)}
+  .d-shell.open .d-nav{transform:none}
+  .d-shell.rail .d-nav .wm,.d-shell.rail .d-nav .lbl{display:initial}
+}
+@media (max-width:760px){.d-nav{top:8px!important;height:calc(100vh - 16px)!important}}
+@media (prefers-reduced-motion:reduce){.d-item,.d-item i,.d-nav{transition:none}.d-shell.rail .d-item:hover,.d-shell.rail .d-item:hover i{transform:none}}
+
 .tabler-activity{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 12h4l3 8l4-16l3 8h4'/%3E%3C/svg%3E");}
 .tabler-adjustments{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M4 10a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-6v4m0 4v8m4-4a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-12v10m0 4v2m4-13a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-3v1m0 4v11'/%3E%3C/svg%3E");}
 .tabler-adjustments-horizontal{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M12 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 6h8m4 0h4M6 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0m-2 0h2m4 0h10m-5 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 18h11m4 0h1'/%3E%3C/svg%3E");}
@@ -11115,7 +11195,11 @@ function dashShell() {
   return '<div class="d-shell' + (S.rail ? ' rail' : '') + (S.nav ? ' open' : '') + (S.wide === false ? ' boxed' : '') + '"' + (S.lang === 'ar' ? ' dir="rtl"' : '') + ' lang="' + S.lang + '">' +
     '<aside class="d-nav" aria-label="Menu"><div class="d-nav-head"><button type="button" class="d-logo" data-a="nav" data-v="dashboard" style="border:0;background:none;padding:0" aria-label="' + esc(b.name) + ' dashboard">' + mark(b) + '<span class="wm"><b>' + esc(b.short) + '</b><small>' + esc(b.sub || '') + '</small></span></button>' +
     '<button type="button" class="d-pin" data-a="rail" title="' + (S.rail ? 'Keep the menu open' : 'Fold the menu to icons') + '" aria-label="' + (S.rail ? 'Keep the menu open' : 'Fold the menu to icons') + '" aria-pressed="' + !S.rail + '">' + i(S.rail ? 'circle' : 'circle-dot') + '</button><button type="button" class="ib sm d-navx" data-a="burger" aria-label="Close the menu">' + i('x') + '</button></div>' +
-    '<nav class="d-menu">' + nav + '</nav></aside><div class="d-scrim"></div>' +
+    /* search inside the menu, then the menu, then who is signed in (sidebar design Arnob picked, 19 Dec 2026; style in sidebar.css) */
+    '<button type="button" class="d-nsearch" data-a="palette" aria-label="Search (Ctrl K)" title="Search">' + i('search') + '<span class="lbl">' + esc(T('Search')) + '</span><kbd class="lbl">' + (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K') + '</kbd></button>' +
+    '<nav class="d-menu">' + nav + '</nav>' +
+    '<button type="button" class="d-nuser" data-a="usermenu" aria-haspopup="menu" title="' + esc(u ? u.name : b.owner) + '"><span class="d-nav-av">' + initials(u ? u.name : b.owner) + '</span><span class="lbl"><b>' + esc(u ? u.name : b.owner) + '</b><small>' + esc(u && (u.roleName || u.role) ? String(u.roleName || u.role).replace(/^role-/, '').replace(/[-_]/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }) : b.name) + '</small></span>' + i('dots', 'lbl') + '</button>' +
+    '</aside><div class="d-scrim"></div>' +
     '<div class="d-body"><header class="d-top"><div class="d-bar">' +
     '<button type="button" class="ib d-burger" data-a="burger" aria-label="Open the menu">' + i('menu-2') + '</button>' +
     '<div class="d-search"><button type="button" data-a="palette" aria-label="Search (Ctrl K)">' + i('search') + '<span>' + esc(T('Search')) + '</span><kbd>' + (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K') + '</kbd></button></div>' +
@@ -13450,7 +13534,8 @@ function bkLinkCopy(x, kind) {
   var label = { '': 'Booking form link copied', pdf: 'Agreement link copied', agent: 'Agent inspection link copied', customer: 'Customer inspection link copied' }[kind || ''];
   UI.copy(siteLink(x, kind || ''), { label: label });
 }
-var BK_STEPS = [['car', 'Car and dates'], ['user', 'Customer'], ['calculator', 'Rental and cost'], ['map-pin', 'Delivery and pick-up'], ['list-check', 'Summary']];
+/* Arnob 19 Dec 2026: date, time and free cars first and together; pick-up and drop-off last; the same order as the phone */
+var BK_STEPS = [['car', 'Dates and car'], ['user', 'Customer'], ['calculator', 'Price'], ['map-pin', 'Pick-up and drop-off'], ['list-check', 'Check']];
 function bkStepsHtml(n) {
   return '<ol class="bkx-steps" aria-label="New booking pages">' + BK_STEPS.map(function (s, k) { var m = k + 1; return '<li class="' + (m === n ? 'on' : m < n ? 'done' : '') + '"><button type="button" data-bkx-step="' + m + '"' + (m === n ? ' aria-current="step"' : '') + '><span class="bkx-stn">' + (m < n ? i('check') : m) + '</span><span class="bkx-stl">' + s[1] + '</span></button></li>'; }).join('') + '</ol>';
 }
@@ -13965,10 +14050,12 @@ function bkOpenBooking(code, prefill) {
     if (p && can('customer_notes.view')) hCust += '<section class="bkx-sec" id="bkx-notes"></section>';
     if (x && can('customers.check_ic')) hCust += sect('Check IC', 'id-badge-2', '<div id="bkx-ic"></div>', { coll: true, shut: true });
     /* 2. car and dates */
-    var hCar = sect('Car and dates', 'car', '<div class="bkx-g"><div class="full" id="bkx-carpick"></div><div class="full" id="bkx-carnote" hidden></div>' +
+    /* the dates come first: the car list then shows which cars are free on them */
+    var hCar = sect(isNew ? 'Date, time and car' : 'Car and dates', 'car', '<div class="bkx-g">' +
       UI.dateTimeField({ key: 'start', label: 'Rental start', value: v.start, required: true, style: 'grid-column:span 2', disabled: ro }) +
       UI.dateTimeField({ key: 'end', label: 'Rental end', value: v.end, required: true, style: 'grid-column:span 2', chips: false, disabled: ro }) +
       (ro ? '' : '<div class="full bkx-lens" role="group" aria-label="Rental length"><span class="b2">Length</span>' + BK_LENS.map(function (l) { return '<button type="button" class="ui-fchip" data-bkx-len="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '<span class="bkx-durtx" id="bkx-durtx"></span></div>') +
+      '<div class="full" id="bkx-carpick"></div><div class="full" id="bkx-carnote" hidden></div>' +
       '<div class="full" id="bkx-alerts"></div></div>', { id: 'bkx-s-car' });
     /* 3. prices and cover */
     var hPrice = seeAmt ? sect('Prices and cover', 'calculator', '<div class="bkx-g">' + (!amt && !ro ? '<div class="full">' + UI.alert('You can add bookings, but setting the prices needs the "Edit amounts" access. The prices come from the car.', 'pri') + '</div>' : '') +
@@ -13978,15 +14065,17 @@ function bkOpenBooking(code, prefill) {
       '<div class="full bkx-calc" id="bkx-calc"></div></div>', { id: 'bkx-s-price' })
       : '<p class="b2 bkx-hidamt">Prices are hidden for you. Paid and due show under Status.</p>';
     /* 4. pick-up and return */
-    var hHand = sect('Pick-up and return', 'map-pin', '<div class="bkx-g">' + UI.select({ key: 'startOpt', label: 'Start of rental', options: bkHandoverOpts('start', v.startOpt), value: v.startOpt, style: 'grid-column:span 2' }) + UI.select({ key: 'endOpt', label: 'End of rental', options: bkHandoverOpts('end', v.endOpt), value: v.endOpt, style: 'grid-column:span 2' }) +
+    var hHand = sect(isNew ? 'Pick-up and drop-off' : 'Pick-up and return', 'map-pin', '<div class="bkx-g">' + UI.select({ key: 'startOpt', label: 'Start of rental', options: bkHandoverOpts('start', v.startOpt), value: v.startOpt, style: 'grid-column:span 2' }) + UI.select({ key: 'endOpt', label: 'End of rental', options: bkHandoverOpts('end', v.endOpt), value: v.endOpt, style: 'grid-column:span 2' }) +
       (seeAmt ? money('deliv', 'Delivery charge') + money('ret', 'Return charge') + '<p class="b2 bkx-feehint" style="grid-column:span 2">Picking a place fills its delivery or return charge from Settings.</p>' : '') +
       UI.input({ key: 'delNote', label: 'Delivery / pick-up note', value: v.delNote, style: 'grid-column:span 2', placeholder: 'For example: hotel lobby, call on arrival' }) + UI.input({ key: 'retNote', label: 'Return / drop-off note', value: v.retNote, style: 'grid-column:span 2' }) + '</div>' +
       (x ? '<div id="bkx-fees"></div>' : ''), { id: 'bkx-s-hand' });
     if (x) { var sm = d.summons.filter(function (z) { return z.booking === x.code; }); if (sm.length && can('summons.view')) hHand += sect('Summons on this booking (' + sm.length + ')', 'gavel', '<div class="bkx-sum">' + sm.map(function (z) { return '<button type="button" class="bkx-sumr" data-bkx-sum="' + z.id + '"><span class="grow"><b>' + esc(z.authority) + ' ' + esc(z.notice) + '</b><small>' + esc(z.offence) + ' · ' + UI.fmt.dateTime(z.at) + '</small></span>' + UI.money(z.fine) + UI.status('summons', z.status, null, { sm: true }) + '</button>'; }).join('') + '</div>'); }
     /* 5. payment and status */
     var locked = !canPickRefunded({ end: v.end, pay: x ? x.pay : '' });
-    var hPay = sect('Payment method and status', 'credit-card', '<div class="bkx-g3">' + UI.select({ key: 'method', label: 'Payment Method', required: true, options: LISTS.bookingMethods || LISTS.methods, value: v.method }) +
-      bkLockRefunded(UI.select({ key: 'pay', label: 'Payment Status', options: bkPayOptions(locked), value: v.pay, disabled: !chSt }), locked) + UI.select({ key: 'status', label: 'Booking Status', options: LISTS.bookingStatus, value: v.status, disabled: !chSt }) + '</div><p class="b2 bkx-rule" id="bkx-rule"></p>' + (chSt ? '' : '<p class="b2">Changing a status needs the "Change status" access.</p>'), { id: 'bkx-s-pay' });
+    /* a new booking takes no payment method or payment status: money counts once a payment is recorded (offered after saving) */
+    var hidN = isNew ? function (h) { return '<div hidden>' + h + '</div>'; } : function (h) { return h; };
+    var hPay = sect(isNew ? 'Status' : 'Payment method and status', 'credit-card', '<div class="bkx-g3">' + hidN(UI.select({ key: 'method', label: 'Payment Method', required: true, options: LISTS.bookingMethods || LISTS.methods, value: v.method })) +
+      hidN(bkLockRefunded(UI.select({ key: 'pay', label: 'Payment Status', options: bkPayOptions(locked), value: v.pay, disabled: !chSt }), locked)) + UI.select({ key: 'status', label: 'Booking Status', options: LISTS.bookingStatus, value: v.status, disabled: !chSt }) + '</div><p class="b2 bkx-rule" id="bkx-rule"></p>' + (chSt ? '' : '<p class="b2">Changing a status needs the "Change status" access.</p>'), { id: 'bkx-s-pay' });
     /* 6. admin */
     hPay += sect('Admin', 'signature', '<div class="bkx-g3"><div class="bkx-sigsel">' + UI.select({ key: 'signature', label: 'Authority Signature', options: [['', 'No signature']].concat(d.signatures.map(function (s) { return [s.id, s.name]; })), value: v.signature, disabled: !can('signatures.use_on_booking') }) + '<span class="bkx-sigimg"></span></div>' +
       UI.switch({ key: 'filledByAdmin', label: 'Filled by Admin', help: 'Staff typed the customer details', checked: v.filledByAdmin }) + UI.switch({ key: 'submitted', label: 'Is Submitted', help: 'The customer signed the booking form', checked: v.submitted }) + '</div>', { id: 'bkx-s-admin' });
@@ -14005,7 +14094,7 @@ function bkOpenBooking(code, prefill) {
     var hAgent = isNew && !ro ? sect('Agent', 'user-check', '<p class="b2">Who hands over and collects the car. They get a pick-up and a return task, and a notification.</p><div id="bkx-agents"></div>', { id: 'bkx-s-agent' }) : '';
     /* 8. history: who changed what (app/m/js/bkhist.js), loaded after the booking opens */
     var hHist = x && window.BkHist ? sect('History', 'history', '<p class="b2">Who changed what on this booking, newest first: staff, the customer on the booking link and the sync.</p><div id="bkx-hist"></div>', { coll: true, shut: false, id: 'bkx-s-hist' }) : '';
-    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hId + hCust + hChk + hFiles) + pg(3, hPrice + hAgent + hPay) + pg(4, hHand) + pg(5, '<div id="bkx-summary"></div>') : hCar + hPrice + hHand + hCust + hPay + hFiles + hHist;
+    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hCust + hId + hChk + hFiles) + pg(3, hPrice) + pg(4, hHand + hAgent) + pg(5, '<div id="bkx-summary"></div>' + hPay) : hCar + hPrice + hHand + hCust + hPay + hFiles + hHist;
     return h + '</div>';
   }
   /* handover fees recorded on this booking (from expenses): who recorded which fee */
@@ -14056,7 +14145,7 @@ function bkOpenBooking(code, prefill) {
   var dr = UI.drawer({
     /* on a phone the code alone, so it never breaks across two lines beside the header buttons (the subtitle names the customer and car) */
     title: isNew ? (pre ? 'New Booking for ' + pre.name : 'New Booking') : (window.matchMedia('(max-width:760px)').matches ? '' : ro ? 'Booking ' : 'Edit Booking ') + x.code,
-    subtitle: isNew ? 'Check the car is free, then the customer, the cost, delivery and a last look.' : x.cust.name + ' · ' + x.car.plate + ' · ' + carName(x.car), width: isNew ? 900 : 1180, data: { key: key },
+    subtitle: isNew ? 'Dates and a free car, then the customer, the price, pick-up and drop-off, and a last look.' : x.cust.name + ' · ' + x.car.plate + ' · ' + carName(x.car), width: isNew ? 900 : 1180, data: { key: key },
     actions: x ? UI.iconBtn('copy', 'Copy the booking form link', { attrs: { 'data-bs': 'copy' } }) + (can('bookings.view_documents') ? UI.iconBtn('file-type-pdf', 'Agreement PDF', { attrs: { 'data-bs': 'pdf' } }) : '') + (can('bookings.delete') ? UI.iconBtn('trash', 'Delete this booking', { attrs: { 'data-bs': 'del' } }) : '') : '',
     body: function (el, ctl) {
       dr = ctl;
@@ -14122,10 +14211,10 @@ function bkOpenBooking(code, prefill) {
     var opt = function (k) { var o = handoverOptions(k === 'startOpt' ? 'start' : 'end').filter(function (z) { return z.value === f[k]; })[0]; return o ? o.label.replace(/ \(RM.*$/, '') : 'Not chosen'; };
     var nd = Object.keys(docs).filter(function (k) { return docs[k]; }).length, money = function (n) { return '<span class="num">' + UI.fmt.money(n || 0) + '</span>'; };
     var ag = agents.map(function (a) { var e = byId(D().employees, a) || byId(D().users, a); return e ? e.name : a; });
-    box.innerHTML = card(1, 'Car and dates', row('Car', car ? esc(car.plate + ' · ' + carModel(car)) : '<span class="ui-err">No car yet</span>') + row('Pick-up', r.s ? UI.fmt.dateTime(r.s) : '') + row('Return', r.e ? UI.fmt.dateTime(r.e) : '')) +
+    box.innerHTML = card(1, 'Date, time and car', row('Car', car ? esc(car.plate + ' · ' + carModel(car)) : '<span class="ui-err">No car yet</span>') + row('Pick-up', r.s ? UI.fmt.dateTime(r.s) : '') + row('Return', r.e ? UI.fmt.dateTime(r.e) : '')) +
       card(2, 'Customer', row('Name', esc(f.name || '')) + row('Phone', esc(f.phone || '')) + row('IC / Passport', esc(f.ic || '')) + row('Nationality', esc(f.nat || '')) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + UI.fmt.date(UI.parseDate(f.licenceExp)) : ''].filter(Boolean).join(', '))) + row('Papers', nd ? plural(nd, 'file') : 'None yet')) +
-      card(3, 'Rental and cost', (seeAmt ? row('Rent', money(c.rent)) + row('Damage cover', money(c.cover)) + (+f.disc ? row('Discount', '-' + money(+f.disc)) : '') + row('Deposit', money(+f.dep)) : '') + row('Agent', ag.length ? esc(ag.join(', ')) : 'Auto-assign') + row('Payment', esc([f.method, f.status, f.pay].filter(Boolean).join(' · ')))) +
-      card(4, 'Delivery and pick-up', row('Pick-up', esc(opt('startOpt')) + (f.delNote ? '<small>' + esc(f.delNote) + '</small>' : '')) + row('Return', esc(opt('endOpt')) + (f.retNote ? '<small>' + esc(f.retNote) + '</small>' : '')) + (seeAmt && (+f.deliv || +f.ret) ? row('Charges', money((+f.deliv || 0) + (+f.ret || 0))) : '')) +
+      card(3, 'Price', (seeAmt ? row('Rent', money(c.rent)) + row('Damage cover', money(c.cover)) + (+f.disc ? row('Discount', '-' + money(+f.disc)) : '') + row('Deposit', money(+f.dep)) : '')) +
+      card(4, 'Pick-up and drop-off', row('Agent', ag.length ? esc(ag.join(', ')) : 'Auto-assign') + row('Pick-up', esc(opt('startOpt')) + (f.delNote ? '<small>' + esc(f.delNote) + '</small>' : '')) + row('Return', esc(opt('endOpt')) + (f.retNote ? '<small>' + esc(f.retNote) + '</small>' : '')) + (seeAmt && (+f.deliv || +f.ret) ? row('Delivery and return fees', money((+f.deliv || 0) + (+f.ret || 0))) : '')) +
       (seeAmt && c.payable != null ? '<section class="bkx-sec bkx-sumtot"><div class="bkx-sec-b bkx-sr"><span>Total payable</span><b>' + money(c.payable) + '</b></div></section>' : '');
   }
   /* page 2: a photo placed in the frame, read in the browser, fills the customer */
@@ -19223,7 +19312,11 @@ function invCardFee() { var f = invCo().cardFee || {}; return { local: f.localPc
 function invFeeText(pct) { return pct + '% + ' + UI.fmt.money(invCardFee().fixed); }
 function invAfterCharge(a, pct) { var f = invCardFee(); return Math.max(0, invR2(a - a * (pct == null ? f.local : pct) / 100 - f.fixed)); }
 function invItemsState(x) {
-  var first = !x || !x.pay || x.pay === 'Deposit due' ? 'Security deposit' : 'Rental payment', it = {};
+  /* tick what is still owed (deposit first while it is due); a fully paid booking opens with nothing ticked (19 Dec 2026:
+     it opened with Rental at RM 0.00) */
+  var pref = !x || !x.pay || x.pay === 'Deposit due' ? ['Security deposit', 'Rental payment'] : ['Rental payment', 'Security deposit'];
+  var owed = x ? pref.concat(['Delivery charge', 'Return charge', 'Damage coverage']).filter(function (k) { return Number(invItemSuggest(x, k, [k])) > 0.004; }) : pref;
+  var first = owed.length ? owed[0] : null, it = {};
   INV_KINDS.forEach(function (k) { it[k] = { on: k === first, amount: '', touched: false }; });
   invItemsRefresh(it, x);
   return it;
@@ -27205,6 +27298,7 @@ if (!window.FMS_REAL) fmsMain();
     /* the customer's booking-form link and the agent's handover link: made once with the booking and never changed after,
        so a link already sent keeps working whatever is changed later (the page shows the latest details on refresh) */
     function linkId(n) { var a = new Uint8Array(n), c = 'abcdefghijkmnopqrstuvwxyz23456789', o = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) o += c[a[i] % c.length]; return o; }
+    var netT = null; window.addEventListener('online', function () { setTimeout(flush, 500); });
     function flush() {
       timer = null;
       if (busy) { again = true; return; }
@@ -27302,7 +27396,13 @@ if (!window.FMS_REAL) fmsMain();
       /* customers first, so a new booking's customer is there before it */
       ups.sort(function (a, b) { return (a.coll === 'customers' ? 0 : 1) - (b.coll === 'customers' ? 0 : 1); });
       ups.reduce(function (pr, u) { return pr.then(function () { return save(u); }); }, Promise.resolve())
-        .catch(function (e) { console.error('FMS save', e); toast('err', 'Could not save to the server (' + (e.message || e) + '). It will try again on your next change.', 'bad'); })
+        .catch(function (e) {
+          console.error('FMS save', e);
+          /* no connection: keep the change on this screen and try again by itself (every 10 s, and when back online) */
+          var net = navigator.onLine === false || /failed to fetch|networkerror|load failed|timed? ?out|aborted|fetch failed/i.test(String(e && (e.message || e)));
+          toast('err', net ? 'No connection. Your change is kept on this screen and will be sent by itself when the connection is back. Do not close this tab.' : 'Could not save to the server (' + (e.message || e) + '). It will try again on your next change.', 'bad');
+          if (net) { clearTimeout(netT); netT = setTimeout(flush, 10000); }
+        })
         .then(function () { busy = false; if (again) { again = false; flush(); } });
     }
     function save(u) {
@@ -27338,6 +27438,7 @@ if (!window.FMS_REAL) fmsMain();
         });
       }).then(function (res) {
         if (res.error && u.coll === 'bookings' && res.error.code === '23505') { r.isNew = true; return save(u); }
+        if (res.error && (navigator.onLine === false || /failed to fetch|networkerror|load failed|timed? ?out|aborted|fetch failed/i.test(String(res.error.message || '')))) throw new Error('Failed to fetch');
         if (res.error) {
           var denied = res.error.code === '42501' || /row-level security|permission/i.test(res.error.message || '');
           u.login = false;
