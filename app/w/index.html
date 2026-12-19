@@ -13041,6 +13041,48 @@ if (typeof module !== 'undefined') module.exports = BillDoc;
   };
 })(window);
 
+/* ---- ../../app/m/js/recpatch.js ---- */
+/* RecPatch: save only what this phone or computer changed, never its whole copy of a record.
+   A copy can be old (the app was open for hours and missed live updates). Saving it whole put back what the record
+   looked like hours before (VEN-00745, 19 Dec 2026: a payment recorded on an old copy un-signed the booking).
+   RecPatch.diff(base, next) compares the copy as it was last read or saved (base) with the copy now (next) and returns
+   only the changes; the database function fms_patch_records (migration 0014) applies them to the record as it is now:
+     set:    {key: value}            keys whose value changed
+     unset:  [key]                   keys removed here
+     items:  {key: {up: [], del: []}} lists of things with an id (payments, photos...): only the items changed here
+     append: {key: [lines]}          lists without ids that only grew here (the booking log): only the new lines
+   null when nothing changed. */
+(function (w) {
+  'use strict';
+  function stable(v) {
+    if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+    if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+    return '{' + Object.keys(v).filter(function (k) { return v[k] !== undefined; }).sort().map(function (k) { return JSON.stringify(k) + ':' + stable(v[k]); }).join(',') + '}';
+  }
+  function idList(a) { return Array.isArray(a) && a.every(function (x) { return x && typeof x === 'object' && !Array.isArray(x) && typeof x.id === 'string' && x.id; }); }
+  function diff(base, next) {
+    base = base || {}; next = next || {};
+    var p = { set: {}, unset: [], items: {}, append: {} }, any = false;
+    Object.keys(base).forEach(function (k) { if (!(k in next) || next[k] === undefined) { p.unset.push(k); any = true; } });
+    Object.keys(next).forEach(function (k) {
+      var a = base[k], b = next[k];
+      if (b === undefined || stable(a) === stable(b)) return;
+      any = true;
+      if (Array.isArray(b) && idList(b) && (a == null || idList(a))) {
+        var was = {}; (a || []).forEach(function (x) { was[x.id] = stable(x); });
+        var now = {}, up = [];
+        b.forEach(function (x) { now[x.id] = 1; if (was[x.id] !== stable(x)) up.push(x); });
+        var del = Object.keys(was).filter(function (id) { return !now[id]; });
+        p.items[k] = { up: up, del: del };
+      } else if (Array.isArray(b) && Array.isArray(a) && b.length > a.length && a.every(function (x, i) { return stable(x) === stable(b[i]); })) {
+        p.append[k] = b.slice(a.length);
+      } else p.set[k] = b;
+    });
+    return any ? p : null;
+  }
+  w.RecPatch = { diff: diff, stable: stable };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* ---- pages/activity.js ---- */
 /* ===================================================================
    Page: Activity log (#page=activity)   Owner: builder 5
@@ -27182,8 +27224,23 @@ if (!window.FMS_REAL) fmsMain();
         var code = (B.code || 'BKG') + '-' + String(n.data).padStart(5, '0'); r.no = n.data;
         if (code !== r.code) renameBooking(u.web, r.code, code, n.data); r.code = code;
       }) : Promise.resolve();
+      /* a record already on the server gets only what this computer changed, applied to the record as it is now
+         (app/m/js/recpatch.js + fms_patch_records): a screen that missed live updates never puts back old values */
+      var base = !isNew && RAW[u.coll] && RAW[u.coll][r.id] && window.RecPatch ? RAW[u.coll][r.id] : null;
       return pre.then(function () { return uploadData(r, u.coll); }).then(function () {
-        return sb.from('records').upsert({ org_id: org.id, coll: u.coll, id: r.id, data: r, deleted: !!u.del });
+        if (!base) return sb.from('records').upsert({ org_id: org.id, coll: u.coll, id: r.id, data: r, deleted: !!u.del });
+        var p = RecPatch.diff(base, r);
+        if (!p && !u.del) return { data: [{ id: r.id, data: r }] };
+        return sb.rpc('fms_patch_records', { p_org: org.id, p_coll: u.coll, p_rows: [{ id: r.id, deleted: !!u.del, patch: p || {} }] }).then(function (res) {
+          if (res.error && (res.error.code === 'PGRST202' || res.error.code === '42883')) return sb.from('records').upsert({ org_id: org.id, coll: u.coll, id: r.id, data: r, deleted: !!u.del });
+          if (res.error) return res;
+          var d = ((res.data || [])[0] || {}).data;
+          if (d) {
+            if (r.signature === 'lazy:sig' && typeof d.signature === 'string' && d.signature.indexOf('data:') === 0) d.signature = 'lazy:sig';
+            if (JSON.stringify(d) !== JSON.stringify(r)) { r = u.rec = d; if (!pending) { pending = true; clearTimeout(rtimer); rtimer = setTimeout(refresh, 1500); } }
+          }
+          return res;
+        });
       }).then(function (res) {
         if (res.error && u.coll === 'bookings' && res.error.code === '23505') { r.isNew = true; return save(u); }
         if (res.error) {

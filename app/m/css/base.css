@@ -67,6 +67,10 @@ button.row:active, a.row:active { background: #F7F8FA; }
 .row .t2 { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
 .row .end { text-align: right; flex: none; }
 .chev { width: 16px; height: 16px; color: #C3C7CF; flex: none; }
+.bk-hist-h { width: 100%; background: none; border: 0; padding: 6px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; align-items: center; min-height: 44px; }
+.bk-hist-h > span { display: inline-flex; align-items: center; gap: 6px; }
+.bk-hist-h .chev { width: 20px; height: 20px; color: var(--muted); transition: transform .2s; }
+.bk-hist-h.open .chev { transform: rotate(180deg); }
 .empty { text-align: center; color: var(--muted); padding: 28px 16px; font-size: 14px; }
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
