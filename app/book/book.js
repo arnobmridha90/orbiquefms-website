@@ -364,7 +364,7 @@
      white (colours kept), as the original agreement shows the logo; a light logo or one on its own background stays as it is */
   function logoOnDark(im) {
     if (!im) return null;
-    var k = Math.min(1, 700 / Math.max(im.naturalWidth, im.naturalHeight)), cv = canvasOf(im.naturalWidth * k, im.naturalHeight * k), x = cv.getContext('2d');
+    var k = Math.min(1, 420 / Math.max(im.naturalWidth, im.naturalHeight)), cv = canvasOf(im.naturalWidth * k, im.naturalHeight * k), x = cv.getContext('2d');
     x.drawImage(im, 0, 0, cv.width, cv.height);
     try {
       var d = x.getImageData(0, 0, cv.width, cv.height), p = d.data, lum = 0, n = 0, clear = 0;
@@ -420,7 +420,7 @@
         var nm = String(short).toUpperCase(); while (fs > 10 && pdf.getTextWidth(nm) > maxW) { fs -= 1; pdf.setFontSize(fs); }
         pdf.text(nm, M + 4.5, 13.8, { charSpace: 0.25 });
         font(9.5, 'normal', [232, 232, 232]); pdf.text('Car rental agreement', M + 4.5, 20);
-        if (logo) { var lh = 14, lw = lh * logo.w / logo.h; if (lw > 44) { lw = 44; lh = lw * logo.h / logo.w; } pdf.addImage(logo.data, 'PNG', W - M - 4.5 - lw, 5.3 + (19 - lh) / 2, lw, lh); }
+        if (logo) { var lh = 14, lw = lh * logo.w / logo.h; if (lw > 44) { lw = 44; lh = lw * logo.h / logo.w; } pdf.addImage(logo.data, 'PNG', W - M - 4.5 - lw, 5.3 + (19 - lh) / 2, lw, lh, 'cologo', 'FAST'); }
         font(10, 'bold', INK); pdf.text('Booking ID: ' + b.code, W / 2, 30.8, { align: 'center' });
       };
       var heading = function (t, y, rule) {
@@ -525,7 +525,7 @@
       var sy = boxBottom + 16;
       if (sy + 52 > 276) { pdf.addPage(); header(); sy = 44; }
       var halfW = 81.5, lx = [M, W - M - halfW], mid = function (i) { return lx[i] + halfW / 2; };
-      var put = function (img, i) { if (!img) return false; var h = 15, w = h * img.w / img.h; if (w > halfW - 6) { w = halfW - 6; h = w * img.h / img.w; } pdf.addImage(img.data, 'PNG', mid(i) - w / 2, sy + 17 - h, w, h); return true; };
+      var put = function (img, i) { if (!img) return false; var h = 15, w = h * img.w / img.h; if (w > halfW - 6) { w = halfW - 6; h = w * img.h / img.w; } pdf.addImage(img.data, 'PNG', mid(i) - w / 2, sy + 17 - h, w, h, 'sig' + i, 'FAST'); return true; };
       put(csig, 0);
       if (!put(sig, 1)) { pdf.setFont('times', 'italic'); pdf.setFontSize(22); pdf.setTextColor(25, 35, 90); pdf.text(P.signatureTyped || cu.name || '', mid(1), sy + 14, { align: 'center' }); }
       pdf.setDrawColor(170, 170, 170); pdf.setLineWidth(0.3); pdf.line(lx[0], sy + 19.5, lx[0] + halfW, sy + 19.5); pdf.line(lx[1], sy + 19.5, lx[1] + halfW, sy + 19.5);
