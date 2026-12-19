@@ -665,6 +665,12 @@ function bkOpenBooking(code, prefill) {
       out += inv ? ln('file-invoice', 'Invoice ' + inv.no, UI.fmt.date(inv.issued) + (inv.sent.length ? ' · sent ' + UI.fmt.ago(inv.sent[inv.sent.length - 1].at) : ' · not sent yet'), ib('eye', 'Preview ' + inv.no, 'doc', inv.no) + ib('file-type-pdf', 'Download PDF', 'docpdf', inv.no) + (can('billing.send') ? ib('send', 'Send invoice', 'docsend', inv.no) : ''))
         : ln('file-invoice', 'Invoice', 'No invoice yet', can('billing.issue_invoice') ? UI.btn('Create', { kind: 'tonal', size: 'sm', icon: 'plus', attrs: { 'data-bs': 'inv' } }) : '');
       out += rcps.length ? rcps.map(function (r) { return ln('receipt', 'Receipt ' + r.no, UI.fmt.money(r.amount) + ' · ' + esc(r.kind), ib('eye', 'Preview ' + r.no, 'doc', r.no) + ib('file-type-pdf', 'Download PDF', 'docpdf', r.no) + (can('billing.send') ? ib('send', 'Send receipt', 'docsend', r.no) : '')); }).join('') : ln('receipt', 'Receipts', 'No receipts yet', '');
+      var pays = D().payments.filter(function (q) { return q.booking === x.code; }).sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+      if (pays.length) out += '<div class="bkx-subh bkx-pays-h">' + i('cash') + 'Payments recorded</div>' + pays.map(function (q) {
+        var kinds = (q.items && q.items.length ? q.items : [{ kind: q.kind }]).map(function (it) { return it.kind; }).join(', ');
+        return '<div class="bkx-ln bkx-pay-ln' + (q.void ? ' void' : '') + '"><span class="bkx-ln-ic">' + i(q.void ? 'ban' : 'cash') + '</span><div class="grow"><b>' + UI.fmt.money(q.amount) + ' · ' + esc(kinds) + '</b><small>' + UI.fmt.dateTime(q.at) + ' · ' + esc(methodLabel(q.method)) + (q.void ? ' · void' : q.editedAt ? ' · edited' : '') + '</small></div><div class="bkx-ln-a">' +
+          (!q.void && can('billing.void') && q.method !== 'Deposit adjustment' ? ib('pencil', 'Edit this payment', 'payedit', q.id) : '') + '</div></div>';
+      }).join('');
       out += '<div class="bkx-card-a">' + (can('billing.record_payment') ? UI.btn('Record payment', { kind: 'o', size: 'sm', icon: 'cash', attrs: { 'data-bs': 'recpay' } }) + UI.btn('Upload slip', { kind: 'o', size: 'sm', icon: 'upload', attrs: { 'data-bs': 'slip' } }) : '') + UI.btn('All billing', { kind: 't', size: 'sm', icon: 'list-details', attrs: { 'data-bs': 'allbill' } }) + '</div>';
     }
     out += '</div>';
@@ -1121,7 +1127,7 @@ function bkOpenBooking(code, prefill) {
       send: function () { bkSendForm(x); }, copy: function () { bkLinkCopy(x, ''); }, bf: function () { dr.close(true).then(function () { A.sec('bf'); }); },
       pdf: function () { bkAgreement(x); }, pdflink: function () { bkLinkCopy(x, 'pdf'); },
       doc: function () { bkDocPreview(val); }, docpdf: function () { bkDocPdf(val); }, docsend: function () { bkDocSend(val); }, inv: function () { bkCreateInvoice(x.code); },
-      recpay: function () { API.recordPayment(x.code); }, slip: function () { API.uploadSlips(x.code); }, allbill: function () { go('invoices', { tab: 'payments', q: x.code }); },
+      recpay: function () { API.recordPayment(x.code); }, payedit: function () { if (API.editPayment) API.editPayment(val); }, slip: function () { API.uploadSlips(x.code); }, allbill: function () { go('invoices', { tab: 'payments', q: x.code }); },
       ins: function () { bkInspection(x.code); }, agentlink: function () { bkLinkCopy(x, 'agent'); }, custlink: function () { bkLinkCopy(x, 'customer'); },
       dep: function () { API.openDeposit(x.code); }, task: function () { API.newTask({ booking: x.code }); },
       fee: function () { var fk = feeKindFor(x, x.end < NOW() ? 'end' : 'start'); API.addExpense({ booking: x.code, cat: fk ? fk.id : '', car: x.car.id }); },

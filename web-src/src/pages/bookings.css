@@ -356,3 +356,7 @@
   .pg-bookings #bkx-t .bkx-amt{flex-direction:column;gap:2px}
   .pg-bookings #bkx-t .bkx-brk{border-left:0;padding-left:0;border-top:1px dashed var(--divider);padding-top:4px;margin-top:2px;align-items:center}
 }
+/* payments recorded on the booking (side panel), each with its Edit button */
+.bkx-pays-h{margin:12px 0 4px}
+.bkx-pay-ln.void{opacity:.6}
+.bkx-pay-ln.void b{text-decoration:line-through}

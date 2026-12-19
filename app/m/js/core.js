@@ -481,7 +481,7 @@ function nextPaymentStatus(b, items, fromStatus) {
 }
 /* after a payment is voided or undone: step the payment status back when it no longer matches the money (Full Payment Received with money due,
    Deposit Received without the whole deposit, Extension Paid without an extension payment). Sets it, and returns the new status ('' for none) or null. */
-function statusAfterVoid(b) {
+function statusAfterVoid(b, why) {
   var m = calcBooking(b), cur = b.paymentStatus || null, to;
   var signed = !!b.submitted || ['Agreement Signed', 'Car Delivered', 'Car Returned', 'Completed'].indexOf(b.bookingStatus) >= 0;
   var base = function () { /* the status the remaining payments give on their own */
@@ -494,7 +494,7 @@ function statusAfterVoid(b) {
   else if (cur === 'Extension Paid' && paidOf(b, 'Extension payment') <= 0) { to = base(); if (to === 'Full Payment Received' || (m.due > 0.99 && to === 'Deposit Received')) to = m.due > 0.99 ? 'Extension Due' : 'Full Payment Received'; }
   else return null;
   if ((to || null) === cur) return null;
-  setPaymentStatus(b, to, 'a payment was voided'); return to || '';
+  setPaymentStatus(b, to, why || 'a payment was voided'); return to || '';
 }
 function depositDueAfterVoid(b) { return statusAfterVoid(b); } /* old name */
 /* Deposit Refunded can be picked by hand only for bookings that end before the lock date; after it, only recording the refund (deposits.js) sets it */

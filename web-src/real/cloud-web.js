@@ -390,7 +390,8 @@
           afterCharge: p.afterCharge == null ? null : NUM(p.afterCharge), ref: p.ref || '', note: p.note || '', receipt: p.receiptNo || null,
           void: p.voided ? { at: DT(p.voidedAt), by: '', reason: p.voidReason || '' } : null, banked: p.bankedAt ? { at: DT(p.bankedAt), by: nameOf(p.bankedBy) } : null,
           slips: [p.slip].concat(p.slips || []).filter(Boolean).map(function (x) { var f = fileObj(x); return { name: f.name, size: 0, at: DT(p.at), path: f.path }; }),
-          items: items, depositOf: p.depositOf ? codeOf[p.depositOf] || p.depositOf : null, createdAt: DT(p.at) };
+          items: items, depositOf: p.depositOf ? codeOf[p.depositOf] || p.depositOf : null, createdAt: DT(p.at),
+          editedAt: p.editedAt ? DT(p.editedAt) : null, editedBy: p.editedBy ? nameOf(p.editedBy) : null, editReason: p.editReason || '', edits: p.edits || [] };
         if (!p.voided) received += amt;
         d.payments.push(row);
       });
@@ -689,7 +690,7 @@
   }
   function vPay(p) {
     return JSON.stringify({ at: isoMY(p.at), items: (p.items || []).map(function (i) { return [i.kind, +i.amount || 0]; }), kind: p.kind, amount: +p.amount || 0, method: p.method || '', to: p.depositedTo || '', held: p.heldBy || '',
-      after: p.afterCharge, ref: p.ref || '', note: p.note || '', receipt: p.receipt || '', void: p.void ? [isoMY(p.void.at), p.void.reason || ''] : null,
+      after: p.afterCharge, ref: p.ref || '', note: p.note || '', receipt: p.receipt || '', void: p.void ? [isoMY(p.void.at), p.void.reason || ''] : null, edited: p.editedAt ? isoMY(p.editedAt) : null,
       slips: (p.slips || []).map(function (s) { return s.path || (s.dataUrl ? s.dataUrl.length + ':' + s.name : s.name); }), depOf: p.depositOf || null, booking: p.booking });
   }
   function vPerson(c) {
@@ -841,6 +842,12 @@
       o.afterCharge = p.afterCharge == null ? null : +p.afterCharge; o.receiptNo = p.receipt || o.receiptNo || null;
       o.voided = !!p.void; o.voidedAt = p.void ? isoMY(p.void.at) : null; o.voidReason = p.void ? p.void.reason || '' : null;
       o.depositOf = p.depositOf ? idOfCode(p.depositOf) || p.depositOf : null;
+      /* changed on the computer (Edit payment): keep what it was, like the phone does */
+      if (p.editedAt && (!old || !old.editedAt || Math.abs(new Date(old.editedAt) - new Date(p.editedAt)) > 1000)) {
+        var w = old ? { items: old.items, method: old.method, at: old.at, ref: old.ref || '', note: old.note || '', cashTo: old.cashTo || null, afterCharge: old.afterCharge == null ? null : old.afterCharge } : null;
+        o.editedAt = isoMY(p.editedAt); o.editedBy = staffId(p.editedBy) || meId; o.editReason = p.editReason || '';
+        o.edits = ((old && old.edits) || []).concat([{ at: o.editedAt, by: o.editedBy, reason: o.editReason, was: w }]);
+      }
       var single = o.slip ? String(o.slip).replace(/^file:/, '') : null;
       o.slips = (p.slips || []).filter(function (s) { return !(single && s.path === single); }).map(function (s) { return s.path ? 'file:' + s.path : s.dataUrl || null; }).filter(Boolean);
       return o;
