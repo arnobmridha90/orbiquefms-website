@@ -248,3 +248,4 @@
 .nb-blank-h b { display: block; font-size: 15px; margin-bottom: 2px; }
 .nb-blank-btn { width: 100%; justify-content: center; gap: 8px; }
 .nb-blank-btn svg { width: 18px; height: 18px; }
+.nb-rate { display: block; font-weight: 650; color: var(--text); white-space: nowrap; }

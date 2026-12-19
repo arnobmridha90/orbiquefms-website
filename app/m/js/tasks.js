@@ -188,7 +188,7 @@ function tkListWire() {
   $$('[data-st]').forEach(function (el) { el.onclick = function () { tkSetStatus(el.dataset.id, el.dataset.st); }; });
   $$('[data-ho]').forEach(function (el) { el.onclick = function () { Handover.start(el.dataset.b, el.dataset.ho); }; });
   $$('[data-tst]').forEach(function (el) { el.onclick = function () { tk.status = el.dataset.tst; tk.limit = 60; render(); }; });
-  var q = $('#tkQ'), tm; if (q) q.oninput = function () { clearTimeout(tm); tm = setTimeout(function () { tk.q = q.value; tk.limit = 60; render(); var j = $('#tkQ'); j.focus(); j.setSelectionRange(j.value.length, j.value.length); }, 160); };
+  var q = $('#tkQ'), tm; if (q) q.oninput = function () { clearTimeout(tm); tm = setTimeout(function () { tk.q = q.value; tk.limit = 60; render(); var j = $('#tkQ'); if (!j) return; j.focus(); j.setSelectionRange(j.value.length, j.value.length); }, 160); };
   var m = $('#tkMore'); if (m) m.onclick = function () { tk.limit += 60; render(); };
   var ty = $('#tkType'); if (ty) ty.onclick = function () {
     if (tk.type) { tk.type = ''; render(); return; }

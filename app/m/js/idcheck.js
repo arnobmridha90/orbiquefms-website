@@ -238,7 +238,8 @@ var IdCheck = (function () {
       if (st.jump) { var j = $(st.jump, box); st.jump = null; if (j) setTimeout(function () { j.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); }
       $$('[data-slot]', box).forEach(function (el) { el.onclick = function () { take(SLOTS.filter(function (s) { return s.k === el.dataset.slot; })[0]); }; });
       $$('[data-rm]', box).forEach(function (el) { el.onclick = function () { remove(el.dataset.rm, +el.dataset.i); }; });
-      $('#idc_sample', box).onchange = function () { st.sample = this.checked; };
+      /* the sample switch is only in the demo: in the real app it is not there, and the buttons below must still work */
+      var smp = $('#idc_sample', box); if (smp) smp.onchange = function () { st.sample = this.checked; };
       var an = $('#idc_anyway', box); if (an) an.onclick = function () { fill(icPatch(st.chk)); draw(); };
       var un = $('#idc_usename', box); if (un) un.onclick = function () {
         var nm = titleName(st.chk.name); st.nameUsed = true; fill({ name: nm }); st.formName = nm; st.chk.match = 'match';

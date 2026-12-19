@@ -125,6 +125,7 @@ var Cust = (function () {
     if (!list.length) html += '<div class="empty card">' + I('users') + '<div>No customer matches' + (q ? ' “' + esc(q) + '”' : '') + (k !== 'all' ? ' in ' + esc(label) : '') + '.</div>' + (k !== 'all' ? '<button type="button" class="btn link" id="cuall">Show everyone</button>' : '') + '</div>';
     else html += '<div class="list cu-list">' + shown.map(function (g) { return rowHtml(g, q); }).join('') + '</div>' +
       (list.length > shown.length ? '<button type="button" class="btn ghost cu-more" id="cumore">Load more <span class="muted">(' + (list.length - shown.length) + ' more)</span></button>' : '');
+    if (!$('#culist')) return; /* the screen was left before it finished drawing */
     $('#culist').innerHTML = html;
     var mb = $('#cumore'); if (mb) mb.onclick = function () { CU.shown += 25; draw(all); };
     var ab = $('#cuall'); if (ab) ab.onclick = function () { usePrefs(); S.prefs.cuFlag = 'all'; save(); draw(all); };

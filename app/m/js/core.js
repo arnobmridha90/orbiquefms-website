@@ -721,6 +721,9 @@ function _showToastEl(el, ms) {
   return hide;
 }
 function toast(n) {
+  /* no news cards over a form being filled in (New booking, a handover, any open sheet or a focused field): it waits in the bell */
+  var ae = document.activeElement;
+  if (/^#new\b/.test(location.hash) || (typeof SHEETS !== 'undefined' && SHEETS.length) || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) { if (typeof refreshBadges === 'function') refreshBadges(); return; }
   var el = document.createElement('button');
   el.className = 'toast'; el.type = 'button';
   el.innerHTML = '<div class="ic">' + MARKS[CO] + '</div><div style="min-width:0;flex:1"><b>' + esc(n.title) + '</b><span>' + esc(n.body) + '</span></div>';

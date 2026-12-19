@@ -674,7 +674,11 @@ function invCardFee() { var f = invCo().cardFee || {}; return { local: f.localPc
 function invFeeText(pct) { return pct + '% + ' + UI.fmt.money(invCardFee().fixed); }
 function invAfterCharge(a, pct) { var f = invCardFee(); return Math.max(0, invR2(a - a * (pct == null ? f.local : pct) / 100 - f.fixed)); }
 function invItemsState(x) {
-  var first = !x || !x.pay || x.pay === 'Deposit due' ? 'Security deposit' : 'Rental payment', it = {};
+  /* tick what is still owed (deposit first while it is due); a fully paid booking opens with nothing ticked (19 Dec 2026:
+     it opened with Rental at RM 0.00) */
+  var pref = !x || !x.pay || x.pay === 'Deposit due' ? ['Security deposit', 'Rental payment'] : ['Rental payment', 'Security deposit'];
+  var owed = x ? pref.concat(['Delivery charge', 'Return charge', 'Damage coverage']).filter(function (k) { return Number(invItemSuggest(x, k, [k])) > 0.004; }) : pref;
+  var first = owed.length ? owed[0] : null, it = {};
   INV_KINDS.forEach(function (k) { it[k] = { on: k === first, amount: '', touched: false }; });
   invItemsRefresh(it, x);
   return it;

@@ -366,14 +366,10 @@ var Handover = (function () {
   function commit() {
     var c0 = cur, st = c0.st, b = c0.b, sh = c0.sh;
     $('#hoBtns', sh).hidden = true; $('#hoSaving', sh).hidden = false;
-    var pct = 0, labels = ['Uploading photos...', 'Saving the readings...', 'Updating the booking...'];
-    var tick = function () {
-      if (!cur || cur !== c0) return;
-      pct = Math.min(100, pct + 9 + Math.round(Math.random() * 9));
-      var bi = $('#hoBarI', sh), t = $('#hoSavT', sh); if (bi) bi.style.width = pct + '%'; if (t) t.textContent = labels[pct < 55 ? 0 : pct < 85 ? 1 : 2] + ' ' + pct + '%';
-      if (pct < 100) later(tick, 110); else later(function () { if (cur === c0) finish(c0); }, 150);
-    };
-    tick();
+    /* the handover is kept on this phone at once; the photos then go to the server in the background and wait on the phone
+       when there is no signal (cloud.js shows "N changes not sent yet" until they are sent). No made-up upload percentage. */
+    var bi = $('#hoBarI', sh), t = $('#hoSavT', sh); if (bi) bi.style.width = '100%'; if (t) t.textContent = 'Saving…';
+    later(function () { if (cur === c0) finish(c0); }, 200);
   }
   function finish(c0) {
     if (c0.st.autoTime) { var nw = new Date(); c0.st.date = toLocalInput(nw); c0.st.time = toTimeInput(nw); }

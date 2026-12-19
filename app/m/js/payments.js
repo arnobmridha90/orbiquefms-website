@@ -149,7 +149,10 @@ var Pay = (function () {
     if (opts.voidId) return detail(b, opts.voidId);
     if (!can('billing.record_payment')) { sheet(sheetHead('Record payment', b.code) + noAccess('billing.record_payment')); return; }
     var depFirst = !b.paymentStatus || b.paymentStatus === 'Deposit Due';
-    var preset = (opts.kinds && opts.kinds.length ? opts.kinds : [depFirst && payLeft(b, 'Security deposit') > 0 ? 'Security deposit' : 'Rental payment']);
+    /* open with what is still owed ticked (deposit first when it is unpaid); a fully paid booking opens with nothing ticked */
+    var owed = ['Security deposit', 'Rental payment', 'Delivery charge', 'Return charge', 'Damage coverage'].filter(function (k) { try { return payLeft(b, k) > 0.004; } catch (e) { return false; } });
+    if (!depFirst) owed = owed.filter(function (k) { return k !== 'Security deposit'; }).concat(owed.indexOf('Security deposit') >= 0 ? ['Security deposit'] : []);
+    var preset = (opts.kinds && opts.kinds.length ? opts.kinds : owed.length ? [owed[0]] : []);
     var bm = b.method === 'Online Transfer' || b.method === 'Card' || b.method === 'Cash' ? b.method : 'Online Transfer';
     var st = { items: KIND_ORDER.map(function (k) { return { kind: k, on: preset.indexOf(k) >= 0, amt: '', touched: false }; }), method: bm, cashTo: S.me, after: null, depOf: 'this', other: null,
       atMode: 'now', date: toLocalInput(new Date()), time: toTimeInput(new Date()), ref: '', note: '', receipt: can('billing.issue_receipt'), status: null, checked: false, err: '', slip: null, slipBusy: false, slipRead: null };
@@ -191,6 +194,7 @@ var Pay = (function () {
       var depL = payLeft(b, 'Security deposit'), rentL = payLeft(b, 'Rental payment', []);
       var h = fromDep ? '' : slipHtml();
       if (can('bookings.see_amounts')) h += '<div class="pay-sum"><div><small>Booking total</small><b class="money">' + rm(m.payable) + '</b></div><div><small>Received</small><b class="money">' + rm(m.received) + '</b></div><div><small>' + (m.overpaid ? 'Extra' : 'To collect') + '</small><b class="money ' + (m.due ? 'tone-red-text' : '') + '">' + rm(m.due || m.overpaid) + '</b></div></div>';
+      if (!owed.length && !(opts.kinds && opts.kinds.length) && can('bookings.see_amounts')) h += '<div class="banner green">' + I('check') + '<div><b>Fully paid.</b> Tick what this extra payment is for, such as an extension.</div></div>';
       var chips = [];
       if (depL > 0 && rentL > 0 && !fromDep) chips.push('<button type="button" class="fchip" data-quick="bal">Balance <b class="money">' + rm(depL + rentL) + '</b></button>');
       if (depL > 0 && !fromDep) chips.push('<button type="button" class="fchip" data-quick="dep">Deposit <b class="money">' + rm(depL) + '</b></button>');
@@ -397,6 +401,9 @@ var Pay = (function () {
       if (fromDep && (src || b).id === b.id && payDepHeld(b) && !st.depOk) asks = asks.then(function (ok) { return ok && askOwnDeposit().then(function (y) { if (y) st.depOk = true; return y; }); });
       var other = fromDep && src && src.cust !== b.cust;
       if (other) asks = asks.then(function (ok) { return ok && confirm({ icon: 'warn', title: 'Use another customer’s deposit?', text: 'This deposit belongs to ' + cust(src.cust).name + ' (' + src.code + '). Use ' + rm(tot) + ' of it to pay ' + cust(b.cust).name + '’s booking ' + b.code + '? ' + firstName(cust(src.cust).name) + ' gets ' + rm(tot) + ' less back.', ok: 'Yes, use it', cancel: 'Go back', primary: 'cancel' }); });
+      /* the same amount was just recorded on this booking (on another phone or computer too): ask before adding it twice */
+      var recent = (b.payments || []).filter(function (q) { return !q.voided && Math.abs(payTotal(q) - tot) < 0.005 && Date.now() - new Date(q.made || q.at).getTime() < 15 * 60000; })[0];
+      if (recent && !st.dupOk) asks = asks.then(function (ok) { return ok && confirm({ icon: 'warn', title: 'Recorded already?', text: rm(tot) + ' (' + (recent.items || []).map(function (i) { return kindShort(i.kind).toLowerCase(); }).join(', ') + ') was recorded on this booking by ' + (recent.by === S.me ? 'you' : who(recent.by)) + ' ' + ago(recent.made || recent.at) + '. Record another ' + rm(tot) + '?', ok: 'Yes, it is another payment', cancel: 'No, go back', primary: 'cancel' }).then(function (y) { if (y) st.dupOk = true; return y; }); });
       var dupRef = !fromDep && String(st.ref || '').trim() ? payFindDup(null, st.ref) : null;
       if (dupRef) asks = asks.then(function (ok) { return ok && confirm({ icon: 'warn', title: 'Reference already used', text: payDupText(dupRef).replace(/^This slip was/, 'Reference ' + String(st.ref).trim() + ' was') + '. Check it is not the same money twice.', ok: 'Record anyway', cancel: 'Go back and check', primary: 'cancel' }); });
       asks.then(function (ok) { return ok ? payOverAsk(payOver(b, lines)) : false; }).then(function (go) {

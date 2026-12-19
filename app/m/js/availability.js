@@ -65,7 +65,7 @@ VIEWS.availability = function (r) {
       cur.to = new Date(cur.from.getTime() + (+cur.len) * DAY + (cur.h12 ? 12 * HOUR : 0)); push(); draw();
     });
     var q = $('#avq'), clr = $('#avclear');
-    q.addEventListener('input', function () { avQ = q.value; clr.hidden = !q.value; clearTimeout(tmr); tmr = setTimeout(function () { $('#avlist').innerHTML = cur.to > cur.from ? avList(cur) : '<div class="empty">Pick an end after the start.</div>'; }, 150); });
+    q.addEventListener('input', function () { avQ = q.value; clr.hidden = !q.value; clearTimeout(tmr); tmr = setTimeout(function () { if (!$('#avlist')) return; $('#avlist').innerHTML = cur.to > cur.from ? avList(cur) : '<div class="empty">Pick an end after the start.</div>'; }, 150); });
     clr.onclick = function () { q.value = ''; avQ = ''; clr.hidden = true; $('#avlist').innerHTML = cur.to > cur.from ? avList(cur) : '<div class="empty">Pick an end after the start.</div>'; q.focus(); };
     window.avToggleBooked = function (on) { cur.booked = on; push(); $('#avlist').innerHTML = avList(cur); };
     draw();

@@ -961,6 +961,7 @@
     /* the customer's booking-form link and the agent's handover link: made once with the booking and never changed after,
        so a link already sent keeps working whatever is changed later (the page shows the latest details on refresh) */
     function linkId(n) { var a = new Uint8Array(n), c = 'abcdefghijkmnopqrstuvwxyz23456789', o = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) o += c[a[i] % c.length]; return o; }
+    var netT = null; window.addEventListener('online', function () { setTimeout(flush, 500); });
     function flush() {
       timer = null;
       if (busy) { again = true; return; }
@@ -1058,7 +1059,13 @@
       /* customers first, so a new booking's customer is there before it */
       ups.sort(function (a, b) { return (a.coll === 'customers' ? 0 : 1) - (b.coll === 'customers' ? 0 : 1); });
       ups.reduce(function (pr, u) { return pr.then(function () { return save(u); }); }, Promise.resolve())
-        .catch(function (e) { console.error('FMS save', e); toast('err', 'Could not save to the server (' + (e.message || e) + '). It will try again on your next change.', 'bad'); })
+        .catch(function (e) {
+          console.error('FMS save', e);
+          /* no connection: keep the change on this screen and try again by itself (every 10 s, and when back online) */
+          var net = navigator.onLine === false || /failed to fetch|networkerror|load failed|timed? ?out|aborted|fetch failed/i.test(String(e && (e.message || e)));
+          toast('err', net ? 'No connection. Your change is kept on this screen and will be sent by itself when the connection is back. Do not close this tab.' : 'Could not save to the server (' + (e.message || e) + '). It will try again on your next change.', 'bad');
+          if (net) { clearTimeout(netT); netT = setTimeout(flush, 10000); }
+        })
         .then(function () { busy = false; if (again) { again = false; flush(); } });
     }
     function save(u) {
@@ -1094,6 +1101,7 @@
         });
       }).then(function (res) {
         if (res.error && u.coll === 'bookings' && res.error.code === '23505') { r.isNew = true; return save(u); }
+        if (res.error && (navigator.onLine === false || /failed to fetch|networkerror|load failed|timed? ?out|aborted|fetch failed/i.test(String(res.error.message || '')))) throw new Error('Failed to fetch');
         if (res.error) {
           var denied = res.error.code === '42501' || /row-level security|permission/i.test(res.error.message || '');
           u.login = false;
