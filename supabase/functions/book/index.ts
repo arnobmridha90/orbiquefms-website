@@ -167,6 +167,12 @@ async function view(org: Rec, b: Rec, kind: string) {
   };
   if (kind === 'pdf') {
     if (!b.submitted || resign) return out;
+    // road tax: the car's latest road tax paper (Cars > papers), when the car record has none of its own
+    if (!out.car.roadTax && b.car) {
+      const { data: rt } = await db.from('records').select('until:data->>until').eq('org_id', org.id).eq('coll', 'papers').eq('deleted', false)
+        .eq('data->>car', b.car).eq('data->>type', 'Road tax').order('data->>until', { ascending: false }).limit(1);
+      if (rt && rt[0] && rt[0].until) out.car.roadTax = rt[0].until;
+    }
     const sig0 = (st.signatures || []).find((x: Rec) => x.id === b.authoritySignature) || (st.signatures || [])[0];
     out.pdf = {
       signature: await sign(org.id, b.signature), signatureTyped: b.signatureTyped || '', signIp: b.signIp || '',
