@@ -91,8 +91,8 @@ while read -r sum path; do
   echo "$sum  $dest.new" | sha256sum -c --quiet || { echo "FAILED: $path is not the expected file"; rm -f "$dest.new"; exit 1; }
   mv "$dest.new" "$dest"
 done <<'SUMS'
-9beca80a891ef14d63a3d0c0d0b71ebcfb7b80986d10921e84fe0370a967f295 ventura-sync/ventura_sync.py
-33ddf5a5d2b5eea67b6ec092d55ec2a2b1b23c506d3f5234f9b5a103226d64fd ventura-sync/ventura_writeback.py
+2266a19a81174bfe5d114bfed522383d7272a4d7fc2e7e378ac38aa8828734d0 ventura-sync/ventura_sync.py
+7ae3d8442cb12e58f95ed8e01ccb9565ed91532c9d2a019e412e8c832a5325ea ventura-sync/ventura_writeback.py
 4de15da4c61dc132f4fb9ab763063e693d521a80fd0e87943b9a453dd4c19d6c ventura-sync/vendor/PyMySQL-1.1.1-py3-none-any.whl
 325d2986f7b2b238b97b52cf69d71e6ad8bb64b001a472fc09800356b5c82f88 ventura-import/ventura_export.py
 SUMS
