@@ -506,11 +506,55 @@ def verify(cfg):
     return ok
 
 
+def catch_up(cfg):
+    """--catch-up: after FMS stopped taking the sync (orgs.identity.syncPaused), bring in what was made in Ventura since.
+    Records FMS does not have at all (new bookings, customers, expenses...) are added to FMS. Records both have but that
+    differ are NOT changed in FMS: they go to the table sync_held for Claude to look at and merge by hand, so nothing
+    staff did in FMS is overwritten. Reads Ventura only; never writes to Ventura."""
+    st = load_state(cfg['STATE_DIR'])
+    fms = FMS(cfg)
+    org = fms.hello()
+    conn = connect(cfg)
+    try:
+        d = ventura_export.export(conn, 'VEN')
+    finally:
+        conn.close()
+    C = ventura_writeback.rename_ids(d['collections'], st.get('idmap', {})) if cfg.get('TWO_WAY') == '1' else d['collections']
+    have, step = {}, 1000
+    while True:
+        part = fms.call('GET', '/rest/v1/records?org_id=eq.%s&select=coll,id,deleted,data&order=coll.asc,id.asc&limit=%d&offset=%d'
+                        % (fms.org, step, sum(len(v) for v in have.values()))) or []
+        for r in part:
+            have.setdefault(r['coll'], {})[r['id']] = r
+        if len(part) < step:
+            break
+    hdr = {'x-fms-catchup': '1', 'Prefer': 'resolution=merge-duplicates,return=minimal'}
+    added, held = 0, 0
+    for coll in sorted(C):
+        f = have.get(coll, {})
+        miss = [r for r in C[coll] if r['id'] not in f or f[r['id']]['deleted']]
+        diff = [r for r in C[coll] if r['id'] in f and not f[r['id']]['deleted'] and fp(f[r['id']]['data']) != fp(r)]
+        for i in range(0, len(miss), BATCH):
+            fms.call('POST', '/rest/v1/records?on_conflict=org_id,coll,id',
+                     [{'org_id': fms.org, 'coll': coll, 'id': r['id'], 'data': r, 'deleted': False} for r in miss[i:i + BATCH]], hdr)
+        for i in range(0, len(diff), BATCH):
+            fms.call('POST', '/rest/v1/sync_held?on_conflict=org_id,coll,id',
+                     [{'org_id': fms.org, 'coll': coll, 'id': r['id'], 'data': r} for r in diff[i:i + BATCH]], hdr)
+        if miss or diff:
+            print('%-14s %4d added to FMS: %s%s' % (coll, len(miss), ', '.join((r.get('code') or r['id']) for r in miss[:12]), ' ...' if len(miss) > 12 else ''))
+            print('%-14s %4d differ, kept for Claude to check' % ('', len(diff)))
+        added += len(miss); held += len(diff)
+    if d['nextNo'] > (org['next_no'] or 0):
+        fms.next_no(d['nextNo'])
+    print('CATCH-UP DONE: %d records added to FMS, %d kept for checking. Ventura was only read.' % (added, held))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--config', default='/etc/ventura-sync/env')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--verify', action='store_true', help='compare Ventura with FMS and say whether anything is missing; changes nothing')
+    ap.add_argument('--catch-up', action='store_true', help='add to FMS what Ventura has and FMS does not (made while FMS was not taking the sync)')
     a = ap.parse_args()
     cfg = read_config(a.config)
     os.makedirs(cfg['STATE_DIR'], exist_ok=True)
@@ -526,6 +570,9 @@ def main():
         pass
     if a.verify:
         sys.exit(0 if verify(cfg) else 1)
+    if a.catch_up:
+        catch_up(cfg)
+        return
     try:
         run(cfg, a.dry_run)
     except Exception as e:  # one clear line for the log; the next run tries again

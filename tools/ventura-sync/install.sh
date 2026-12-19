@@ -6,6 +6,8 @@
 #   bash install.sh --test     one dry run: reads the database and says what it would send; sends nothing
 #   bash install.sh --verify   compares Ventura with FMS (every record, money totals, files) and says NOTHING LOST or
 #                              what is missing; changes nothing
+#   bash install.sh --catch-up adds to FMS what Ventura has and FMS does not (after FMS stopped taking the sync); records
+#                              both have that differ are kept in FMS's sync_held table for checking, never overwritten
 #   bash install.sh --start    one real run now, then every 5 minutes from cron
 #   bash install.sh --stop     stops the 5-minute runs (FMS keeps what it has)
 #   bash install.sh --remove   stops it and removes the program, its settings and the read-only MySQL login
@@ -33,6 +35,7 @@ q() { mysql --defaults-file=$DEB -N -B -e "$1"; }
 case "${1:-}" in
   --test)  $PY --dry-run; exit $? ;;
   --verify) $PY --verify; exit $? ;;
+  --catch-up) $PY --catch-up; exit $? ;;
   --start)
     grep -q '^FMS_SERVICE_KEY=.\+' $CONF/env || { echo "Paste the FMS key into $CONF/env first (nano $CONF/env)."; exit 1; }
     echo "First run (the first one sends everything; photos follow in 300 MB slices every 5 minutes)..."
