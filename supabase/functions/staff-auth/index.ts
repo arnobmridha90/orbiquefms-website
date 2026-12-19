@@ -91,20 +91,9 @@ Deno.serve(async (req) => {
       let q = db.from('staff_logins').select('*');
       q = name.includes('@') ? q.eq('email', name) : q.eq('username', name);
       if (a.company) { const { data: o } = await db.from('orgs').select('id').eq('slug', String(a.company)).maybeSingle(); if (o) q = q.eq('org_id', o.id); }
-      const { data: rows } = await q.limit(20);
-      if (!rows || !rows.length) return out(401, { error: NO });
-      /* usernames are per company (19 Dec 2026): the same username in two companies is told apart by the password */
-      let row = rows[0], pre: unknown = null;
-      if (rows.length > 1) {
-        let hit = null;
-        for (const r of rows) {
-          if (r.locked_until && new Date(r.locked_until) > new Date()) continue;
-          if (r.user_id) { const ss = await grant(await emailOf(r.user_id), pw); if (ss) { hit = r; pre = ss; break; } }
-          else if (r.legacy_hash && (await djangoOk(r.legacy_hash, pw))) { hit = r; break; }
-        }
-        if (!hit) return out(401, { error: NO });
-        row = hit;
-      }
+      const { data: rows } = await q.limit(2);
+      if (!rows || rows.length !== 1) return out(401, { error: NO });
+      const row = rows[0];
       if (row.locked_until && new Date(row.locked_until) > new Date()) return out(429, { error: 'Too many wrong passwords. Try again in 15 minutes, or use Forgot password.' });
       const { data: o } = await db.from('orgs').select('id,slug,status').eq('id', row.org_id).single();
       const s = await staffRec(row.org_id, row.staff_id);
@@ -114,8 +103,8 @@ Deno.serve(async (req) => {
         await db.from('staff_logins').update({ fails: lock ? 0 : n, locked_until: lock ? new Date(Date.now() + 15 * 60e3).toISOString() : null }).eq('org_id', row.org_id).eq('staff_id', row.staff_id);
         return out(401, { error: NO });
       };
-      let session = pre as Awaited<ReturnType<typeof grant>> | null;
-      if (!session && row.user_id) session = await grant(await emailOf(row.user_id), pw);
+      let session = null;
+      if (row.user_id) session = await grant(await emailOf(row.user_id), pw);
       if (!session) {
         if (!row.legacy_hash || !(await djangoOk(row.legacy_hash, pw))) return await fail();
         const uid = await ensureLogin(row.org_id, o.slug, row.staff_id, s, pw, row);
@@ -144,8 +133,8 @@ Deno.serve(async (req) => {
       const { data: row } = await db.from('staff_logins').select('*').eq('org_id', o.id).eq('staff_id', staffId).maybeSingle();
       const uname = a.username != null ? norm(a.username) : row ? row.username : norm(String(s.username || ''));
       if (!uname || !/^[a-z0-9._-]{3,40}$/.test(uname)) return out(400, { error: 'A username is 3 to 40 letters, numbers, dots, dashes or underscores.' });
-      const { data: taken } = await db.from('staff_logins').select('staff_id,org_id').eq('org_id', o.id).eq('username', uname);
-      if ((taken || []).some((t) => t.org_id !== o.id || t.staff_id !== staffId)) return out(409, { error: 'Someone in your company already has that username. Pick another.' });
+      const { data: taken } = await db.from('staff_logins').select('staff_id,org_id').eq('username', uname);
+      if ((taken || []).some((t) => t.org_id !== o.id || t.staff_id !== staffId)) return out(409, { error: 'That username is already used by someone, in this company or another one using FMS. Pick another.' });
       const pw = a.password ? String(a.password) : null;
       if (pw && pw.length < 8) return out(400, { error: 'A password is at least 8 characters.' });
       if (!pw && !row?.user_id && !row?.legacy_hash) return out(400, { error: 'Give this person a password.' });
