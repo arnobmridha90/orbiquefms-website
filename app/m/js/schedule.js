@@ -202,12 +202,13 @@ function schedMore(ev) {
   var sh = sheet(sheetHead((ev.type === 'out' ? 'Out · ' : 'Back · ') + b.code, c.name + ' · ' + dShort(ev.at) + ', ' + hm(ev.at)) + '<div class="sc-menu">' +
     item('scmOpen', 'list', 'Open booking') +
     (can('tasks.create') ? item('scmTask', 'task', 'Assign task', 'Give this handover to someone') : '') +
-    (agent ? item('scmAgCopy', 'copy', 'Copy agent inspection link', 'For the staff who hands over the car') + item('scmAgWa', 'wa', 'Send agent link on WhatsApp', 'To the person doing the handover') : '') +
+    (agent ? item('scmAgGo', 'link', 'Open agent inspection link', 'Do the handover check on this phone') + item('scmAgCopy', 'copy', 'Copy agent inspection link', 'For the staff who hands over the car') + item('scmAgWa', 'wa', 'Send agent link on WhatsApp', 'To the person doing the handover') : '') +
     item('scmCuCopy', 'copy', 'Copy customer inspection link', 'The customer takes photos before driving off') +
     (c.phone ? item('scmCuWa', 'wa', 'Send customer link on WhatsApp', c.phone) : '') + '</div>');
   var on = function (id, fn) { var el = $('#' + id, sh); if (el) el.onclick = fn; };
   on('scmOpen', function () { closeSheet(true); location.hash = '#booking/' + b.id; });
   on('scmTask', function () { closeSheet(true); setTimeout(function () { Tasks.newFor(b.id, ev.type); }, 30); });
+  on('scmAgGo', function () { closeSheet(true); bkOpenLink(null, b.id, 'agent'); });
   on('scmAgCopy', function () { Share.copy(agent, 'Agent link copied'); bLog(b, 'Agent inspection link copied'); save(); });
   on('scmAgWa', function () {
     var team = schedStaff(b).filter(function (p) { return p.phone; });

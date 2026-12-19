@@ -13534,6 +13534,8 @@ function bkLinkCopy(x, kind) {
   var label = { '': 'Booking form link copied', pdf: 'Agreement link copied', agent: 'Agent inspection link copied', customer: 'Customer inspection link copied' }[kind || ''];
   UI.copy(siteLink(x, kind || ''), { label: label });
 }
+/* open the real page of a booking link in a new tab (Arnob 19 Dec 2026: the inspection links could only be copied) */
+function bkLinkOpen(x, kind) { var u = siteLink(x, kind || ''); try { window.open(u, '_blank', 'noopener'); } catch (e) { location.href = u; } }
 /* Arnob 19 Dec 2026: date, time and free cars first and together; pick-up and drop-off last; the same order as the phone */
 var BK_STEPS = [['car', 'Dates and car'], ['user', 'Customer'], ['calculator', 'Price'], ['map-pin', 'Pick-up and drop-off'], ['list-check', 'Check']];
 function bkStepsHtml(n) {
@@ -13845,7 +13847,9 @@ function bkPhoto(x, n, f) { return f && f.dataUrl ? '<img src="' + f.dataUrl + '
 function bkInspMenu(anchor, x) {
   return UI.menu(anchor, [
     can('inspections.view') ? { label: 'View Inspection Data', icon: 'clipboard-check', onClick: function () { bkInspection(x.code); } } : null,
+    { label: 'Open Agent Inspection Link', icon: 'external-link', onClick: function () { bkLinkOpen(x, 'agent'); } },
     { label: 'Copy Agent Inspection Link', icon: 'user-scan', onClick: function () { bkLinkCopy(x, 'agent'); } },
+    { label: 'Open Customer Inspection Link', icon: 'external-link', onClick: function () { bkLinkOpen(x, 'customer'); } },
     { label: 'Copy Customer Inspection Link', icon: 'link', onClick: function () { bkLinkCopy(x, 'customer'); } }
   ], { width: 280 });
 }
