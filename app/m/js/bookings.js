@@ -307,10 +307,19 @@ function bkDocRow(b, kind, cu) {
   else if (kind === 'agent') { url = Links.agent(b); title = 'Agent inspection link'; icon = 'camera'; ok = !!url; sub = ok ? 'For the staff who hands over the car' : 'No link yet for this booking'; }
   else { url = Links.customer(b); title = 'Customer inspection link'; icon = 'image'; sub = 'The customer takes photos before driving off'; }
   var a = "'" + b.id + "','" + kind + "'", dis = ok ? '' : ' disabled';
-  return '<div class="row bk-doc' + (ok ? '' : ' off') + '">' + I(icon) + '<div class="grow"><div class="t1">' + title + '</div><div class="t2">' + esc(sub) + '</div></div>' +
+  /* Arnob 19 Dec 2026: tapping a link opened nothing; the link's name now opens the page itself (the phone app hands it to the browser) */
+  var txt = '<div class="t1">' + title + '</div><div class="t2">' + esc(sub) + '</div>';
+  return '<div class="row bk-doc' + (ok ? '' : ' off') + '">' + I(icon) + (ok && url ? '<a class="grow bk-open" href="' + esc(url) + '" target="_blank" rel="noopener" onclick="bkOpenLink(event,' + a + ')">' + txt + '</a>' : '<div class="grow">' + txt + '</div>') +
     '<div class="bk-docbtns"><button class="iconbtn" aria-label="Send on WhatsApp" onclick="bkShare(' + a + ',\'wa\')"' + dis + '>' + I('wa') + '</button>' +
     '<button class="iconbtn" aria-label="Share" onclick="bkShare(' + a + ',\'share\')"' + dis + '>' + I('share') + '</button>' +
     '<button class="iconbtn" aria-label="Copy link" onclick="bkShare(' + a + ',\'copy\')"' + dis + '>' + I('copy') + '</button></div></div>';
+}
+/* open a booking link (form, agreement, inspection) from the booking itself */
+function bkOpenLink(ev, id, kind) {
+  var b = bk(id), url = b && { form: Links.form, pdf: Links.pdf, agent: Links.agent, customer: Links.customer }[kind](b);
+  if (ev) ev.preventDefault();
+  if (!url) return say('No link yet for this booking');
+  try { var w = window.open(url, '_blank', 'noopener'); if (w === undefined) location.href = url; } catch (e) { location.href = url; }
 }
 function bkShareText(b, kind) {
   var cu = cust(b.cust), c = car(b.car) || {}, hi = 'Hi ' + callName(cu.name) + ', ', co = B().name;
