@@ -69,3 +69,9 @@ textarea.inp.dep-ta.big { height: 170px; font-size: 15px; }
 .dep-sm { margin: 10px 0 0; }
 .dep-smrow { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .dep-smrow .btn.sm { min-height: 40px; }
+/* refund: the slip comes first */
+.rf-slip-add { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1.5px dashed var(--brand, #2563EB); border-radius: 14px; background: var(--brand-soft, #EEF3FF); margin-bottom: 8px; }
+.rf-slip-add b { display: block; font-size: 15px; }
+.rf-slip-add small { display: block; color: #3B4250; line-height: 1.35; margin-top: 2px; }
+.rf-slip-ic { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px; display: grid; place-items: center; background: #fff; color: var(--brand-ink, #1D4ED8); }
+.rf-slipf .btnrow { flex-wrap: wrap; }

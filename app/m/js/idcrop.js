@@ -806,7 +806,7 @@ var SlipRead = (function () {
   function ok(y, m, d) { return y > 2015 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31; }
   function num(s) { return parseFloat(String(s).replace(/[,\s]/g, '').replace(/[Oo]/g, '0')); }
   function parse(text) {
-    var T = String(text || ''), up = T.toUpperCase().replace(/[‘’`]/g, "'"), lines = up.split(/\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean), r = { amount: null, date: '', time: '', ref: '', bank: '', from: '', found: [] }, m, i;
+    var T = String(text || ''), up = T.toUpperCase().replace(/[‘’`]/g, "'"), lines = up.split(/\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean), r = { amount: null, date: '', time: '', ref: '', bank: '', from: '', to: '', found: [] }, m, i;
     /* amount: "RM 1,234.50", "MYR1234.50", "Amount 1,234.50"; a line about the amount or total wins, then the biggest */
     var cands = [];
     lines.forEach(function (l, k) {
@@ -845,6 +845,13 @@ var SlipRead = (function () {
     for (i = 0; i < lines.length && !r.from; i++) {
       var fm = lines[i].match(/^(FROM|SENDER( NAME)?|PENGIRIM|PAYER|FROM ACCOUNT NAME)\s*:?\s*([A-Z][A-Z @'\/.-]{3,60})$/);
       if (fm && !/\d/.test(fm[3]) && !/ACCOUNT|SAVINGS|CURRENT|BANK/.test(fm[3])) r.from = fm[3].trim();
+    }
+    /* who got it: "To", "Recipient", "Beneficiary", "Penerima" (a refund slip names the customer here); the name may be on the next line */
+    var TOL = /^(?:TO|RECIPIENT(?: NAME)?|BENEFICIARY(?: NAME)?|PENERIMA|NAMA PENERIMA|PAYEE|TRANSFER TO|RECEIVER)\s*:?\s*/;
+    for (i = 0; i < lines.length && !r.to; i++) {
+      if (!TOL.test(lines[i])) continue;
+      var tv = lines[i].replace(TOL, '').trim(); if (!tv && lines[i + 1]) tv = lines[i + 1];
+      if (/^[A-Z][A-Z @'\/.-]{3,60}$/.test(tv) && !/ACCOUNT|SAVINGS|CURRENT|BANK|REFERENCE/.test(tv)) r.to = tv.trim();
     }
     return r;
   }

@@ -1033,7 +1033,7 @@ var Media = {
       var src = String(dataUrl).replace(/(base64,[A-Za-z0-9+\/=]+)[^A-Za-z0-9+\/=].*$/, '$1');
       return SlipRead.read(src, { onProgress: opts.onProgress }).then(function (r) {
         var n = new Date();
-        return { amount: r.amount, date: r.date || toLocalInput(n), time: r.time || toTimeInput(n), ref: r.ref || '', bank: r.bank || '', from: r.from || '', found: r.found, confidence: r.confidence, real: true };
+        return { amount: r.amount, date: r.date || toLocalInput(n), time: r.time || toTimeInput(n), ref: r.ref || '', bank: r.bank || '', from: r.from || '', to: r.to || '', found: r.found, confidence: r.confidence, real: true };
       }, function () { var n = new Date(); return { amount: null, date: toLocalInput(n), time: toTimeInput(n), ref: '', bank: '', from: '', found: [], confidence: 0, real: true, failed: true }; });
     }
     if (window.FMS_CONFIG) { var n0 = new Date(); return Promise.resolve({ amount: null, date: toLocalInput(n0), time: toTimeInput(n0), ref: '', bank: '', from: '', found: [], confidence: 0, real: true }); }

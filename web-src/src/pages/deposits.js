@@ -144,8 +144,9 @@ function depRecordRefund(z, after) {
     var nameOk = st.toName ? x.cust.name.toUpperCase().split(' ').some(function (w) { return w.length > 2 && st.toName.toUpperCase().indexOf(w) >= 0; }) : null;
     var h = '<p class="ui-ctext">' + esc(x.code + ' - ' + x.cust.name) + '. <b>' + (due > 0 ? UI.fmt.money(due) + ' due back.' : 'Nothing is due back.') + '</b></p>';
     if (typed) h += '<div class="dep-given">' + UI.input({ key: 'depGiven', label: 'Deposit the customer gave (RM)', prefix: 'RM', value: st.depGiven, attrs: { inputmode: 'decimal' }, help: 'No deposit payment is recorded for this booking. It starts as the deposit on the booking (' + UI.fmt.money(x.dep || 0) + ').' }) + '</div>';
-    h += '<div class="inp"><label>How did the money go back?</label><div class="inv-radios dep-how">' + [['Bank transfer', 'Bank transfer', 'Online transfer from the company bank. Add the transfer slip: it is read for you.', 'building-bank'], ['Stripe', 'Stripe', 'Refunded to the card through Stripe.', 'credit-card'], ['Cash', 'Cash', 'Handed back in cash. Choose who gave it.', 'cash']].map(function (c) { return '<button type="button" role="radio" class="inv-radio" data-how="' + c[0] + '" aria-checked="' + (st.method === c[0]) + '">' + i(c[3]) + '<span><b>' + c[1] + '</b><small>' + c[2] + '</small></span></button>'; }).join('') + '</div></div>';
-    h += '<div class="inp"><label>' + (bank ? 'Transfer slip <span class="ui-req">*</span>' : 'Slip or photo (optional)') + '</label>' + (st.slip ? '<div class="inv-slip1">' + (/pdf/.test(st.slip.type) ? i('file-type-pdf') : '<img src="' + st.slip.dataUrl + '" alt="">') + '<span class="grow"><b>' + esc(st.slip.name) + '</b><small>' + UI.fmt.size(st.slip.size) + (st.slip.shrunk ? ' · made smaller' : '') + '</small>' + (st.reading ? '<small>' + i('loader-2', 'inv-spin') + ' Reading the slip...</small>' : '') + '</span>' + UI.btn('Remove', { kind: 't', size: 'sm', attrs: { 'data-slip-rm': '1' } }) + '</div>' : '<div data-dz></div>') + '</div>';
+    /* the slip comes first: it is read, and fills the amount, date, time, reference and where the money went */
+    h += '<div class="inp dep-slipfirst"><label>Refund slip' + (bank ? ' <span class="ui-req">*</span>' : ' (optional)') + '</label>' + (st.slip ? '<div class="inv-slip1">' + (/pdf/.test(st.slip.type) ? i('file-type-pdf') : '<img src="' + st.slip.dataUrl + '" alt="">') + '<span class="grow"><b>' + esc(st.slip.name) + '</b><small>' + UI.fmt.size(st.slip.size) + (st.slip.shrunk ? ' · made smaller' : '') + '</small>' + (st.reading ? '<small>' + i('loader-2', 'inv-spin') + ' Reading the slip...</small>' : st.readNote ? '<small>' + esc(st.readNote) + '</small>' : '') + '</span>' + UI.btn('Remove', { kind: 't', size: 'sm', attrs: { 'data-slip-rm': '1' } }) + '</div>' : '<div data-dz></div><small class="b2">Start here: the amount, date, time and reference are read from the slip. No slip? Choose Cash or Stripe below.</small>') + '</div>';
+    h += '<div class="inp"><label>How did the money go back?</label><div class="inv-radios dep-how">' + [['Bank transfer', 'Bank transfer', 'Online transfer from the company bank. The slip above is needed.', 'building-bank'], ['Stripe', 'Stripe', 'Refunded to the card through Stripe.', 'credit-card'], ['Cash', 'Cash', 'Handed back in cash. Choose who gave it.', 'cash']].map(function (c) { return '<button type="button" role="radio" class="inv-radio" data-how="' + c[0] + '" aria-checked="' + (st.method === c[0]) + '">' + i(c[3]) + '<span><b>' + c[1] + '</b><small>' + c[2] + '</small></span></button>'; }).join('') + '</div></div>';
     if (st.slipUsed) h += invUsedHtml(st.slipUsed);
     h += '<div class="inv-fgrid">' + '<div class="inp"><label>Amount returned (RM)</label><div class="ui-affix"><span>RM</span><input type="text" inputmode="decimal" data-key="amount" value="' + esc(st.amount) + '"></div>' + (Math.abs(amt - due) > .005 ? '<button type="button" class="inv-link" data-due>Use ' + UI.fmt.money(due) + '</button>' : '') + '</div>' +
       UI.input({ key: 'paidFrom', label: 'Paid from', value: st.method === 'Stripe' ? 'Stripe (Card)' : st.method === 'Cash' ? 'Cash' : 'Company bank', disabled: true });
@@ -168,6 +169,7 @@ function depRecordRefund(z, after) {
     var due = dueNow(), amt = depR2(String(st.amount).replace(/,/g, '')), bank = st.method === 'Bank transfer';
     if (typed && !(basis() > 0)) { UI.toast('Type the deposit the customer gave', { tone: 'warn' }); return false; }
     if (amt < 0 || amt > due + .005) { UI.toast('The amount must be between RM 0.00 and ' + UI.fmt.money(due), { tone: 'warn' }); return false; }
+    if (st.reading) { UI.toast('Wait for the slip to be read', { tone: 'warn' }); return false; }
     if (bank && !st.slip) { UI.toast('Add the transfer slip', { tone: 'warn' }); return false; }
     if (bank && !st.ref.trim()) { UI.toast('Type the reference from the slip', { tone: 'warn' }); return false; }
     st.refUsed = invRefUsed(st.ref, { refundOf: z.booking }); st.slipUsed = st.slip ? invSlipUsed(st.slip.hash, { refundOf: z.booking }) : null;
@@ -188,18 +190,30 @@ function depRecordRefund(z, after) {
   function redraw() { keep(dl.body); dl.refresh(); dl.setFoot(foot()); }
   /* redraw() reads the fields back first, so a new amount goes into its field before that */
   function setAmt() { var a = dl.body.querySelector('[data-key="amount"]'); if (a) a.value = st.amount; }
-  function mount() { var el = dl.body.querySelector('[data-dz]'); if (el) UI.dropzone(el, { accept: 'image/jpeg,image/png,image/webp,.pdf', label: 'Drop the slip here', hint: 'JPG, PNG, WEBP or PDF. Paste with Ctrl+V works too. Big photos are made smaller.', camera: true, onFiles: function (fs) { UI.readImage(fs[0]).then(function (r) { keep(dl.body); st.slip = invFileSlip(r); st.slipUsed = invSlipUsed(st.slip.hash, { refundOf: z.booking }); st.reading = !st.slipUsed && st.method === 'Bank transfer'; dl.refresh(); dl.setFoot(foot()); if (st.reading) setTimeout(read, 1100); }); } }); }
+  function mount() { var el = dl.body.querySelector('[data-dz]'); if (el) UI.dropzone(el, { accept: 'image/jpeg,image/png,image/webp,.pdf', label: 'Drop the slip here', hint: 'JPG, PNG, WEBP or PDF. Paste with Ctrl+V works too. Big photos are made smaller.', camera: true, onFiles: function (fs) { UI.readImage(fs[0]).then(function (r) { keep(dl.body); st.slip = invFileSlip(r); st.readNote = ''; if (st.method === 'Stripe') st.method = 'Bank transfer'; st.slipUsed = invSlipUsed(st.slip.hash, { refundOf: z.booking }); st.reading = !st.slipUsed; dl.refresh(); dl.setFoot(foot()); if (st.reading) setTimeout(read, 60); }); } }); }
   function read() {
-    if (dl.closed) return; keep(dl.body); st.reading = false;
-    if (/pdf/.test(st.slip.type)) { UI.toast('Nothing could be read from this slip. Type the details in.', { tone: 'warn' }); dl.refresh(); return; }
-    st.toBank = st.toBank || 'Bank Sampel Berhad'; st.toAcct = st.toAcct || String(1000 + (x.n * 37) % 9000); st.toName = st.toName || x.cust.name.toUpperCase(); st.slipStatus = 'Successful'; st.custRef = st.custRef || x.code; st.ref = st.ref || 'FT' + String(26100000000000 + x.n * 104729).slice(0, 14);
-    st.refUsed = invRefUsed(st.ref, { refundOf: z.booking });   /* checked as soon as it is read */
-    UI.toast('Filled in from the slip. Check each one against the picture.', { tone: 'info' }); dl.refresh(); dl.setFoot(foot());
+    if (dl.closed) return; keep(dl.body);
+    if (/pdf/.test(st.slip.type) || typeof SlipRead === 'undefined') { st.reading = false; st.readNote = 'Nothing could be read from this slip. Type the details in.'; dl.refresh(); dl.setFoot(foot()); return; }
+    var slip = st.slip;
+    SlipRead.read(slip.dataUrl).then(function (r) {
+      if (dl.closed || st.slip !== slip) return; keep(dl.body); st.reading = false;
+      var f = r.found || [];
+      if (!f.length && !r.to) { st.readNote = 'Nothing could be read from this slip. Type the details in.'; dl.refresh(); dl.setFoot(foot()); return; }
+      if (r.amount != null && r.amount > 0) st.amount = depR2(r.amount).toFixed(2);
+      if (r.ref) st.ref = r.ref;
+      if (f.indexOf('date') >= 0) { var p = String(r.date).split('-'), t = String(r.time || '').split(':'), hasT = f.indexOf('time') >= 0, d = new Date(+p[0], +p[1] - 1, +p[2], hasT ? +t[0] || 0 : 12, hasT ? +t[1] || 0 : 0); if (!isNaN(d) && d <= new Date(NOW().getTime() + 6e4)) st.at = d; }
+      if (r.bank) st.toBank = st.toBank || r.bank;
+      if (r.to) st.toName = r.to;
+      st.slipStatus = st.slipStatus || 'Successful';
+      st.readNote = 'Read from the slip: ' + [r.amount != null ? UI.fmt.money(r.amount) : '', f.indexOf('date') >= 0 ? UI.fmt.date(st.at) : '', r.ref ? 'ref ' + r.ref : '', r.to ? 'to ' + r.to : ''].filter(Boolean).join(', ') + '. Check each one against the picture.';
+      st.refUsed = invRefUsed(st.ref, { refundOf: z.booking });   /* checked as soon as it is read */
+      dl.refresh(); dl.setFoot(foot());
+    }, function () { if (dl.closed || st.slip !== slip) return; keep(dl.body); st.reading = false; st.readNote = 'Nothing could be read from this slip. Type the details in.'; dl.refresh(); dl.setFoot(foot()); });
   }
   dl.body.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-how]');
     if (b) { keep(dl.body); st.method = b.getAttribute('data-how'); redraw(); return; }
-    if (ev.target.closest('[data-slip-rm]')) { keep(dl.body); st.slip = null; st.slipUsed = null; redraw(); return; }
+    if (ev.target.closest('[data-slip-rm]')) { keep(dl.body); st.slip = null; st.slipUsed = null; st.reading = false; st.readNote = ''; redraw(); return; }
     if (ev.target.closest('[data-due]')) { keep(dl.body); st.amount = dueNow().toFixed(2); setAmt(); redraw(); }
   });
   dl.body.addEventListener('change', function (ev) {
@@ -374,6 +388,18 @@ PAGES['deposits'] = {
   onData: function (root, ctx) { ctx.state.opened = true; ctx.refresh(); }
 };
 API.openDeposit = function (code) { depOpen(code); };
+/* "Refund deposit" on a booking: straight to the refund dialog (the slip comes first). The deposit drawer opens instead
+   when it is already returned or nothing is left to return. */
+API.refundDeposit = function (code) {
+  var z = depFor(code), x = findBooking(code); if (!z || !x) { UI.toast('Booking ' + code + ' was not found', { tone: 'warn' }); return; }
+  if (!can('deposits.refund')) { UI.toast('You cannot record refunds. Ask the owner for "Record refunds".', { tone: 'warn' }); return; }
+  if (z.refund || (depReceived(code) > 0 && depDue(z) <= 0)) { depOpen(code); return; }
+  if (['Car Returned', 'Completed', 'Cancelled'].indexOf(x.status) < 0) {
+    UI.confirm({ title: 'The car is not back yet', text: 'The car of ' + code + ' is not marked returned yet (' + (x.status || 'no status') + '). The deposit is the security for the rental. Return it anyway?', ok: 'Return the deposit now', cancel: 'Not now', width: 'sm' }).then(function (y) { if (y) setTimeout(function () { depRecordRefund(z); }, 30); });
+    return;
+  }
+  depRecordRefund(z);
+};
 API.depositStatement = function (code) { var z = depFor(code); if (z) depView(z); };
 API.refundAnyBooking = function () { depPickBooking(); };
 

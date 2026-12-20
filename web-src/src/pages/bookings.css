@@ -360,3 +360,7 @@
 .bkx-pays-h{margin:12px 0 4px}
 .bkx-pay-ln.void{opacity:.6}
 .bkx-pay-ln.void b{text-decoration:line-through}
+.bkx-dep.held{--c:var(--primary-rgb)}
+.bkx-dep small{display:block;font-size:12px;color:var(--text2)}
+.bkx-dep:has(.bkx-dep-btns){flex-wrap:wrap}
+.bkx-dep-btns{display:flex;gap:8px;flex:1 0 100%;padding-left:26px}

@@ -690,7 +690,10 @@ function bkOpenBooking(code, prefill) {
       '<div class="bkx-card-a">' + UI.btn('Agent link', { kind: 'o', size: 'sm', icon: 'user-scan', attrs: { 'data-bs': 'agentlink' } }) + UI.btn('Customer link', { kind: 'o', size: 'sm', icon: 'link', attrs: { 'data-bs': 'custlink' } }) + '</div>';
     out += '</div>';
     var dep = '';
-    if (can('deposits.view')) dep = x.pay === 'Refund Pending' ? '<div class="bkx-dep warn">' + i('cash-banknote') + '<span class="grow">Deposit: waiting to be returned</span>' + UI.btn('Return the deposit', { kind: 'tonal', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div>' : x.pay === 'Deposit Refunded' ? '<div class="bkx-dep ok">' + i('circle-check') + '<span class="grow">Deposit: ' + (x.dep > 0 ? 'returned to the customer' : 'none was taken') + '</span>' + UI.btn('See details', { kind: 't', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div>' : '';
+    var canRef = can('deposits.refund'), refBtn = function (kind) { return canRef ? UI.btn('Refund deposit', { kind: kind, size: 'sm', icon: 'cash-banknote', attrs: { 'data-bs': 'depref' } }) : ''; };
+    var held = x.status !== 'Cancelled' && x.pay !== 'Refund Pending' && x.pay !== 'Deposit Refunded' && typeof depReceived === 'function' ? depReceived(x.code) : 0;
+    if (can('deposits.view')) dep = x.pay === 'Refund Pending' ? '<div class="bkx-dep warn">' + i('cash-banknote') + '<span class="grow">Deposit: waiting to be returned</span>' + (x.status === 'Cancelled' ? UI.btn('Return the deposit', { kind: 'tonal', size: 'sm', attrs: { 'data-bs': 'dep' } }) : '<div class="bkx-dep-btns">' + refBtn('c') + UI.btn('Details', { kind: 't', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div>') + '</div>' :
+      held > 0 ? '<div class="bkx-dep held">' + i('building-bank') + '<span class="grow">Deposit held: ' + UI.fmt.money(held) + '<small>' + (['Car Returned', 'Completed'].indexOf(x.status) >= 0 ? 'Ready to return' : 'Usually returned after the car is back') + '</small></span><div class="bkx-dep-btns">' + refBtn('o') + UI.btn('Details', { kind: 't', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div></div>' : x.pay === 'Deposit Refunded' ? '<div class="bkx-dep ok">' + i('circle-check') + '<span class="grow">Deposit: ' + (x.dep > 0 ? 'returned to the customer' : 'none was taken') + '</span>' + UI.btn('See details', { kind: 't', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div>' : '';
     var ag = bkAgents(x);
     out += '<div class="bkx-card">' + dep + '<div class="bkx-card-h">Team</div>' + ln('users', ag.length ? ag.join(', ') : 'No agent yet', 'Agents on this booking\'s tasks', can('tasks.create') ? UI.btn('Assign task', { kind: 'tonal', size: 'sm', icon: 'calendar-plus', attrs: { 'data-bs': 'task' } }) : '') + '</div>';
     return out;
@@ -1138,7 +1141,7 @@ function bkOpenBooking(code, prefill) {
       doc: function () { bkDocPreview(val); }, docpdf: function () { bkDocPdf(val); }, docsend: function () { bkDocSend(val); }, inv: function () { bkCreateInvoice(x.code); },
       recpay: function () { API.recordPayment(x.code); }, payedit: function () { if (API.editPayment) API.editPayment(val); }, slip: function () { API.uploadSlips(x.code); }, allbill: function () { go('invoices', { tab: 'payments', q: x.code }); },
       ins: function () { bkInspection(x.code); }, agentlink: function () { bkLinkCopy(x, 'agent'); }, custlink: function () { bkLinkCopy(x, 'customer'); },
-      dep: function () { API.openDeposit(x.code); }, task: function () { API.newTask({ booking: x.code }); },
+      dep: function () { API.openDeposit(x.code); }, depref: function () { API.refundDeposit(x.code); }, task: function () { API.newTask({ booking: x.code }); },
       fee: function () { var fk = feeKindFor(x, x.end < NOW() ? 'end' : 'start'); API.addExpense({ booking: x.code, cat: fk ? fk.id : '', car: x.car.id }); },
       del: function () { bkDelete([x.code]); }, slipopen: function () { cuShowFile(x.refundSlip, 'Deposit refund slip'); }
     }[a] || function () {})();
