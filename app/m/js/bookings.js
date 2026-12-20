@@ -222,7 +222,7 @@ function bkNextStep(b) {
   if (st === 'Pending' || st === 'Confirmed') return { label: 'Send agreement', icon: 'send', on: 'bkSendAgreement(' + id + ')', hint: 'Sends the booking form link to the customer' };
   if (st === 'Agreement Sent') return { label: 'Mark signed', icon: 'check', on: 'bkMarkSigned(' + id + ')', hint: 'Waiting for the customer to sign the form' };
   if (st === 'Agreement Signed') { var oo = typeof hoCarOutWith === 'function' ? hoCarOutWith(b) : null; if (oo && bkStillOut(b)) return null; return { label: 'Hand over the car', icon: 'key', on: 'Handover.start(' + id + ',\'out\')', hint: 'Ends at Car Delivered' }; }
-  if (st === 'Car Delivered') return { label: 'Take the car back', icon: 'in', on: 'Handover.start(' + id + ',\'in\')', hint: isLate(b) ? 'The car is late. It was due back ' + when(b.end) : 'Ends at Car Returned' };
+  if (st === 'Car Delivered') return { label: typeof takeBackOn === 'function' && !takeBackOn() ? 'Mark car returned' : 'Take the car back', icon: 'in', on: 'Handover.start(' + id + ',\'in\')', hint: isLate(b) ? 'The car is late. It was due back ' + when(b.end) : 'Ends at Car Returned' };
   if (st === 'Car Returned') return { label: 'Complete', icon: 'check', on: 'completeBk(' + id + ')', hint: b.paymentStatus === 'Refund Pending' ? 'The deposit is still waiting to be returned' : 'Closes the booking' };
   return null;
 }
@@ -435,7 +435,9 @@ function bkInspection(b) {
   var rt = ins.ret, retH = '';
   if (rt) {
     var dp = rt.damagePhotos || [];
-    retH = '<div class="bk-insp"><div class="bk-insp-h">' + chip('Done', 'green') + '<b>Return check</b><span class="muted small">' + esc(when(rt.at)) + (rt.by ? ' · ' + esc(who(rt.by)) : '') + '</span></div>' +
+    if (rt.quick) retH = '<div class="bk-insp"><div class="bk-insp-h">' + chip('Done', 'green') + '<b>Car returned</b><span class="muted small">' + esc(when(rt.at)) + (rt.by ? ' · ' + esc(who(rt.by)) : '') + '</span></div>' +
+      '<div class="small">' + (rt.lateHours ? chip(rt.lateHours + ' hour' + (rt.lateHours === 1 ? '' : 's') + ' late', 'red') : '<span class="muted">The return check is switched off, so no km, fuel or damage was recorded.</span>') + '</div></div>';
+    else retH = '<div class="bk-insp"><div class="bk-insp-h">' + chip('Done', 'green') + '<b>Return check</b><span class="muted small">' + esc(when(rt.at)) + (rt.by ? ' · ' + esc(who(rt.by)) : '') + '</span></div>' +
       '<div class="small muted">' + (rt.km ? (+rt.km).toLocaleString('en-US') + ' km' : 'No km') + (rt.trusted === false ? ' (not trusted)' : '') + (ag && ag.km && rt.km > ag.km ? ' · ' + (rt.km - ag.km).toLocaleString('en-US') + ' km driven' : '') + (rt.fuel ? ' · Fuel ' + esc(rt.fuel) : '') + '</div>' +
       '<div class="small">' + (rt.lateHours ? chip(rt.lateHours + ' hour' + (rt.lateHours === 1 ? '' : 's') + ' late', 'red') + ' ' : '') + (rt.damage ? chip('New damage', 'amber') : chip('No new damage', 'green')) + '</div>' +
       (rt.damage && rt.damageNote ? '<div class="small bk-dmgnote">' + esc(rt.damageNote) + '</div>' : '') +
@@ -590,6 +592,7 @@ function bkStatusGo(b, v) {
       main: hoValid(b, 'out') ? 'Hand over with the checklist' : '', alt: 'Set Car Delivered anyway' }).then(function (r) { if (r === 'main') openFlow('out'); else if (r === 'alt') finish(); });
     return;
   }
+  if (v === 'Car Returned' && !ins.ret && cur === 'Car Delivered' && typeof takeBackOn === 'function' && !takeBackOn()) { closeSheet(true); setTimeout(function () { Handover.start(id, 'in'); }, 320); return; }
   if (v === 'Car Returned' && !ins.ret) {
     var never = cur !== 'Car Delivered' && !ins.agent;
     bkChoice({ title: never ? 'This car was never handed over' : 'No take back was recorded',

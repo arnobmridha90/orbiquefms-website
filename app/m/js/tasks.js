@@ -114,7 +114,7 @@ function tkBookingLine(t) { var b = t.booking ? bk(t.booking) : null; if (!b) re
 function tkHandoverBtn(t) {
   var b = t.booking ? bk(t.booking) : null; if (!b || t.status === 'Completed' || t.status === 'Cancelled') return '';
   if (/^Delivery/.test(t.type || '') && UPCOMING.indexOf(b.bookingStatus) >= 0) return '<button type="button" class="btn tk-big" data-ho="out" data-b="' + b.id + '">' + I('key') + 'Hand over</button>';
-  if (/^Return/.test(t.type || '') && b.bookingStatus === 'Car Delivered') return '<button type="button" class="btn tk-big" data-ho="in" data-b="' + b.id + '">' + I('in') + 'Take back</button>';
+  if (/^Return/.test(t.type || '') && b.bookingStatus === 'Car Delivered') return '<button type="button" class="btn tk-big" data-ho="in" data-b="' + b.id + '">' + I('in') + hoInLabel() + '</button>';
   return '';
 }
 function tkCard(t, big) {

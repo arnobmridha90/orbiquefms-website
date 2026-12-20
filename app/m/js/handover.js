@@ -52,7 +52,13 @@ function hoLastKm(carId) {
   (S.odometer || []).forEach(function (o) { if (o.car === carId && o.trusted !== false && +o.km > best) best = +o.km; });
   return Math.max(best, +(car(carId) || {}).km || 0);
 }
-function hoSteps(dir) {
+/* the take-back checklist can be switched off per company (Settings, Car return: settings.takeBackCheck = false).
+   Off: taking a car back is one step, the return time; no km, fuel, damage or deposit step. The deposit is then
+   handled on the booking's deposit refund. */
+function takeBackOn() { return B().takeBackCheck !== false; }
+function hoInLabel() { return takeBackOn() ? 'Take back' : 'Car returned'; }
+function hoSteps(dir, quick) {
+  if (dir === 'in' && (quick == null ? !takeBackOn() : quick)) return [{ id: 'time', t: 'Return time' }];
   return dir === 'in' ? [{ id: 'odo', t: 'Odometer' }, { id: 'fuel', t: 'Fuel' }, { id: 'damage', t: 'Damage' }, { id: 'time', t: 'Return time' }, { id: 'deposit', t: 'Deposit' }]
     : [{ id: 'papers', t: 'Check papers' }, { id: 'photos', t: 'Car photos' }, { id: 'odo', t: 'Odometer' }, { id: 'fuel', t: 'Fuel' }, { id: 'note', t: 'Note' }, { id: 'time', t: 'Handover time' }];
 }
@@ -90,7 +96,10 @@ var Handover = (function () {
     /* a time filled in by itself is 'now', so a resumed draft moves it to the real now; a time the person typed is kept */
     if (resumed && st.autoTime && st.date) { st.date = toLocalInput(new Date()); st.time = toTimeInput(new Date()); }
     st.car = st.car || {}; st.keep = st.keep || {}; st.dmgPhotos = st.dmgPhotos || [];
-    if (st.step >= hoSteps(dir).length) st.step = hoSteps(dir).length - 1;
+    /* the company switched the take-back checklist off: a return is just its time (a draft from before keeps nothing else) */
+    st.quick = dir === 'in' && !takeBackOn();
+    if (st.quick) { st.km = ''; st.fuel = ''; st.dmg = ''; st.dmgPhotos = []; st.keep = {}; st.odoPhoto = null; }
+    if (st.step >= hoSteps(dir, st.quick).length) st.step = hoSteps(dir, st.quick).length - 1;
     var sh = sheet('<div class="hoc" id="hoBody"></div>', null, { full: true, stack: SHEETS.length > 0, cls: 'ho-sheet', noSwipe: true, onClose: function () { if (cur && cur.sh === sh) { var nt = $('#hoNote', sh), dn = $('#hoDmgNote', sh); if (nt) cur.st.note = nt.value; if (dn) cur.st.dmgNote = dn.value; persist(); cur = null; if (/^#(home|schedule|tasks|booking\/)/.test(location.hash || '#home') || !location.hash) render(false, true); } } });
     cur = { st: st, b: b, sh: sh, resumed: resumed, err: '' };
     draw();
@@ -115,12 +124,12 @@ var Handover = (function () {
   function sampleBtn(what) { if (window.FMS_CONFIG) return ''; /* the real app: real photos only */ return '<button type="button" class="btn link ho-sample" data-sample="' + what + '">' + I('image') + 'No camera? Use sample photos</button>'; }
   function draw(focus) {
     if (!cur) return;
-    var st = cur.st, b = cur.b, c = car(b.car) || {}, cu = cust(b.cust), steps = hoSteps(st.dir), s = steps[st.step], last = st.step === steps.length - 1, out = st.dir === 'out';
+    var st = cur.st, b = cur.b, c = car(b.car) || {}, cu = cust(b.cust), steps = hoSteps(st.dir, st.quick), s = steps[st.step], last = st.step === steps.length - 1, out = st.dir === 'out';
     if ((s.id === 'time' || s.id === 'deposit') && !st.date) { st.date = toLocalInput(new Date()); st.time = toTimeInput(new Date()); st.autoTime = true; }
     var head = '<div class="sheet-head"><div class="grow"><h3>' + (out ? 'Hand over ' : 'Take back ') + esc(c.plate || '') + '</h3><p class="lead">' + esc(cu.name) + ' · ' + esc(placeText(b, out ? 'pick' : 'ret')) + '</p></div>' +
       '<button class="iconbtn" type="button" id="hoX" aria-label="Close">' + I('x', 2.2) + '</button></div>' +
       '<div class="ho-prog" aria-hidden="true">' + steps.map(function (x, i) { return '<i class="' + (i < st.step ? 'done' : i === st.step ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
-      '<div class="ho-stepname">Step ' + (st.step + 1) + ' of ' + steps.length + ' · <b>' + esc(s.t) + '</b>' + (cur.resumed && st.step > 0 ? '<button type="button" class="ho-over" id="hoOver">Start over</button>' : '') + '</div>';
+      '<div class="ho-stepname">' + (steps.length > 1 ? 'Step ' + (st.step + 1) + ' of ' + steps.length + ' · ' : '') + '<b>' + esc(s.t) + '</b>' + (cur.resumed && st.step > 0 ? '<button type="button" class="ho-over" id="hoOver">Start over</button>' : '') + '</div>';
     var body = (cur.resumed && st.step > 0 ? '<div class="banner blue">' + I('info') + '<div>Picked up where you left off. Your answers so far are kept.</div></div>' : '') +
       (cur.err ? '<div class="banner red" id="hoErr">' + I('warn') + '<div>' + esc(cur.err) + '</div></div>' : '') + stepHtml(s.id);
     var foot = '<div class="sheet-foot ho-foot"><div class="ho-saving" id="hoSaving" hidden><div class="ho-bar"><i id="hoBarI"></i></div><span id="hoSavT">Saving...</span></div>' +
@@ -173,7 +182,7 @@ var Handover = (function () {
       if (when) {
         var diff = when - plan, h = Math.round(Math.abs(diff) / HOUR * 10) / 10;
         if (out && Math.abs(diff) > 2 * HOUR) info = '<div class="banner amber">' + I('clock') + '<div>This is <b>' + hoHoursText(Math.round(h)) + ' ' + (diff > 0 ? 'after' : 'before') + '</b> the planned start (' + esc(when === null ? '' : dShort(plan) + ', ' + hm(plan)) + '). Check the time.</div></div>';
-        if (!out) { var lh = hoLateH(b, when); info = lh ? '<div class="banner red">' + I('clock') + '<div><b>' + lateInfo(b.end, when).text + ' late, charged ' + hoHoursText(lh) + '.</b> It was due back ' + esc(dShort(plan) + ', ' + hm(plan)) + '. You can keep a late fee from the deposit in the next step.</div></div>' : (diff < -HOUR ? '<div class="banner amber">' + I('clock') + '<div><b>Back ' + hoEarlyText(-diff) + ' early.</b> It was due back ' + esc(dShort(plan) + ', ' + hm(plan)) + '. The car is free for new bookings from the return time.</div></div>' : '<div class="banner green">' + I('check') + '<div>On time. It was due back ' + esc(dShort(plan) + ', ' + hm(plan)) + '.</div></div>'); }
+        if (!out) { var lh = hoLateH(b, when); info = lh ? '<div class="banner red">' + I('clock') + '<div><b>' + lateInfo(b.end, when).text + ' late, charged ' + hoHoursText(lh) + '.</b> It was due back ' + esc(dShort(plan) + ', ' + hm(plan)) + '. ' + (st.quick ? 'Set the late fee on the deposit refund.' : 'You can keep a late fee from the deposit in the next step.') + '</div></div>' : (diff < -HOUR ? '<div class="banner amber">' + I('clock') + '<div><b>Back ' + hoEarlyText(-diff) + ' early.</b> It was due back ' + esc(dShort(plan) + ', ' + hm(plan)) + '. The car is free for new bookings from the return time.</div></div>' : '<div class="banner green">' + I('check') + '<div>On time. It was due back ' + esc(dShort(plan) + ', ' + hm(plan)) + '.</div></div>'); }
       }
       return '<p class="ho-ask">' + (out ? 'When did the customer get the car?' : 'When did the car come back?') + (st.autoTime ? ' It is set to now.' : when ? ' You set ' + esc(dShort(when) + ', ' + hm(when)) + (Date.now() - when > 30 * MIN ? ' (' + esc(ago(when)) + ')' : '') + '.' : '') + '</p>' +
         '<div class="ho-two"><label class="field"><span>Date</span><input class="inp" type="date" id="hoDate" value="' + esc(st.date) + '" max="' + toLocalInput(new Date()) + '"></label><label class="field"><span>Time</span><input class="inp" type="time" id="hoTime" value="' + esc(st.time) + '"></label></div>' +
@@ -350,7 +359,7 @@ var Handover = (function () {
     return Promise.resolve(true);
   }
   function next() {
-    var st = cur.st, steps = hoSteps(st.dir), s = steps[st.step];
+    var st = cur.st, steps = hoSteps(st.dir, st.quick), s = steps[st.step];
     var nt = $('#hoNote', cur.sh); if (nt) st.note = nt.value;
     var e = check(s.id);
     if (e) { cur.err = e; draw(); return; }
@@ -374,9 +383,9 @@ var Handover = (function () {
   function finish(c0) {
     if (c0.st.autoTime) { var nw = new Date(); c0.st.date = toLocalInput(nw); c0.st.time = toTimeInput(nw); }
     var st = c0.st, b = c0.b, out = st.dir === 'out', at = hoWhen(st).toISOString(), km = +st.km, c = car(b.car), gps = st.gps || hoGps();
-    var trusted = st.trusted !== false;
+    var trusted = st.trusted !== false, quick = !out && !!st.quick;
     S.odometer = S.odometer || [];
-    S.odometer.push({ id: uid(), car: b.car, km: km, at: at, source: out ? 'handover' : 'return', by: S.me, trusted: trusted, booking: b.id, note: trusted ? '' : st.whyNot || 'Not trusted' });
+    if (!quick) S.odometer.push({ id: uid(), car: b.car, km: km, at: at, source: out ? 'handover' : 'return', by: S.me, trusted: trusted, booking: b.id, note: trusted ? '' : st.whyNot || 'Not trusted' });
     if (c && trusted && km > (+c.km || 0)) c.km = km;
     b.inspection = b.inspection || { agent: null, customer: null };
     if (out) {
@@ -387,8 +396,8 @@ var Handover = (function () {
       if (st.dueAtOut > 0.99) bLog(b, 'Handed over with ' + rm(st.dueAtOut) + ' due');
     } else {
       var lh = hoLateH(b, at);
-      b.returnKm = km; b.returnFuel = st.fuel;
-      b.inspection.ret = { km: km, fuel: st.fuel, odometer: st.odoPhoto, damage: st.dmg === 'Yes', damagePhotos: st.dmg === 'Yes' ? st.dmgPhotos.slice() : [], damageNote: st.dmg === 'Yes' ? String(st.dmgNote || '').trim() : '', at: at, gps: gps, by: S.me, lateHours: lh, trusted: trusted };
+      b.returnKm = quick ? null : km; b.returnFuel = quick ? null : st.fuel;
+      b.inspection.ret = quick ? { quick: true, at: at, by: S.me, lateHours: lh, kept: 0, keptKinds: [], depositAt: calcBooking(b).depositReceived } : { km: km, fuel: st.fuel, odometer: st.odoPhoto, damage: st.dmg === 'Yes', damagePhotos: st.dmg === 'Yes' ? st.dmgPhotos.slice() : [], damageNote: st.dmg === 'Yes' ? String(st.dmgNote || '').trim() : '', at: at, gps: gps, by: S.me, lateHours: lh, trusted: trusted };
       S.deductions = S.deductions || [];
       var keptT = 0, keptKinds = [], toPrice = [];
       Object.keys(st.keep).forEach(function (k) {
@@ -398,11 +407,11 @@ var Handover = (function () {
         S.deductions.push({ id: uid(), booking: b.id, kind: x.kind, amt: amt, note: note, photo: k === 'Damage' && st.dmgPhotos[0] ? st.dmgPhotos[0] : null, by: S.me, at: new Date().toISOString() });
         bLog(b, 'Deposit adjustment added: ' + x.kind + ' ' + rm(amt) + (note ? ' (' + note + ')' : ''));
       });
-      b.inspection.ret.kept = Math.round(keptT * 100) / 100; b.inspection.ret.keptKinds = keptKinds; b.inspection.ret.depositAt = calcBooking(b).depositReceived;
+      if (!quick) b.inspection.ret.kept = Math.round(keptT * 100) / 100; b.inspection.ret.keptKinds = keptKinds; b.inspection.ret.depositAt = calcBooking(b).depositReceived;
       if (toPrice.length) { b.inspection.ret.toPrice = toPrice; bLog(b, 'To charge, amount for the office to set: ' + toPrice.join(', ')); notify('change', b.code + ': set the charges', toPrice.join(', '), '#booking/' + b.id, {}); }
       b.actualEnd = at; /* the car is free from the real return time (busy() reads this) */
       var nt2 = hoCloseTasks(b, 'in'), overBy = 0;
-      setBookingStatus(b, 'Car Returned', { text: 'Car returned at ' + placeText(b, 'ret') + ' (' + st.fuel + ', ' + hoKm(km) + (st.dmg === 'Yes' ? ', new damage noted' : ', no new damage') + (lh ? ', ' + hoHoursText(lh) + ' late' : '') + ')' + (nt2 ? ', task done' : '') });
+      setBookingStatus(b, 'Car Returned', { text: 'Car returned at ' + placeText(b, 'ret') + (quick ? (lh ? ' (' + hoHoursText(lh) + ' late)' : '') : ' (' + st.fuel + ', ' + hoKm(km) + (st.dmg === 'Yes' ? ', new damage noted' : ', no new damage') + (lh ? ', ' + hoHoursText(lh) + ' late' : '') + ')') + (nt2 ? ', task done' : '') });
       /* kept more than the deposit: the extra goes on the bill, the deposit is closed with nothing to return */
       if (typeof Deposit !== 'undefined') { overBy = Deposit.syncOver(b); if (overBy > 0) { Deposit.closeKept(b, 'All of the deposit was kept'); if (calcBooking(b).due > 0.99) setPaymentStatus(b, 'Extension Due', 'kept more than the deposit'); } }
     }
@@ -424,7 +433,7 @@ var Handover = (function () {
       var comp = Fees.companionOpen(b, group) ? '<button type="button" class="btn link" id="hoComp">' + I('users') + 'I came along: record a companion fee</button>' : '';
       box.innerHTML = '<div class="ho-done"><div class="confirm-ic ok">' + I('check', 2.6) + '</div><h3>' + (out ? 'Car handed over' : 'Car returned') + '</h3>' +
         '<p class="lead">' + esc(b.code + ' · ' + ((car(b.car) || {}).plate || '') + ' · ' + cust(b.cust).name) + '</p>' +
-        '<div class="ho-sum"><div><span>Odometer</span><b>' + esc(hoKm(x.km)) + (x.trusted === false ? ' ' + chip('Not trusted', 'amber') : '') + '</b></div><div><span>Fuel</span><b>' + esc(x.fuel) + '</b></div><div><span>Time</span><b>' + esc(dShort(x.at) + ', ' + hm(x.at)) + '</b></div>' +
+        '<div class="ho-sum">' + (x.quick ? '' : '<div><span>Odometer</span><b>' + esc(hoKm(x.km)) + (x.trusted === false ? ' ' + chip('Not trusted', 'amber') : '') + '</b></div><div><span>Fuel</span><b>' + esc(x.fuel) + '</b></div>') + '<div><span>Time</span><b>' + esc(dShort(x.at) + ', ' + hm(x.at)) + '</b></div>' +
         (out ? '' : '<div><span>Payment status</span><b>' + payChip(b) + '</b></div>' + (x.lateHours ? '<div><span>Late</span><b>' + hoHoursText(x.lateHours) + '</b></div>' : '')) + '</div>' +
         fee + comp + '</div>' +
         (function () {

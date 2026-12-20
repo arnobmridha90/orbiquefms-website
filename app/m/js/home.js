@@ -171,7 +171,7 @@ VIEWS.home = function () {
       '<div class="hm-next-when"><span class="hm-cd" data-at="' + e.at + '">' + esc(hmCountdown(e.at)) + '</span><small>' + esc((e.type === 'out' ? 'Pick-up ' : 'Return ') + when(e.at)) + '</small></div>' +
       '<div class="hm-next-who"><b>' + esc(cust(eb.cust).name) + '</b><span>' + esc((ec.plate || '') + ' · ' + (ec.make || '') + ' ' + (ec.model || '')) + '</span><span>' + I('pin') + esc(placeText(eb, e.type === 'out' ? 'pick' : 'ret')) + '</span></div></a>' +
       '<div class="hm-next-act">' + (nx.mine ? chip('Your job', 'blue') : '') + (money && eb.paymentStatus ? payChip(eb) : '') + '<span class="grow"></span>' +
-      (canStart ? '<button type="button" class="btn sm" onclick="hmStartHandover(\'' + eb.id + '\',\'' + e.type + '\')">' + I(e.type === 'out' ? 'key' : 'in') + (typeof hoDraftGet === 'function' && hoDraftGet(eb.id, e.type) ? 'Resume' : e.type === 'out' ? 'Hand over' : 'Take back') + '</button>' : '') + '</div></div>';
+      (canStart ? '<button type="button" class="btn sm" onclick="hmStartHandover(\'' + eb.id + '\',\'' + e.type + '\')">' + I(e.type === 'out' ? 'key' : 'in') + (typeof hoDraftGet === 'function' && hoDraftGet(eb.id, e.type) ? 'Resume' : e.type === 'out' ? 'Hand over' : typeof hoInLabel === 'function' ? hoInLabel() : 'Take back') + '</button>' : '') + '</div></div>';
   }
 
   /* tiles */
