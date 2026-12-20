@@ -89,7 +89,7 @@ function schedRow(ev) {
   var collect = !ev.done && m.due > 0 && can('bookings.see_amounts') ? '<span class="bal due money">' + rm(m.due) + ' to collect</span>' : '';
   var prim = '';
   if (!ev.done && ev.type === 'out' && UPCOMING.indexOf(b.bookingStatus) >= 0) prim = '<button type="button" class="btn sm sc-go" data-ho="out" data-id="' + b.id + '">' + I('key') + (draft ? 'Resume' : 'Hand over') + '</button>';
-  else if (!ev.done && ev.type === 'in' && b.bookingStatus === 'Car Delivered') prim = '<button type="button" class="btn sm sc-go" data-ho="in" data-id="' + b.id + '">' + I('in') + (draft ? 'Resume' : hoInLabel()) + '</button>';
+  else if (!ev.done && ev.type === 'in' && b.bookingStatus === 'Car Delivered') prim = '<button type="button" class="btn sm sc-go" data-ho="in" data-id="' + b.id + '">' + I('in') + (draft ? 'Resume' : 'Take back') + '</button>';
   var tm = hm(ev.at).split(' ');
   return '<div class="sc-card' + (ev.done ? ' done' : '') + (ev.overdue ? ' late' : '') + '">' +
     '<a class="sc-main" href="#booking/' + b.id + '"><div class="sc-time"><b class="num">' + tm[0] + '</b><small>' + tm[1] + '</small>' + (ev.overdue && !ev.done && !sameDay(ev.at, new Date()) ? '<small class="sc-dw">' + esc(dayWord(ev.at)) + '</small>' : '') + '<span class="sc-dir ' + ev.type + '">' + (ev.type === 'out' ? 'Out' : 'Back') + '</span></div>' +

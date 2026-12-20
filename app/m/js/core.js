@@ -332,6 +332,11 @@ function demoImg(kind, label) {
 
 /* ---------------- statuses (stored names; 'Aggreement' only in exports) ---------------- */
 var BK_STATUSES = ['Pending', 'Confirmed', 'Agreement Sent', 'Agreement Signed', 'Car Delivered', 'Car Returned', 'Completed', 'Cancelled'];
+/* Settings, Car return (settings.returnedStep, missing = on). Off: no Car Returned status; a car that comes back goes
+   straight from Car Delivered to Completed (setBookingStatus moves it), and the deposit still goes to Refund Pending. */
+function returnedStepOn() { return B().returnedStep !== false; }
+/* the statuses to offer: without Car Returned when the step is off (kept when a booking already has it) */
+function bkStatusList(cur) { return returnedStepOn() ? BK_STATUSES : BK_STATUSES.filter(function (s) { return s !== 'Car Returned' || s === cur; }); }
 var PAY_STATUSES = ['Deposit Due', 'Deposit Received', 'Full Payment Received', 'Extension Due', 'Extension Paid', 'Refund Pending', 'Deposit Refunded'];
 var EXPORT_STATUS = { 'Agreement Sent': 'Aggreement Sent', 'Agreement Signed': 'Aggreement Signed' };
 /* fixed chip colours, never the brand colour */
@@ -433,7 +438,8 @@ function applyStatusRules(b, prevStatus) {
       b.paymentStatus = moved || 'Deposit Due'; ch.push('payment status to ' + b.paymentStatus);
     }
   }
-  if (b.bookingStatus === 'Car Returned' && prevStatus !== 'Car Returned' && b.paymentStatus !== 'Deposit Refunded') {
+  var backNow = b.bookingStatus === 'Car Returned' || (b.bookingStatus === 'Completed' && prevStatus === 'Car Delivered' && !returnedStepOn());
+  if (backNow && prevStatus !== 'Car Returned' && b.paymentStatus !== 'Deposit Refunded') {
     /* a deposit waits to go back only when one was really received; with nothing received the deposit (and anything else) is still due */
     var mm = calcBooking(b), was = b.paymentStatus;
     if ((+(b.rates || {}).deposit || 0) <= 0) b.paymentStatus = 'Deposit Refunded';
@@ -448,7 +454,9 @@ function applyStatusRules(b, prevStatus) {
 var ON_SIGNED = [];
 /* the one way to change a booking status from a screen: logs, applies the rules, saves */
 function setBookingStatus(b, status, opts) {
-  opts = opts || {}; var prev = b.bookingStatus; if (prev === status) return [];
+  opts = opts || {}; var prev = b.bookingStatus;
+  if (status === 'Car Returned' && !returnedStepOn()) status = 'Completed';   /* the company has no Car Returned step */
+  if (prev === status) return [];
   b.bookingStatus = status;
   var ch = applyStatusRules(b, prev);
   bLog(b, (opts.text || 'Status changed from ' + prev + ' to ' + b.bookingStatus) + (ch.length ? ' (' + ch.join(', ') + ')' : ''), { bookingStatus: [prev, b.bookingStatus] });

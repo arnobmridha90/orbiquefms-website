@@ -101,7 +101,7 @@ PAGES['settings'] = {
     { label: 'Handover fees', icon: 'coins', keywords: 'agent fee delivery return companion rate', run: function (ctx) { setGoSec(ctx, 'fees'); } },
     { label: 'Bank details', icon: 'building-bank', keywords: 'account duitnow transfer', run: function (ctx) { setGoSec(ctx, 'bank'); } },
     { label: 'Card fee', icon: 'credit-card', keywords: 'card charge percent', run: function (ctx) { setGoSec(ctx, 'card'); } },
-    { label: 'Car return settings', icon: 'arrow-back-up', keywords: 'return check take back checklist car returned on off', run: function (ctx) { setGoSec(ctx, 'ret'); } },
+    { label: 'Car return settings', icon: 'arrow-back-up', keywords: 'car returned step status completed on off', run: function (ctx) { setGoSec(ctx, 'ret'); } },
     { label: 'Fleet settings', icon: 'car', keywords: 'summons admin fee dashcam reminder papers', run: function (ctx) { setGoSec(ctx, 'fleet'); } },
     { label: 'Booking assistant rules', icon: 'brand-whatsapp', keywords: 'hours turnaround hold delivery tiers', run: function (ctx) { setGoSec(ctx, 'assistant'); } },
     { label: 'Staff messages', icon: 'message-2', keywords: 'nightly schedule reminder whatsapp', run: function (ctx) { setGoSec(ctx, 'staffmsg'); } },
@@ -541,19 +541,17 @@ SET_DRAW.fleet = function (el, ctx, redraw) {
   });
 };
 
-/* ---------- Car return: the take-back checklist on or off for the whole company ----------
-   Kept in the company settings as takeBackCheck (missing = on). The phone app reads it: off makes a take back one step,
-   the return time, with no km, fuel, damage or deposit steps. */
+/* ---------- Car return: the Car Returned status step on or off for the whole company ----------
+   Kept in the company settings as returnedStep (missing = on). Off: a car that comes back goes straight from Car Delivered
+   to Completed (applyStatusRules moves it), the deposit still goes to Refund Pending, and Car Returned is not offered. */
 SET_DRAW.ret = function (el, ctx, redraw) {
-  var co = ctx.data.company, cur = { on: co.takeBackCheck !== false };
+  var co = ctx.data.company, cur = { on: co.returnedStep !== false };
+  var now = function (on) { return on ? 'On: a car that comes back is Car Returned, then Completed once the deposit is settled.' : 'Off: a car that comes back goes straight from Car Delivered to Completed. The deposit still waits to be returned (Refund Pending).'; };
   setFormCard(el, ctx, redraw, 'ret', cur, {
-    title: 'Car return', desc: 'How staff take a car back at the end of a rental. For everyone in the company, on phones and computers.',
-    body: function (dr) {
-      return UI.switch({ key: 'on', label: 'Return check', checked: dr.on, help: 'Staff go through km, fuel, damage, return time and deposit when a car comes back.' }) +
-        '<p class="b2 set-ret-now">' + (dr.on ? 'On: taking a car back goes through the checklist on the phone.' : 'Off: staff only set the time the car came back, and the car is free from then. The deposit is checked on the deposit refund.') + '</p>';
-    },
-    read: function (f, dr) { if ('on' in f) dr.on = !!f.on; var p = el.querySelector('.set-ret-now'); if (p) p.textContent = dr.on ? 'On: taking a car back goes through the checklist on the phone.' : 'Off: staff only set the time the car came back, and the car is free from then. The deposit is checked on the deposit refund.'; },
-    save: function (dr) { var ch = setDiff('Return check', co.takeBackCheck !== false ? 'On' : 'Off', dr.on ? 'On' : 'Off'); co.takeBackCheck = !!dr.on; return ch; },
+    title: 'Car return', desc: 'What a booking becomes when the car comes back. For everyone in the company, on phones and computers.',
+    body: function (dr) { return UI.switch({ key: 'on', label: 'Car Returned step', checked: dr.on, help: 'Keep the Car Returned status between Car Delivered and Completed.' }) + '<p class="b2 set-ret-now">' + now(dr.on) + '</p>'; },
+    read: function (f, dr) { if ('on' in f) dr.on = !!f.on; var p = el.querySelector('.set-ret-now'); if (p) p.textContent = now(dr.on); },
+    save: function (dr) { var ch = setDiff('Car Returned step', co.returnedStep !== false ? 'On' : 'Off', dr.on ? 'On' : 'Off'); co.returnedStep = !!dr.on; return ch; },
     saved: 'Car return saved.'
   });
 };

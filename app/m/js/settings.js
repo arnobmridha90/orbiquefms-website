@@ -48,8 +48,8 @@ VIEWS.settings = function () {
 
     stSec('Fees', 'fees', 'billing') + '<div class="card st-card">' + stRow('Card fee', esc((b.cardFee || {}).pct || 0) + '% + ' + rm((b.cardFee || {}).fixed || 0)) + stRow('Summons admin fee', rm(b.summonsAdminFee)) + '</div>' +
 
-    stSec('Car return', 'ret', 'billing') + '<div class="card st-card">' + stRow('Return check', b.takeBackCheck === false ? chip('Off', 'grey') : chip('On', 'green')) + '</div>' +
-    '<p class="small muted st-lead">' + (b.takeBackCheck === false ? 'Off: staff only set the time the car came back. No km, fuel, damage or deposit steps.' : 'On: taking a car back goes through the checklist: km, fuel, damage, return time and deposit.') + '</p>' +
+    stSec('Car return', 'ret', 'billing') + '<div class="card st-card">' + stRow('Car Returned step', b.returnedStep === false ? chip('Off', 'grey') : chip('On', 'green')) + '</div>' +
+    '<p class="small muted st-lead">' + (b.returnedStep === false ? 'Off: when a car comes back the booking goes straight from Car Delivered to Completed. The deposit still waits to be returned.' : 'On: when a car comes back the booking is Car Returned, then Completed once the deposit is settled.') + '</p>' +
 
     stSec('Company signature', '', '', owner ? '<button type="button" class="st-edit" id="stSig">' + I('edit') + (b.signature ? 'Redraw' : 'Draw') + '</button>' : '') +
     '<div class="card st-sigcard">' + (b.signature ? '<img src="' + imgSrc(b.signature) + '" alt="Company signature">' : '<div class="small muted">No signature yet. ' + (owner ? 'Draw it with your finger; it goes on agreements, invoices and receipts.' : 'The owner can add one.') + '</div>') + '</div>' +
@@ -140,11 +140,11 @@ function stBank() {
   stForm('Bank details', 'Customers pay into this account', [{ k: 'name', label: 'Bank', v: bk0.name, req: true }, { k: 'accName', label: 'Account name', v: bk0.accName, req: true }, { k: 'accNo', label: 'Account no.', v: bk0.accNo, req: true }],
     function (v) { var ch = stDiff(bk0, v, { accName: 'account name', accNo: 'account no.' }); if (!Object.keys(ch).length) return; S.settings.bank = Object.assign({}, bk0, v); stSave('Bank details changed', ch); say('Bank details saved'); });
 }
-/* Car return: the take-back checklist on or off for the whole company (settings.takeBackCheck, read by takeBackOn() in handover.js) */
+/* Car return: the Car Returned status step on or off for the whole company (settings.returnedStep, read by returnedStepOn() in core.js) */
 function stReturn() {
-  var was = S.settings.takeBackCheck !== false;
-  stForm('Car return', 'For everyone in the company, on phones and computers', [{ k: 'on', label: 'Return check', v: was, type: 'sw', hint: 'On: km, fuel, damage, return time and deposit when a car comes back. Off: staff only set the time it came back.' }],
-    function (v) { if (v.on === was) return; S.settings.takeBackCheck = !!v.on; stSave('Return check switched ' + (v.on ? 'on' : 'off'), { 'return check': [was ? 'On' : 'Off', v.on ? 'On' : 'Off'] }); say('Return check ' + (v.on ? 'on' : 'off')); });
+  var was = S.settings.returnedStep !== false;
+  stForm('Car return', 'For everyone in the company, on phones and computers', [{ k: 'on', label: 'Car Returned step', v: was, type: 'sw', hint: 'On: a car that comes back is Car Returned, then Completed. Off: it goes straight from Car Delivered to Completed.' }],
+    function (v) { if (v.on === was) return; S.settings.returnedStep = !!v.on; stSave('Car Returned step switched ' + (v.on ? 'on' : 'off'), { 'Car Returned step': [was ? 'On' : 'Off', v.on ? 'On' : 'Off'] }); say('Car Returned step ' + (v.on ? 'on' : 'off')); });
 }
 function stFees() {
   var cf = S.settings.cardFee || { pct: 0, fixed: 0 };
