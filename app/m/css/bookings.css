@@ -71,6 +71,11 @@
 .bk-dep.wait { background: var(--t-blue-bg); color: #163F7E; }
 .bk-dep.done { background: var(--t-orange-bg); color: #6E3409; }
 .bk-dep .btn { flex: none; }
+.bk-dep.held { background: #F1F3F7; color: #2A3140; }
+.bk-dep:has(.bk-dep-btns) { flex-wrap: wrap; }
+.bk-dep-btns { display: flex; gap: 8px; flex: 1 0 100%; }
+.bk-dep-btns .btn { flex: 1 1 0; }
+.bk-dep-btns .btn.ghost:last-child { flex: 0 0 auto; }
 .bk-cust { padding: 12px 14px; }
 .bk-cust-top { display: flex; align-items: center; gap: 10px; }
 .bk-cust-top .grow { flex: 1; min-width: 0; }

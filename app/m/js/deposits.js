@@ -8,7 +8,7 @@
    Rules follow the reference: a refund is recorded once, more than due is refused, less than due asks what the rest is kept for. */
 var DED_KINDS = ['Damage', 'Fuel', 'Cleaning', 'Summons', 'Late return fee', 'Other'];
 var REFUND_METHODS = [
-  { v: 'Bank transfer', icon: 'bank', hint: 'Online transfer from the company bank. Add the transfer slip: it is read for you.' },
+  { v: 'Bank transfer', icon: 'bank', hint: 'Online transfer from the company bank. The slip above is needed.' },
   { v: 'Card', icon: 'cash', hint: 'Refunded to the customer’s card.' },
   { v: 'Cash', icon: 'cash', hint: 'Handed back in cash. Choose who gave it.' }
 ];
@@ -317,6 +317,8 @@ var Deposit = (function () {
   }
 
   /* record how the deposit went back */
+  /* does a name read from a slip look like the customer's? (any word of 3+ letters in common) */
+  function nameLike(a, b) { var w = String(b || '').toUpperCase().split(/[^A-Z]+/).filter(function (x) { return x.length > 2 && ['BIN', 'BINTI', 'A/L', 'A/P'].indexOf(x) < 0; }); var A = String(a || '').toUpperCase(); return !w.length || w.some(function (x) { return A.indexOf(x) >= 0; }); }
   function refundSheet(b, x, done) {
     var due = x.net, cu = cust(b.cust), now = new Date();
     var st = { method: '', slip: null, slipHash: null, read: null, by: S.me, kept: '', busy: false };
@@ -335,14 +337,17 @@ var Deposit = (function () {
       if (due <= 0) {
         h += '<p class="lead">Nothing is returned, so no payment details are needed. This closes the deposit.</p>';
       } else {
+        /* the slip comes first: it is read, and fills the method, amount, date, time and reference */
+        var rd = st.read, toBad = rd && rd.to && !nameLike(rd.to, cu.name);
+        h += '<div class="field rf-slipf"><span>Refund slip</span>' + (st.slip ?
+          '<div class="dep-ph"><span class="thumb"><img alt="Slip" src="' + imgSrc(st.slip) + '"></span><div class="grow small">' + (st.busy ? '<span class="dep-reading">Reading the slip…</span>' : rd ? (rd.amount != null || rd.ref ? 'Read from the slip: ' + esc([rd.amount != null ? rm(rd.amount) : '', rd.date ? dFull(rd.date + 'T00:00') : '', rd.time && rd.date ? hm(fromInputs(rd.date, rd.time)) : '', rd.ref ? 'ref ' + rd.ref : '', rd.to ? 'to ' + rd.to : ''].filter(Boolean).join(', ')) + '. Check they are right.' : 'Nothing could be read from this slip. Type the details below.') : '') + '</div><button type="button" class="btn sm ghost" id="rfSlipX" aria-label="Remove the slip">' + I('trash') + '</button></div>' +
+            (toBad ? '<small class="err">The slip names ' + esc(rd.to) + ', but the customer is ' + esc(cu.name) + '. Check it went to the right person.</small>' : '') :
+          '<div class="rf-slip-add"><div class="rf-slip-ic">' + I('receipt') + '</div><div class="grow"><b>Start with the slip</b><small>Add the bank transfer slip or a screenshot of it. The amount, date, time and reference are read for you.</small></div></div>' +
+            '<div class="btnrow"><button type="button" class="btn ghost" id="rfSlipT">' + I('camera') + 'Take a photo</button><button type="button" class="btn ghost" id="rfSlipG">' + I('image') + 'Choose a screenshot</button>' + (window.FMS_CONFIG ? '' : '<button type="button" class="btn ghost" id="rfSlipS">' + I('image') + 'Sample slip</button>') + '</div>' +
+            '<small class="hint">No slip? Returned in cash or to the card: choose how below.</small>') +
+          '<small class="err" id="rfErr_slip"></small></div>';
         h += '<div class="field"><span>How did it go back?</span><div class="seg dep-meth" id="rfMeth">' + REFUND_METHODS.map(function (m) { return '<button type="button" data-m="' + m.v + '" class="' + (st.method === m.v ? 'on' : '') + '">' + I(m.icon) + m.v + '</button>'; }).join('') + '</div>' +
           (st.method ? '<small class="hint">' + esc(byId(REFUND_METHODS.map(function (m) { return { id: m.v, hint: m.hint }; }), st.method).hint) + '</small>' : '') + '<small class="err" id="rfErr_method"></small></div>';
-        if (st.method === 'Bank transfer') {
-          h += '<div class="field"><span>Transfer slip</span>' + (st.slip ?
-            '<div class="dep-ph"><span class="thumb"><img alt="Slip" src="' + imgSrc(st.slip) + '"></span><div class="grow small">' + (st.busy ? '<span class="dep-reading">Reading the slip…</span>' : st.read ? 'Read from the slip: ' + esc([rm(st.read.amount), dFull(st.read.date + 'T00:00'), st.read.time ? hm(fromInputs(st.read.date, st.read.time)) : '', st.read.ref ? 'ref ' + st.read.ref : ''].filter(Boolean).join(', ')) + '. Check they are right.' : '') + '</div><button type="button" class="btn sm ghost" id="rfSlipX">' + I('trash') + '</button></div>' :
-            '<div class="btnrow"><button type="button" class="btn ghost" id="rfSlipT">' + I('camera') + 'Take a photo</button><button type="button" class="btn ghost" id="rfSlipS">' + I('image') + 'Sample slip</button></div>') +
-            '<small class="err" id="rfErr_slip"></small></div>';
-        }
         if (st.method === 'Cash') {
           h += '<div class="field"><span>Refunded by</span><button type="button" class="carfield" id="rfBy"><span class="av sm" style="background:' + avColor(who(st.by)) + '">' + initials(who(st.by)) + '</span><span class="grow"><b>' + esc(who(st.by)) + (st.by === S.me ? ' (me)' : '') + '</b><small class="muted">The cash comes off what this person holds</small></span>' + I('down') + '</button><small class="err" id="rfErr_by"></small></div>';
         }
@@ -364,21 +369,26 @@ var Deposit = (function () {
       var amtEl = $('#rf_amt', sh); if (amtEl) amtEl.onchange = function () { grab(); draw(); };
       var take = function (sample) {
         grab();
-        var p = sample ? Media.sample('slip', 'Refund slip').then(function (r) { return { dataUrl: 'demo:slip:Refund slip', hash: r.hash }; }) : Media.photo({ maxPx: 900, quality: .55 });
+        var p = sample === true ? Media.sample('slip', 'Refund slip').then(function (r) { return { dataUrl: 'demo:slip:Refund slip', hash: r.hash }; }) : Media.photo({ maxPx: 1400, quality: .7, capture: sample === 'gallery' ? false : undefined });
         p.then(function (r) {
           var dup = slipUsed(r.hash, '');
           if (dup) { say('This slip was already uploaded: it is on ' + dup + '. The same slip cannot be recorded twice.'); return; }
-          st.slip = r.dataUrl; st.slipHash = r.hash; st.busy = true; st.read = null; draw();
-          Media.readSlip(r.dataUrl + (sample ? st.slipHash : ''), { expect: due }).then(function (rd) {
+          st.slip = r.dataUrl; st.slipHash = r.hash; st.busy = true; st.read = null; if (!st.method || st.method === 'Card') st.method = 'Bank transfer'; draw();
+          Media.readSlip(r.dataUrl + (sample === true ? st.slipHash : ''), { expect: due }).then(function (rd) {
             if (!sh.isConnected) return;
             st.busy = false; st.read = rd;
-            keep.amt = rd.amount != null ? money2(rd.amount) : ''; keep.date = rd.date; keep.time = rd.time; keep.ref = rd.ref;
+            /* only what was read replaces what is there: a slip that could not be read keeps the amount due */
+            if (rd.amount != null) keep.amt = money2(rd.amount);
+            if (rd.date && (!rd.found || rd.found.indexOf('date') >= 0)) keep.date = rd.date;
+            if (rd.time && (!rd.found || rd.found.indexOf('time') >= 0)) keep.time = rd.time;
+            if (rd.ref) keep.ref = rd.ref;
             draw();
           });
         }, function () {});
       };
       if ($('#rfSlipT', sh)) $('#rfSlipT', sh).onclick = function () { take(false); };
       if ($('#rfSlipS', sh)) $('#rfSlipS', sh).onclick = function () { take(true); };
+      if ($('#rfSlipG', sh)) $('#rfSlipG', sh).onclick = function () { take('gallery'); };
       if ($('#rfSlipX', sh)) $('#rfSlipX', sh).onclick = function () { grab(); st.slip = null; st.slipHash = null; st.read = null; st.busy = false; draw(); };
       if ($('#rfBy', sh)) $('#rfBy', sh).onclick = function () { grab(); Pickers.staff({ title: 'Who handed the cash back?', selected: [st.by], includeOff: true, onPick: function (p) { if (p) { st.by = p.id; draw(); } } }); };
       $('#rfSave', sh).onclick = function () { grab(); save1(); };
@@ -403,7 +413,7 @@ var Deposit = (function () {
       else if (when.getTime() > Date.now() + 5 * MIN) ok = err('date', 'The date cannot be in the future.');
       if (!ok) { var e1 = $$('.err', sh).filter(function (e) { return e.textContent; })[0]; if (e1) e1.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       if (due > 0) {
-        var dupPic = st.method === 'Bank transfer' ? slipUsed(st.slipHash, '') : null, dupRef = dupPic ? null : slipUsed(null, keep.ref), dupEl;
+        var dupPic = st.slip ? slipUsed(st.slipHash, '') : null, dupRef = dupPic ? null : slipUsed(null, keep.ref), dupEl;
         if (dupPic) { err('slip', 'This slip was already uploaded: it is on ' + dupPic + '. The same slip cannot be recorded twice.'); dupEl = $('#rfErr_slip', sh); }
         else if (dupRef) { err('ref', 'This reference is already on ' + dupRef + '. The same transfer cannot be recorded twice.'); dupEl = $('#rfErr_ref', sh); var ri = $('#rf_ref', sh); if (ri) ri.classList.add('bad'); }
         if (dupPic || dupRef) { if (dupEl) dupEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); say(dupPic ? 'This slip was already used' : 'This reference was already used'); return; }
@@ -413,7 +423,7 @@ var Deposit = (function () {
         S.deductions = S.deductions || [];
         S.deductions.push({ id: uid(), booking: b.id, kind: st.kept, amt: kept, note: keep.keptNote.trim() || 'Kept when the refund was recorded', photo: null, by: S.me, at: when.toISOString(), paymentId: null, refundId: recId });
       }
-      var method = due > 0 ? st.method : '', rec = { id: recId, booking: b.id, amt: due > 0 ? amt : 0, method: method, slip: method === 'Bank transfer' ? st.slip : null, slipHash: method === 'Bank transfer' ? st.slipHash : null,
+      var method = due > 0 ? st.method : '', rec = { id: recId, booking: b.id, amt: due > 0 ? amt : 0, method: method, slip: due > 0 ? st.slip : null, slipHash: due > 0 ? st.slipHash : null,
         ref: due > 0 ? keep.ref.trim() : '', at: when.toISOString(), by: S.me, refundBy: method === 'Cash' ? st.by : null, note: keep.note.trim(), voided: false, received: x.basis, notRecorded: x.notRecorded || undefined };
       S.refunds = S.refunds || []; S.refunds.push(rec);
       bLog(b, rec.amt > 0 ? 'Deposit returned: ' + rm(rec.amt) + ' by ' + method.toLowerCase() + (method === 'Cash' && st.by !== S.me ? ' (handed back by ' + who(st.by) + ')' : '') + (kept ? ', ' + rm(kept) + ' kept for ' + st.kept.toLowerCase() : '') : 'Deposit closed: nothing returned');
@@ -423,6 +433,23 @@ var Deposit = (function () {
       if (location.hash.indexOf('#deposits') === 0 || location.hash.indexOf('#booking/') === 0) render(false, true);
     };
     draw();
+  }
+
+  /* "Refund deposit" on a booking: straight to the refund (slip first). The deposit page opens instead when the
+     deposit was never recorded (it must be typed there) or nothing is left to return. */
+  function refundNow(bId) {
+    var b = bk(bId); if (!b) { say('Booking not found'); return; }
+    if (!can('deposits.refund')) { say('Ask the owner for "Record refunds" access'); return; }
+    sync(bId);
+    var x = info(b);
+    if (x.refund || x.notRecorded || x.state === 'used' || x.over) { open(bId); return; }
+    var go = function () { refundSheet(b, x, function () {}); };
+    if (['Car Returned', 'Completed', 'Cancelled'].indexOf(b.bookingStatus) < 0) {
+      confirm({ title: 'The car is not back yet', text: 'The car of ' + b.code + ' is not marked returned yet (' + (b.bookingStatus || 'no status') + '). The deposit is the security for the rental. Return it anyway?', ok: 'Return the deposit now', cancel: 'Not now', icon: 'warn' })
+        .then(function (y) { if (y) later(go, 320); });
+      return;
+    }
+    go();
   }
 
   /* adjustments made while recording this refund (the part not returned): linked by refundId, or for older records by the note and time */
@@ -490,7 +517,7 @@ var Deposit = (function () {
     $('#ssCp', sh).onclick = function () { Share.copy($('#ssTx', sh).value); };
   }
 
-  return { openSummons: openSummons, takeSummons: takeSummons, refundsOf: refundsOf, refundParts: refundParts, syncOver: syncOver, closeKept: closeKept, open: open, adjust: adjust, statement: statement, info: info, sync: sync, syncAll: syncAll, index: index, refundOf: refundOf, slipUsed: slipUsed,
+  return { refund: refundNow, openSummons: openSummons, takeSummons: takeSummons, refundsOf: refundsOf, refundParts: refundParts, syncOver: syncOver, closeKept: closeKept, open: open, adjust: adjust, statement: statement, info: info, sync: sync, syncAll: syncAll, index: index, refundOf: refundOf, slipUsed: slipUsed,
     left: function (bId) { var b = bk(bId); return b ? info(b).net : 0; }, waitChip: waitChip, waitLabel: waitLabel, stateChip: stateChip, viewPic: viewPic };
 })();
 

@@ -58,3 +58,6 @@
 .pg-deposits .dep-q > .inp:not(.srch){flex:0 1 220px;margin:0}
 @media (max-width:560px){.pg-deposits .dep-q > *,.pg-deposits .dep-q > .inp:not(.srch){flex:1 1 100%;max-width:none}}
 .dep-given{padding:12px;border-radius:8px;background:var(--hover)}
+/* refund dialog: the slip comes first */
+.dep-slipfirst [data-dz]{margin-bottom:4px}
+.dep-slipfirst .b2{display:block;margin-top:4px}
