@@ -497,6 +497,7 @@
         d.reminders.push({ id: 'svc:' + c.id + ':Oil change', car: c.id, service: 'Oil change', km: NUM(c.serviceEveryKm), days: NUM(c.serviceEveryDays), lastKm: c.lastServiceKm == null ? null : NUM(c.lastServiceKm), lastAt: DT(c.lastServiceAt), on: true, snoozedUntil: null, legacy: true });
     });
     co.serviceSoonKm = +st.serviceSoonKm > 0 ? +st.serviceSoonKm : 1000;
+    co.returnedStep = st.returnedStep !== false;   /* Settings, Car return: the Car Returned status step on or off */
     d.trackerAccounts = []; d.trackers = []; d.alarms = [];
 
     /* summons */
@@ -601,7 +602,7 @@
     return JSON.stringify({ name: co.trading || B.name || '', legal: co.legal || '', reg: co.reg || '', phone: co.phone || '', address: co.address || '', email: co.email || '', site: co.website || '',
       bank: [bk.bank || bk.name || '', bk.accName || '', bk.accNo || '', bk.note || ''], num: [nb.invPrefix || '', nb.rcpPrefix || '', nb.digits || 5, nb.resetYearly !== false],
       tax: [!!tx.on, tx.name || '', +tx.rate || 0, tx.regNo || ''], foot: [ft.invoice || '', ft.receipt || ''], cc: co.countryCode || '',
-      quote: [co.quotePrefix || '', co.quoteNotes || ''], tz: [co.timeZone || '', co.locationCountry || ''], soon: +co.serviceSoonKm || 1000,
+      quote: [co.quotePrefix || '', co.quoteNotes || ''], tz: [co.timeZone || '', co.locationCountry || ''], soon: +co.serviceSoonKm || 1000, ret: co.returnedStep !== false,
       packages: (d.damagePackages || []).map(function (p) { return [p.id, p.name || '', +p.daily || 0, +p.max || 0]; }),
       locations: (B.locations || []).map(function (l) { return [l.id, l.n || '', l.p !== false, l.d !== false, (l.agents || []).join(',')]; }) });
   }
@@ -950,6 +951,7 @@
       o.quotePrefix = v.quote[0]; o.quoteNotes = v.quote[1];
       if (v.tz[0]) { o.timeZone = v.tz[0]; o.locationCountry = v.tz[1]; }
       if (v.soon && (v.soon !== 1000 || o.serviceSoonKm)) o.serviceSoonKm = v.soon;
+      if (v.ret === false) o.returnedStep = false; else delete o.returnedStep;
       var oldPk = {}; (o.packages || []).forEach(function (p) { oldPk[p.id] = p; });
       o.packages = v.packages.map(function (p, k) { return Object.assign({}, oldPk[p[0]] || {}, { id: p[0], name: p[1], daily: p[2], max: p[3], default: oldPk[p[0]] ? !!oldPk[p[0]].default : k === 0 }); });
       var oldL = {}; (o.locations || []).forEach(function (l) { oldL[l.id] = l; });

@@ -18,6 +18,7 @@ var SET_SECTIONS = [
   { id: 'bank', label: 'Bank details', icon: 'building-bank', group: 'For everyone', need: 'billing.settings' },
   { id: 'card', label: 'Card fee', icon: 'credit-card', group: 'For everyone', need: 'billing.settings' },
   { id: 'fleet', label: 'Fleet', icon: 'car', group: 'For everyone', need: 'billing.settings' },
+  { id: 'ret', label: 'Car return', icon: 'arrow-back-up', group: 'For everyone', need: 'billing.settings' },
   { id: 'assistant', label: 'Booking assistant rules', icon: 'brand-whatsapp', group: 'For everyone', need: 'leads.settings' },
   { id: 'staffmsg', label: 'Staff messages', icon: 'message-2', group: 'For everyone', need: 'tasks.edit' },
   { id: 'menu', label: 'Menu layout', icon: 'menu-2', group: 'For everyone', need: 'users.manage_menu' },
@@ -100,6 +101,7 @@ PAGES['settings'] = {
     { label: 'Handover fees', icon: 'coins', keywords: 'agent fee delivery return companion rate', run: function (ctx) { setGoSec(ctx, 'fees'); } },
     { label: 'Bank details', icon: 'building-bank', keywords: 'account duitnow transfer', run: function (ctx) { setGoSec(ctx, 'bank'); } },
     { label: 'Card fee', icon: 'credit-card', keywords: 'card charge percent', run: function (ctx) { setGoSec(ctx, 'card'); } },
+    { label: 'Car return settings', icon: 'arrow-back-up', keywords: 'car returned step status completed on off', run: function (ctx) { setGoSec(ctx, 'ret'); } },
     { label: 'Fleet settings', icon: 'car', keywords: 'summons admin fee dashcam reminder papers', run: function (ctx) { setGoSec(ctx, 'fleet'); } },
     { label: 'Booking assistant rules', icon: 'brand-whatsapp', keywords: 'hours turnaround hold delivery tiers', run: function (ctx) { setGoSec(ctx, 'assistant'); } },
     { label: 'Staff messages', icon: 'message-2', keywords: 'nightly schedule reminder whatsapp', run: function (ctx) { setGoSec(ctx, 'staffmsg'); } },
@@ -536,6 +538,21 @@ SET_DRAW.fleet = function (el, ctx, redraw) {
       el2.addEventListener('click', function (ev) { var x; if ((x = ev.target.closest('[data-plat-add]'))) addP(x.getAttribute('data-plat-add')); else if ((x = ev.target.closest('[data-plat-del]'))) { sync(); dr[x.getAttribute('data-plat-list')].splice(+x.getAttribute('data-plat-del'), 1); redraw(); } });
       el2.querySelectorAll('[data-plat-new]').forEach(function (f) { f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') addP(f.getAttribute('data-plat-new')); }); });
     }
+  });
+};
+
+/* ---------- Car return: the Car Returned status step on or off for the whole company ----------
+   Kept in the company settings as returnedStep (missing = on). Off: a car that comes back goes straight from Car Delivered
+   to Completed (applyStatusRules moves it), the deposit still goes to Refund Pending, and Car Returned is not offered. */
+SET_DRAW.ret = function (el, ctx, redraw) {
+  var co = ctx.data.company, cur = { on: co.returnedStep !== false };
+  var now = function (on) { return on ? 'On: a car that comes back is Car Returned, then Completed once the deposit is settled.' : 'Off: a car that comes back goes straight from Car Delivered to Completed. The deposit still waits to be returned (Refund Pending).'; };
+  setFormCard(el, ctx, redraw, 'ret', cur, {
+    title: 'Car return', desc: 'What a booking becomes when the car comes back. For everyone in the company, on phones and computers.',
+    body: function (dr) { return UI.switch({ key: 'on', label: 'Car Returned step', checked: dr.on, help: 'Keep the Car Returned status between Car Delivered and Completed.' }) + '<p class="b2 set-ret-now">' + now(dr.on) + '</p>'; },
+    read: function (f, dr) { if ('on' in f) dr.on = !!f.on; var p = el.querySelector('.set-ret-now'); if (p) p.textContent = now(dr.on); },
+    save: function (dr) { var ch = setDiff('Car Returned step', co.returnedStep !== false ? 'On' : 'Off', dr.on ? 'On' : 'Off'); co.returnedStep = !!dr.on; return ch; },
+    saved: 'Car return saved.'
   });
 };
 

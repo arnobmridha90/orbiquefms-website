@@ -48,6 +48,9 @@ VIEWS.settings = function () {
 
     stSec('Fees', 'fees', 'billing') + '<div class="card st-card">' + stRow('Card fee', esc((b.cardFee || {}).pct || 0) + '% + ' + rm((b.cardFee || {}).fixed || 0)) + stRow('Summons admin fee', rm(b.summonsAdminFee)) + '</div>' +
 
+    stSec('Car return', 'ret', 'billing') + '<div class="card st-card">' + stRow('Car Returned step', b.returnedStep === false ? chip('Off', 'grey') : chip('On', 'green')) + '</div>' +
+    '<p class="small muted st-lead">' + (b.returnedStep === false ? 'Off: when a car comes back the booking goes straight from Car Delivered to Completed. The deposit still waits to be returned.' : 'On: when a car comes back the booking is Car Returned, then Completed once the deposit is settled.') + '</p>' +
+
     stSec('Company signature', '', '', owner ? '<button type="button" class="st-edit" id="stSig">' + I('edit') + (b.signature ? 'Redraw' : 'Draw') + '</button>' : '') +
     '<div class="card st-sigcard">' + (b.signature ? '<img src="' + imgSrc(b.signature) + '" alt="Company signature">' : '<div class="small muted">No signature yet. ' + (owner ? 'Draw it with your finger; it goes on agreements, invoices and receipts.' : 'The owner can add one.') + '</div>') + '</div>' +
 
@@ -57,7 +60,7 @@ VIEWS.settings = function () {
     '<div class="btnrow">' + (S.prefs.pin ? '<button type="button" class="btn ghost sm" id="stPin">Change PIN</button><button type="button" class="btn ghost sm" id="stPinOff">Remove PIN</button>' : '<button type="button" class="btn ghost sm" id="stPin">' + I('lock') + 'Set a PIN</button>') + '</div></div>' +
     '<p class="demo-note">Changes save on this phone and show across the app at once.</p></main>';
   return { html: html, keepScroll: true, after: function () {
-    $$('[data-st]').forEach(function (el) { el.onclick = function () { ({ company: stCompany, tz: stTz, bank: stBank, fees: stFees })[el.dataset.st](); }; });
+    $$('[data-st]').forEach(function (el) { el.onclick = function () { ({ company: stCompany, tz: stTz, bank: stBank, fees: stFees, ret: stReturn })[el.dataset.st](); }; });
     $$('[data-loc]').forEach(function (el) { el.onclick = function () { stLocation(el.dataset.loc); }; });
     $$('[data-place]').forEach(function (el) { el.onclick = function () { stPlace(el.dataset.place); }; });
     $$('[data-pkg]').forEach(function (el) { el.onclick = function () { stPackage(el.dataset.pkg); }; });
@@ -136,6 +139,12 @@ function stBank() {
   var bk0 = S.settings.bank || {};
   stForm('Bank details', 'Customers pay into this account', [{ k: 'name', label: 'Bank', v: bk0.name, req: true }, { k: 'accName', label: 'Account name', v: bk0.accName, req: true }, { k: 'accNo', label: 'Account no.', v: bk0.accNo, req: true }],
     function (v) { var ch = stDiff(bk0, v, { accName: 'account name', accNo: 'account no.' }); if (!Object.keys(ch).length) return; S.settings.bank = Object.assign({}, bk0, v); stSave('Bank details changed', ch); say('Bank details saved'); });
+}
+/* Car return: the Car Returned status step on or off for the whole company (settings.returnedStep, read by returnedStepOn() in core.js) */
+function stReturn() {
+  var was = S.settings.returnedStep !== false;
+  stForm('Car return', 'For everyone in the company, on phones and computers', [{ k: 'on', label: 'Car Returned step', v: was, type: 'sw', hint: 'On: a car that comes back is Car Returned, then Completed. Off: it goes straight from Car Delivered to Completed.' }],
+    function (v) { if (v.on === was) return; S.settings.returnedStep = !!v.on; stSave('Car Returned step switched ' + (v.on ? 'on' : 'off'), { 'Car Returned step': [was ? 'On' : 'Off', v.on ? 'On' : 'Off'] }); say('Car Returned step ' + (v.on ? 'on' : 'off')); });
 }
 function stFees() {
   var cf = S.settings.cardFee || { pct: 0, fixed: 0 };

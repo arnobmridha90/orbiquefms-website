@@ -9384,6 +9384,9 @@ function bkCalc(o) {
    2. A change to Car Returned sets Refund Pending when a deposit was received (or Deposit Refunded when the booking has no
       deposit), unless it is already Deposit Refunded. A deposit that was never received leaves the payment status alone. Only on the change, so people can pick another payment status afterwards. */
 var EARLY_STATUSES = ['Pending', 'Confirmed', 'Agreement Sent'];
+function bkReturnedStepOn() { try { var co = D().company || {}; return co.returnedStep !== false; } catch (e) { return true; } }
+/* the booking statuses to offer: without Car Returned when the company switched that step off (kept when the booking has it) */
+function bkStatusOptions(cur) { return bkReturnedStepOn() ? LISTS.bookingStatus : LISTS.bookingStatus.filter(function (s) { return s !== 'Car Returned' || s === cur; }); }
 function applyStatusRules(before, patch) {
   var b = before || {}, out = Object.assign({}, patch), notes = [];
   var status = out.status != null ? out.status : b.status, pay = out.pay != null ? out.pay : b.pay, submitted = out.submitted != null ? out.submitted : b.submitted;
@@ -9396,7 +9399,11 @@ function applyStatusRules(before, patch) {
     out.status = status = 'Agreement Signed'; notes.push('The customer signed the form, so the booking is now Agreement Signed.');
     if (['Deposit Received', 'Full Payment Received', 'Refund Pending', 'Deposit Refunded'].indexOf(pay) < 0) { out.pay = pay = 'Deposit due'; notes.push('Payment status set to Deposit due.'); }
   }
-  if (status === 'Car Returned' && b.status !== 'Car Returned' && pay !== 'Deposit Refunded') {
+  /* Settings, Car return off (company.returnedStep false): no Car Returned status, the booking goes straight to Completed */
+  var noRet = !bkReturnedStepOn();
+  if (noRet && status === 'Car Returned' && b.status !== 'Car Returned') { out.status = status = 'Completed'; notes.push('This company has no Car Returned step, so the booking is now Completed.'); }
+  var backNow = status === 'Car Returned' || (noRet && status === 'Completed' && b.status === 'Car Delivered');
+  if (backNow && b.status !== 'Car Returned' && pay !== 'Deposit Refunded') {
     var dep = out.dep != null ? Number(out.dep) : Number(b.dep || 0);
     /* only a deposit the company actually has can go back: a recorded deposit payment, or a payment status that says
        it was received (older bookings whose payment was never recorded) */
@@ -13770,7 +13777,7 @@ function bkStatusWarn(x, v) {
 function bkStatusDialog(x, kind) {
   if (!can('bookings.change_status')) { UI.toast('Changing a status needs the "Change status" access', { tone: 'warn' }); return; }
   var pay = kind === 'pay', locked = pay && !canPickRefunded(x);
-  var sel = pay ? bkLockRefunded(UI.select({ key: 'st', label: 'New Status', options: bkPayOptions(locked), value: x.pay || '' }), locked) : UI.select({ key: 'st', label: 'New Status', options: LISTS.bookingStatus, value: x.status });
+  var sel = pay ? bkLockRefunded(UI.select({ key: 'st', label: 'New Status', options: bkPayOptions(locked), value: x.pay || '' }), locked) : UI.select({ key: 'st', label: 'New Status', options: bkStatusOptions(x.status), value: x.status });
   var hint = function (v) {
     if (pay) return locked ? 'Deposit Refunded is set by recording the refund on the Deposit refunds page.' : '';
     var r = applyStatusRules(x, { status: v }), w = bkStatusWarn(x, v); return [w.block || w.ask || ''].concat(r.notes || []).filter(Boolean).join(' ');
@@ -14091,7 +14098,7 @@ function bkOpenBooking(code, prefill) {
     /* a new booking takes no payment method or payment status: money counts once a payment is recorded (offered after saving) */
     var hidN = isNew ? function (h) { return '<div hidden>' + h + '</div>'; } : function (h) { return h; };
     var hPay = sect(isNew ? 'Status' : 'Payment method and status', 'credit-card', '<div class="bkx-g3">' + hidN(UI.select({ key: 'method', label: 'Payment Method', required: true, options: LISTS.bookingMethods || LISTS.methods, value: v.method })) +
-      hidN(bkLockRefunded(UI.select({ key: 'pay', label: 'Payment Status', options: bkPayOptions(locked), value: v.pay, disabled: !chSt }), locked)) + UI.select({ key: 'status', label: 'Booking Status', options: LISTS.bookingStatus, value: v.status, disabled: !chSt }) + '</div><p class="b2 bkx-rule" id="bkx-rule"></p>' + (chSt ? '' : '<p class="b2">Changing a status needs the "Change status" access.</p>'), { id: 'bkx-s-pay' });
+      hidN(bkLockRefunded(UI.select({ key: 'pay', label: 'Payment Status', options: bkPayOptions(locked), value: v.pay, disabled: !chSt }), locked)) + UI.select({ key: 'status', label: 'Booking Status', options: bkStatusOptions(x && x.status), value: v.status, disabled: !chSt }) + '</div><p class="b2 bkx-rule" id="bkx-rule"></p>' + (chSt ? '' : '<p class="b2">Changing a status needs the "Change status" access.</p>'), { id: 'bkx-s-pay' });
     /* 6. admin */
     hPay += sect('Admin', 'signature', '<div class="bkx-g3"><div class="bkx-sigsel">' + UI.select({ key: 'signature', label: 'Authority Signature', options: [['', 'No signature']].concat(d.signatures.map(function (s) { return [s.id, s.name]; })), value: v.signature, disabled: !can('signatures.use_on_booking') }) + '<span class="bkx-sigimg"></span></div>' +
       UI.switch({ key: 'filledByAdmin', label: 'Filled by Admin', help: 'Staff typed the customer details', checked: v.filledByAdmin }) + UI.switch({ key: 'submitted', label: 'Is Submitted', help: 'The customer signed the booking form', checked: v.submitted }) + '</div>', { id: 'bkx-s-admin' });
@@ -14883,7 +14890,7 @@ PAGES['bookings'] = {
       values: st.f,
       fields: [
         { type: 'search', key: 'q', placeholder: 'Booking no., name, phone, plate or car' },
-        { type: 'select', key: 'status', label: 'Status', options: LISTS.bookingStatus, all: 'All Statuses' },
+        { type: 'select', key: 'status', label: 'Status', options: bkStatusOptions(), all: 'All Statuses' },
         { type: 'select', key: 'pay', label: 'Payment Status', options: [['None', 'None']].concat(LISTS.paymentStatus.map(function (s) { return [s, s]; })), all: 'All Payment Statuses' },
         Object.assign(UI.carFilter({ key: 'car', all: 'All Cars' }), { width: 220 }),
         { type: 'daterange', from: 'from', to: 'to', label: 'Rental dates' },
@@ -23457,6 +23464,7 @@ var SET_SECTIONS = [
   { id: 'bank', label: 'Bank details', icon: 'building-bank', group: 'For everyone', need: 'billing.settings' },
   { id: 'card', label: 'Card fee', icon: 'credit-card', group: 'For everyone', need: 'billing.settings' },
   { id: 'fleet', label: 'Fleet', icon: 'car', group: 'For everyone', need: 'billing.settings' },
+  { id: 'ret', label: 'Car return', icon: 'arrow-back-up', group: 'For everyone', need: 'billing.settings' },
   { id: 'assistant', label: 'Booking assistant rules', icon: 'brand-whatsapp', group: 'For everyone', need: 'leads.settings' },
   { id: 'staffmsg', label: 'Staff messages', icon: 'message-2', group: 'For everyone', need: 'tasks.edit' },
   { id: 'menu', label: 'Menu layout', icon: 'menu-2', group: 'For everyone', need: 'users.manage_menu' },
@@ -23539,6 +23547,7 @@ PAGES['settings'] = {
     { label: 'Handover fees', icon: 'coins', keywords: 'agent fee delivery return companion rate', run: function (ctx) { setGoSec(ctx, 'fees'); } },
     { label: 'Bank details', icon: 'building-bank', keywords: 'account duitnow transfer', run: function (ctx) { setGoSec(ctx, 'bank'); } },
     { label: 'Card fee', icon: 'credit-card', keywords: 'card charge percent', run: function (ctx) { setGoSec(ctx, 'card'); } },
+    { label: 'Car return settings', icon: 'arrow-back-up', keywords: 'car returned step status completed on off', run: function (ctx) { setGoSec(ctx, 'ret'); } },
     { label: 'Fleet settings', icon: 'car', keywords: 'summons admin fee dashcam reminder papers', run: function (ctx) { setGoSec(ctx, 'fleet'); } },
     { label: 'Booking assistant rules', icon: 'brand-whatsapp', keywords: 'hours turnaround hold delivery tiers', run: function (ctx) { setGoSec(ctx, 'assistant'); } },
     { label: 'Staff messages', icon: 'message-2', keywords: 'nightly schedule reminder whatsapp', run: function (ctx) { setGoSec(ctx, 'staffmsg'); } },
@@ -23975,6 +23984,21 @@ SET_DRAW.fleet = function (el, ctx, redraw) {
       el2.addEventListener('click', function (ev) { var x; if ((x = ev.target.closest('[data-plat-add]'))) addP(x.getAttribute('data-plat-add')); else if ((x = ev.target.closest('[data-plat-del]'))) { sync(); dr[x.getAttribute('data-plat-list')].splice(+x.getAttribute('data-plat-del'), 1); redraw(); } });
       el2.querySelectorAll('[data-plat-new]').forEach(function (f) { f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') addP(f.getAttribute('data-plat-new')); }); });
     }
+  });
+};
+
+/* ---------- Car return: the Car Returned status step on or off for the whole company ----------
+   Kept in the company settings as returnedStep (missing = on). Off: a car that comes back goes straight from Car Delivered
+   to Completed (applyStatusRules moves it), the deposit still goes to Refund Pending, and Car Returned is not offered. */
+SET_DRAW.ret = function (el, ctx, redraw) {
+  var co = ctx.data.company, cur = { on: co.returnedStep !== false };
+  var now = function (on) { return on ? 'On: a car that comes back is Car Returned, then Completed once the deposit is settled.' : 'Off: a car that comes back goes straight from Car Delivered to Completed. The deposit still waits to be returned (Refund Pending).'; };
+  setFormCard(el, ctx, redraw, 'ret', cur, {
+    title: 'Car return', desc: 'What a booking becomes when the car comes back. For everyone in the company, on phones and computers.',
+    body: function (dr) { return UI.switch({ key: 'on', label: 'Car Returned step', checked: dr.on, help: 'Keep the Car Returned status between Car Delivered and Completed.' }) + '<p class="b2 set-ret-now">' + now(dr.on) + '</p>'; },
+    read: function (f, dr) { if ('on' in f) dr.on = !!f.on; var p = el.querySelector('.set-ret-now'); if (p) p.textContent = now(dr.on); },
+    save: function (dr) { var ch = setDiff('Car Returned step', co.returnedStep !== false ? 'On' : 'Off', dr.on ? 'On' : 'Off'); co.returnedStep = !!dr.on; return ch; },
+    saved: 'Car return saved.'
   });
 };
 

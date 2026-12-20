@@ -1029,6 +1029,9 @@ function bkCalc(o) {
    2. A change to Car Returned sets Refund Pending when a deposit was received (or Deposit Refunded when the booking has no
       deposit), unless it is already Deposit Refunded. A deposit that was never received leaves the payment status alone. Only on the change, so people can pick another payment status afterwards. */
 var EARLY_STATUSES = ['Pending', 'Confirmed', 'Agreement Sent'];
+function bkReturnedStepOn() { try { var co = D().company || {}; return co.returnedStep !== false; } catch (e) { return true; } }
+/* the booking statuses to offer: without Car Returned when the company switched that step off (kept when the booking has it) */
+function bkStatusOptions(cur) { return bkReturnedStepOn() ? LISTS.bookingStatus : LISTS.bookingStatus.filter(function (s) { return s !== 'Car Returned' || s === cur; }); }
 function applyStatusRules(before, patch) {
   var b = before || {}, out = Object.assign({}, patch), notes = [];
   var status = out.status != null ? out.status : b.status, pay = out.pay != null ? out.pay : b.pay, submitted = out.submitted != null ? out.submitted : b.submitted;
@@ -1041,7 +1044,11 @@ function applyStatusRules(before, patch) {
     out.status = status = 'Agreement Signed'; notes.push('The customer signed the form, so the booking is now Agreement Signed.');
     if (['Deposit Received', 'Full Payment Received', 'Refund Pending', 'Deposit Refunded'].indexOf(pay) < 0) { out.pay = pay = 'Deposit due'; notes.push('Payment status set to Deposit due.'); }
   }
-  if (status === 'Car Returned' && b.status !== 'Car Returned' && pay !== 'Deposit Refunded') {
+  /* Settings, Car return off (company.returnedStep false): no Car Returned status, the booking goes straight to Completed */
+  var noRet = !bkReturnedStepOn();
+  if (noRet && status === 'Car Returned' && b.status !== 'Car Returned') { out.status = status = 'Completed'; notes.push('This company has no Car Returned step, so the booking is now Completed.'); }
+  var backNow = status === 'Car Returned' || (noRet && status === 'Completed' && b.status === 'Car Delivered');
+  if (backNow && b.status !== 'Car Returned' && pay !== 'Deposit Refunded') {
     var dep = out.dep != null ? Number(out.dep) : Number(b.dep || 0);
     /* only a deposit the company actually has can go back: a recorded deposit payment, or a payment status that says
        it was received (older bookings whose payment was never recorded) */

@@ -180,7 +180,7 @@ function bkFilterSheet() {
   var chips = function (id, list, on) { return '<div class="seg bk-multi" id="' + id + '">' + list.map(function (s) { return '<button type="button" data-v="' + esc(s) + '" class="' + (on.indexOf(s) >= 0 ? 'on' : '') + '">' + esc(s) + '</button>'; }).join('') + '</div>'; };
   var carBtn = function () { var c = car(d.car); return c ? '<span class="pk-car">' + carSVG(c.color, c.shape) + '</span><span class="grow"><span class="pk-plate">' + esc(c.plate) + '</span><span class="pk-sub">' + esc(c.make + ' ' + c.model) + '</span></span><span class="btn sm ghost" data-x>Remove</span>' : I('car') + '<span class="grow">Any car</span>' + I('chevdown'); };
   sheet(sheetHead('Filters', 'Only show bookings that match all of these') +
-    '<div class="field"><span>Booking status</span>' + chips('fbs', BK_STATUSES, d.bs) + '</div>' +
+    '<div class="field"><span>Booking status</span>' + chips('fbs', bkStatusList(), d.bs) + '</div>' +
     '<div class="field"><span>Payment status</span>' + chips('fps', ['None'].concat(PAY_STATUSES), d.ps) + '</div>' +
     '<div class="field"><span>Car</span><button type="button" class="carfield' + (d.car ? ' picked-car' : ' empty-car') + '" id="fcar">' + carBtn() + '</button></div>' +
     '<div class="field"><span>Dates (bookings on these days)</span><div class="bk-range"><label><small>From</small><input class="inp" type="date" id="ffrom" value="' + esc(d.from) + '"></label><label><small>To</small><input class="inp" type="date" id="fto" value="' + esc(d.to) + '"></label></div>' +
@@ -222,7 +222,7 @@ function bkNextStep(b) {
   if (st === 'Pending' || st === 'Confirmed') return { label: 'Send agreement', icon: 'send', on: 'bkSendAgreement(' + id + ')', hint: 'Sends the booking form link to the customer' };
   if (st === 'Agreement Sent') return { label: 'Mark signed', icon: 'check', on: 'bkMarkSigned(' + id + ')', hint: 'Waiting for the customer to sign the form' };
   if (st === 'Agreement Signed') { var oo = typeof hoCarOutWith === 'function' ? hoCarOutWith(b) : null; if (oo && bkStillOut(b)) return null; return { label: 'Hand over the car', icon: 'key', on: 'Handover.start(' + id + ',\'out\')', hint: 'Ends at Car Delivered' }; }
-  if (st === 'Car Delivered') return { label: 'Take the car back', icon: 'in', on: 'Handover.start(' + id + ',\'in\')', hint: isLate(b) ? 'The car is late. It was due back ' + when(b.end) : 'Ends at Car Returned' };
+  if (st === 'Car Delivered') return { label: 'Take the car back', icon: 'in', on: 'Handover.start(' + id + ',\'in\')', hint: isLate(b) ? 'The car is late. It was due back ' + when(b.end) : 'Ends at ' + (returnedStepOn() ? 'Car Returned' : 'Completed') };
   if (st === 'Car Returned') return { label: 'Complete', icon: 'check', on: 'completeBk(' + id + ')', hint: b.paymentStatus === 'Refund Pending' ? 'The deposit is still waiting to be returned' : 'Closes the booking' };
   return null;
 }
@@ -542,7 +542,7 @@ function bkStatusSheet(id) {
 }
 function bkStatusPick(id, axis) {
   var b = bk(id), isB = axis === 'booking', cur = isB ? b.bookingStatus : (b.paymentStatus || 'None');
-  var list = isB ? BK_STATUSES : ['None'].concat(PAY_STATUSES), lockRef = !canPickRefunded(b);
+  var list = isB ? bkStatusList(b.bookingStatus) : ['None'].concat(PAY_STATUSES), lockRef = !canPickRefunded(b);
   sheet(sheetHead(isB ? 'Update booking status' : 'Update payment status', b.code + ' · now ' + cur) +
     '<div class="list bk-radios">' + list.map(function (s) {
       var off = !isB && s === 'Deposit Refunded' && lockRef;
@@ -579,11 +579,13 @@ function bkStatusPick(id, axis) {
    or asks before it skips them. The toast reports the status that was really stored. */
 function bkStatusGo(b, v) {
   var id = b.id, ins = b.inspection || {}, cur = b.bookingStatus, c = car(b.car) || {};
+  /* no Car Returned step: Completed on a car that is out is its return (take back or set it anyway, then Completed) */
+  var shown = v; if (!returnedStepOn() && v === 'Completed' && cur === 'Car Delivered') v = 'Car Returned';
   var finish = function (pre) {
     if (pre) pre();
     var ch = setBookingStatus(b, v);
     closeSheet(); render(false, true);
-    if (b.bookingStatus === v) notify('change', b.code + ': ' + v, ch.length ? ch.join(', ') : '', '#booking/' + id, { self: true });
+    if (b.bookingStatus === v || b.bookingStatus === shown) notify('change', b.code + ': ' + b.bookingStatus, ch.length ? ch.join(', ') : '', '#booking/' + id, { self: true });
     else say(b.code + ' stays at ' + b.bookingStatus);
   };
   var openFlow = function (dir) { closeSheet(true); setTimeout(function () { Handover.start(id, dir); }, 320); };
@@ -603,8 +605,8 @@ function bkStatusGo(b, v) {
   if (v === 'Car Returned' && !ins.ret) {
     var never = cur !== 'Car Delivered' && !ins.agent;
     bkChoice({ title: never ? 'This car was never handed over' : 'No take back was recorded',
-      text: never ? (c.plate || 'The car') + ' has no handover on this booking, so it never went out. Setting Car Returned frees the car from now on, and the deposit waits to be returned.' : 'The take back checklist records the km, fuel, damage and late hours. Without it nothing is checked.',
-      main: cur === 'Car Delivered' ? 'Take back with the checklist' : '', alt: 'Set Car Returned anyway', danger: never }).then(function (r) {
+      text: never ? (c.plate || 'The car') + ' has no handover on this booking, so it never went out. Setting ' + shown + ' frees the car from now on, and the deposit waits to be returned.' : 'The take back checklist records the km, fuel, damage and late hours. Without it nothing is checked.',
+      main: cur === 'Car Delivered' ? 'Take back with the checklist' : '', alt: 'Set ' + shown + ' anyway', danger: never }).then(function (r) {
       if (r === 'main') openFlow('in');
       else if (r === 'alt') finish(function () { b.actualEnd = new Date().toISOString(); });
     });
