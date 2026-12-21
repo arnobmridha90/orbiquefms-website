@@ -46,6 +46,7 @@
 .bk-cb li { margin-top: 2px; }
 .bk-hchips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .bk-why { margin-top: 10px; }
+.hero .bk-hcopy { margin-top: 12px; width: 100%; justify-content: center; }
 .bk-next { margin-top: 12px; text-align: center; }
 .bk-next .btn { margin-bottom: 6px; }
 .bk-links { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
