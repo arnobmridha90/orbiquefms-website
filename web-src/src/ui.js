@@ -96,7 +96,7 @@ var UI = (function () {
     booking: { 'Pending': '#94a3b8', 'Confirmed': '#0891b2', 'Agreement Sent': '#ef4444', 'Agreement Signed': '#6366f1', 'Car Delivered': '#22c55e', 'Car Returned': '#3b82f6', 'Completed': '#6b7280', 'Cancelled': '#9ca3af' },
     payment: { '': '#94a3b8', 'None': '#94a3b8', 'Deposit due': '#ef4444', 'Deposit Received': '#eab308', 'Full Payment Received': '#10b981', 'Extension due': '#ef4444', 'Extension paid': '#22c55e', 'Refund Pending': '#3b82f6', 'Deposit Refunded': '#f97316' },
     task: { 'Pending': '#f59e0b', 'In Progress': '#3b82f6', 'Completed': '#22c55e', 'Cancelled': '#9ca3af' },
-    wa: { 'Not Sent': '#9ca3af', 'Template Sent': '#3b82f6', 'Reply Received': '#f59e0b', 'Details Sent': '#22c55e', 'Failed': '#ef4444' },
+    wa: { 'Not Sent': '#9ca3af', 'Sending': '#f59e0b', 'Template Sent': '#3b82f6', 'Reply Received': '#f59e0b', 'Details Sent': '#22c55e', 'Failed': '#ef4444' },
     summons: { 'Needs a booking': '#f59e0b', 'Ready to charge': '#3b82f6', 'Check, then charge': '#f59e0b', 'Charged': 'primary', 'Paid': '#22c55e', 'Waived': '#9ca3af', 'Disputed': '#ef4444' },
     doc: { 'Issued': '#22c55e', 'Void': '#ef4444', 'Active': '#22c55e' },
     job: { 'Planned': '#3b82f6', 'In the workshop': '#f59e0b', 'Done': '#22c55e', 'Cancelled': '#9ca3af' },

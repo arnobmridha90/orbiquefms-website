@@ -20,6 +20,7 @@ var SET_SECTIONS = [
   { id: 'fleet', label: 'Fleet', icon: 'car', group: 'For everyone', need: 'billing.settings' },
   { id: 'ret', label: 'Car return', icon: 'arrow-back-up', group: 'For everyone', need: 'billing.settings' },
   { id: 'assistant', label: 'Booking assistant rules', icon: 'brand-whatsapp', group: 'For everyone', need: 'leads.settings' },
+  { id: 'whatsapp', label: 'WhatsApp for agents', icon: 'brand-whatsapp', group: 'For everyone', need: 'billing.settings' },
   { id: 'staffmsg', label: 'Staff messages', icon: 'message-2', group: 'For everyone', need: 'tasks.edit' },
   { id: 'menu', label: 'Menu layout', icon: 'menu-2', group: 'For everyone', need: 'users.manage_menu' },
   { id: 'dash', label: 'Dashboard layout', icon: 'layout-dashboard', group: 'For everyone', need: 'users.manage_menu' },
@@ -60,7 +61,7 @@ function setGoSec(ctx, id) {
   if (st.secDirty && st.secDirty()) { UI.confirm({ title: 'Leave without saving?', text: 'The changes on this section are not saved yet. If you leave now, they are lost.', ok: 'Discard', cancel: 'Keep editing', danger: true }).then(function (y) { if (y) go2(); }); return; }
   go2();
 }
-function setDropDrafts(st) { st.tzDraft = null; st.rDraft = null; st.drafts = {}; st.secDirty = null; }
+function setDropDrafts(st) { st.tzDraft = null; st.rDraft = null; st.drafts = {}; st.secDirty = null; st.wa = null; st.waDraft = null; }
 
 PAGES['settings'] = {
   title: 'Settings',
@@ -104,6 +105,7 @@ PAGES['settings'] = {
     { label: 'Car return settings', icon: 'arrow-back-up', keywords: 'car returned step status completed on off', run: function (ctx) { setGoSec(ctx, 'ret'); } },
     { label: 'Fleet settings', icon: 'car', keywords: 'summons admin fee dashcam reminder papers', run: function (ctx) { setGoSec(ctx, 'fleet'); } },
     { label: 'Booking assistant rules', icon: 'brand-whatsapp', keywords: 'hours turnaround hold delivery tiers', run: function (ctx) { setGoSec(ctx, 'assistant'); } },
+    { label: 'WhatsApp for agents', icon: 'brand-whatsapp', keywords: 'whatsapp business number template agent job meta cloud api', run: function (ctx) { setGoSec(ctx, 'whatsapp'); } },
     { label: 'Staff messages', icon: 'message-2', keywords: 'nightly schedule reminder whatsapp', run: function (ctx) { setGoSec(ctx, 'staffmsg'); } },
     { label: 'Menu layout', icon: 'menu-2', keywords: 'sidebar groups', run: function (ctx) { setGoSec(ctx, 'menu'); } },
     { label: 'Dashboard layout', icon: 'layout-dashboard', keywords: 'sections order', run: function (ctx) { setGoSec(ctx, 'dash'); } },
@@ -597,4 +599,93 @@ SET_DRAW.assistant = function (el, ctx, redraw) {
 SET_DRAW.staffmsg = function (el, ctx, redraw) {
   if (typeof scStaffMsgCard === 'function') scStaffMsgCard(el, redraw);
   else el.innerHTML = setCard('Staff messages', '', UI.empty({ icon: 'message-2', title: 'Not available', text: 'Open Handovers & Schedules.' }));
+};
+
+/* ---------- WhatsApp for agents (every company: its own WhatsApp business number, Meta WhatsApp Cloud API) ----------
+   When a job gets an agent, the agent gets the company's approved template from this number; when they reply, the job and
+   booking details follow (supabase/functions/whatsapp). The key stays on the server: this page can set it, never read it. */
+var WA_VARS = [['agent', "Agent's first name"], ['agentFull', "Agent's full name"], ['company', 'Company name'], ['task', 'Job name'], ['when', 'Job date and time'], ['type', 'Job type'],
+  ['booking', 'Booking number'], ['car', 'Car and plate'], ['customer', 'Customer name'], ['place', 'Pick-up or return place']];
+SET_DRAW.whatsapp = function (el, ctx, redraw) {
+  var st = ctx.state, d = ctx.data, real = !!(window.FMS_REAL && window.FMS_CLOUD && window.FMS_CLOUD.fn);
+  if (!real) {
+    el.innerHTML = setCard('WhatsApp for agents', 'Agents get a WhatsApp message from your business number when they are given a job. When they reply, the job and booking details are sent to them.',
+      UI.alert('This sample is not linked to WhatsApp. In your own FMS you link your WhatsApp business number here.', 'pri'));
+    return;
+  }
+  if (!st.wa) {
+    st.wa = { loading: true };
+    el.innerHTML = setCard('WhatsApp for agents', '', '<div class="b2">Loading…</div>');
+    window.FMS_CLOUD.fn('whatsapp', { op: 'status' }).then(function (r) { st.wa = r; redraw(); }, function (e) { st.wa = { error: e.message }; redraw(); });
+    return;
+  }
+  if (st.wa.loading) { el.innerHTML = setCard('WhatsApp for agents', '', '<div class="b2">Loading…</div>'); return; }
+  var w = st.wa, f = st.waDraft || (st.waDraft = { phoneId: w.phoneId || '', wabaId: w.wabaId || '', token: '', appSecret: '', template: w.template || '', lang: w.lang || 'en',
+    vars: (w.vars || ['agent', 'company', 'task', 'when']).slice(), enabled: w.enabled !== false });
+  var varOpts = [['', 'Nothing more']].concat(WA_VARS);
+  var rows = f.vars.concat(['']).slice(0, 10).map(function (v, k) {
+    return '<div class="row gap8 set-wa-var"><span class="chip">{{' + (k + 1) + '}}</span>' + UI.select({ key: 'wav' + k, options: k < f.vars.length ? WA_VARS : varOpts, value: v, aria: 'Value ' + (k + 1) }) +
+      (k < f.vars.length ? UI.iconBtn('x', 'Remove {{' + (k + 1) + '}}', { size: 'sm', attrs: { 'data-wa-rm': k } }) : '') + '</div>';
+  }).join('');
+  var state = !w.linked ? UI.alert('Not linked yet. Agents get no WhatsApp messages until you link your number below.', 'warn')
+    : (w.lastError ? UI.alert(w.lastError, 'warn', { icon: 'alert-triangle' }) : '') +
+      '<div class="set-wa-state">' + i('brand-whatsapp') + '<div class="grow"><b>' + esc(w.phone || 'Linked') + '</b>' + (w.name ? ' · ' + esc(w.name) : '') +
+      '<div class="b2">Template "' + esc(w.template) + '" (' + esc(w.lang) + ')' + (w.lastOk ? ' · last sent ' + UI.fmt.dateTime(new Date(w.lastOk)) : '') + '</div></div>' +
+      UI.chip(w.enabled === false ? 'Switched off' : 'On', w.enabled === false ? 'grey' : 'ok') + '</div>';
+  var people = (d.employees || []).filter(function (e) { return e.active !== false && e.wa; });
+  var body = state +
+    '<div class="grid g2">' +
+    UI.input({ key: 'phoneId', label: 'Phone number ID', required: true, value: f.phoneId, help: 'Meta for Developers > your app > WhatsApp > API setup.' }) +
+    UI.input({ key: 'wabaId', label: 'WhatsApp Business Account ID', value: f.wabaId, help: 'Optional. With it, FMS checks the template when you save.' }) +
+    UI.input({ key: 'token', label: 'Access token', type: 'password', required: !w.linked, value: f.token, placeholder: w.linked ? 'Saved. Paste a new one to change it.' : '', full: true, help: 'A permanent token of a system user with the whatsapp_business_messaging permission. It is kept on the server and never shown again.', attrs: { autocomplete: 'off' } }) +
+    UI.input({ key: 'template', label: 'Template name', required: true, value: f.template, help: 'Exactly as in WhatsApp Manager, and approved.' }) +
+    UI.input({ key: 'lang', label: 'Template language code', required: true, value: f.lang, help: 'For example en, en_US or ms.' }) +
+    '</div><div class="ovl">What goes in the template</div><p class="b2">Choose what fills each {{number}} of your template, in order. The template must have exactly this many.</p>' + rows +
+    '<div class="ovl">Checking incoming replies</div>' +
+    UI.input({ key: 'appSecret', label: 'App secret', type: 'password', value: f.appSecret, placeholder: w.hasSecret ? 'Saved. Paste a new one to change it.' : '', full: true, help: 'Optional but best: Meta app > App settings > Basic. FMS then only trusts replies that really come from WhatsApp.', attrs: { autocomplete: 'off' } }) +
+    UI.switch({ key: 'enabled', label: 'Send WhatsApp messages to agents', checked: f.enabled, help: 'Switch off to stop all messages for a while.' });
+  var foot = '<div class="row gap8 wrap">' + (w.linked ? UI.btn('Unlink', { kind: 't', attrs: { 'data-wa-act': 'unlink' } }) : '') + '<span class="grow"></span>' + UI.btn(w.linked ? 'Save and check' : 'Link WhatsApp', { kind: 'c', icon: 'check', attrs: { 'data-wa-act': 'save' } }) + '</div>';
+  var hook = !w.linked ? '' : setCard('Replies from agents', 'So the details go out when an agent replies, WhatsApp must tell FMS about incoming messages. Do this once in Meta for Developers > your app > WhatsApp > Configuration > Webhook: press Edit, paste these two, Verify and save, then turn on "messages" under Webhook fields.',
+    '<div class="grid g2">' + UI.input({ key: 'hookUrl', label: 'Callback URL', value: w.webhook, readonly: true, full: true }) + UI.input({ key: 'hookTok', label: 'Verify token', value: w.verifyToken || '', readonly: true, full: true }) + '</div>' +
+    '<div class="row gap8">' + UI.btn('Copy the address', { kind: 'o', size: 'sm', icon: 'copy', attrs: { 'data-wa-act': 'cpurl' } }) + UI.btn('Copy the token', { kind: 'o', size: 'sm', icon: 'copy', attrs: { 'data-wa-act': 'cptok' } }) + '</div>');
+  var test = !w.linked ? '' : setCard('Send a test', 'Sends your template to one person now, filled in with a made-up job.',
+    people.length ? '<div class="row gap8 wrap">' + UI.select({ key: 'testTo', options: people.map(function (e) { return [e.id, e.name + ' · ' + e.wa]; }), value: st.waTest || people[0].id, aria: 'Send the test to' }) + UI.btn('Send test', { kind: 'o', icon: 'send', attrs: { 'data-wa-act': 'test' } }) + '</div>'
+      : UI.alert('Nobody in the team has a WhatsApp number yet. Add one on the Team page.', 'warn'));
+  el.innerHTML = setCard('WhatsApp for agents', 'Agents get a WhatsApp message from your own business number when they are given a job (in New booking or on the Tasks page). When they reply, the job and booking details, photos and voice notes are sent to them.', body, foot) + hook + test;
+  var read = function () {
+    var g = function (k) { var x = el.querySelector('[data-key="' + k + '"]'); return x ? (x.type === 'checkbox' ? x.checked : x.value) : null; };
+    ['phoneId', 'wabaId', 'token', 'template', 'lang', 'appSecret'].forEach(function (k) { var v = g(k); if (v != null) f[k] = v.trim(); });
+    f.enabled = !!g('enabled');
+    var vs = []; for (var k = 0; k < 10; k++) { var v = g('wav' + k); if (v) vs.push(v); else if (v === '' ) break; } f.vars = vs;
+    var tt = g('testTo'); if (tt) st.waTest = tt;
+  };
+  st.secDirty = function () { read(); return !!(f.token || f.appSecret || f.phoneId !== (w.phoneId || '') || f.template !== (w.template || '') || f.lang !== (w.lang || 'en') || f.wabaId !== (w.wabaId || '') || JSON.stringify(f.vars) !== JSON.stringify(w.vars || ['agent', 'company', 'task', 'when']) || f.enabled !== (w.enabled !== false)); };
+  el.addEventListener('change', function (ev) { if (/^wav\d/.test(ev.target.getAttribute('data-key') || '')) { read(); redraw(); } });
+  el.addEventListener('click', function (ev) {
+    var rm = ev.target.closest('[data-wa-rm]'); if (rm) { read(); f.vars.splice(+rm.getAttribute('data-wa-rm'), 1); redraw(); return; }
+    var b = ev.target.closest('[data-wa-act]'); if (!b) return;
+    var act = b.getAttribute('data-wa-act'); read();
+    if (act === 'cpurl') { UI.copy(w.webhook, { label: 'Address' }); return; }
+    if (act === 'cptok') { UI.copy(w.verifyToken || '', { label: 'Token' }); return; }
+    if (act === 'save') {
+      if (!f.phoneId || !f.template || !f.lang || (!w.linked && !f.token)) { UI.toast('Fill in the Phone number ID, the access token, the template name and its language.', { tone: 'warn' }); return; }
+      b.disabled = true;
+      window.FMS_CLOUD.fn('whatsapp', { op: 'save', phoneId: f.phoneId, wabaId: f.wabaId, token: f.token, appSecret: f.appSecret, template: f.template, lang: f.lang, vars: f.vars, enabled: f.enabled }).then(function (r) {
+        setLog(me().name + ' ' + (w.linked ? 'changed' : 'linked') + ' WhatsApp for agents (' + (r.phone || f.phoneId) + ', template ' + f.template + ')');
+        st.wa = r; st.waDraft = null; redraw();
+        UI.toast(r.warn ? 'Saved, but check this: ' + r.warn : 'WhatsApp is linked: ' + (r.phone || 'saved') + '. Send a test to check the template.', { tone: r.warn ? 'warn' : 'ok' });
+      }, function (e) { b.disabled = false; UI.toast(e.message, { tone: 'warn' }); });
+    }
+    if (act === 'unlink') {
+      UI.confirm({ title: 'Unlink WhatsApp?', text: 'Agents stop getting WhatsApp messages about their jobs until you link a number again.', ok: 'Unlink', danger: true }).then(function (y) {
+        if (!y) return;
+        window.FMS_CLOUD.fn('whatsapp', { op: 'unlink' }).then(function (r) { setLog(me().name + ' unlinked WhatsApp for agents'); st.wa = r; st.waDraft = null; redraw(); UI.toast('WhatsApp unlinked.'); }, function (e) { UI.toast(e.message, { tone: 'warn' }); });
+      });
+    }
+    if (act === 'test') {
+      b.disabled = true;
+      window.FMS_CLOUD.fn('whatsapp', { op: 'test', staff: st.waTest }).then(function (r) { b.disabled = false; UI.toast('Test sent to ' + r.to + '. Check their WhatsApp.', { tone: 'ok' }); window.FMS_CLOUD.fn('whatsapp', { op: 'status' }).then(function (x) { st.wa = x; }); },
+        function (e) { b.disabled = false; UI.toast(e.message, { tone: 'warn' }); window.FMS_CLOUD.fn('whatsapp', { op: 'status' }).then(function (x) { st.wa = x; st.waDraft = null; redraw(); }); });
+    }
+  });
 };
