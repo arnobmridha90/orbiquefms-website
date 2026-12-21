@@ -128,11 +128,6 @@
 @keyframes clHit{from{background:rgb(var(--primary-rgb) / .14)}to{background:var(--paper)}}
 /* each car row keeps its bars inside it: nothing can draw over the car column */
 .pg-calendar .cl-track{isolation:isolate;overflow:hidden}
-/* a bar too short for its text: the name sits beside the bar as a white label, so only the coloured bar shows booked time */
-.pg-calendar .cl-ev.narrow{overflow:visible;text-overflow:clip}
-.pg-calendar .cl-ev.narrow .cl-ex{display:none}
-.pg-calendar .cl-ev.narrow .cl-et{position:absolute;left:calc(100% + 4px);top:1px;display:inline-block;width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box;background:var(--paper);color:var(--text);border:1px solid rgb(0 0 0 / .14);border-radius:5px;padding:0 6px;line-height:22px;font-size:12px}
-.pg-calendar .cl-ev.narrow:hover,.pg-calendar .cl-ev.narrow:focus-visible{z-index:4}
 /* drag a car by its name to reorder */
 .pg-calendar .cl-car{user-select:none;-webkit-user-select:none}
 .pg-calendar .cl-car.cl-dragging,.pg-calendar .cl-car.cl-dragging:hover{background:linear-gradient(rgb(var(--primary-rgb) / .12),rgb(var(--primary-rgb) / .12)),var(--paper);box-shadow:inset 3px 0 0 rgb(var(--primary-rgb));cursor:grabbing}

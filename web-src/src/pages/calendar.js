@@ -52,30 +52,14 @@ function clSortCars(list) {
     return String(a.plate).localeCompare(String(b.plate));
   });
 }
-/* booking names stay readable: a bar too short for its text shows the name only, as a white label just after the bar, so
-   the coloured bar alone shows the booked time (a same-colour pill made bookings look a day longer, Arnob 21 Dec); a long bar that starts before the dates in view slides its name into view (clStick, on scroll) */
+/* a bar ends exactly at the booking's end and its name stays inside it, cut short if it doesn't fit (Arnob 21 Dec: click
+   the bar for details); the full name shows on hover. A long bar that starts before the dates in view slides its name into view (clStick, on scroll) */
 function clFitLabels(wrap) {
   if (!wrap) return;
-  [].forEach.call(wrap.querySelectorAll('.cl-track'), function (t) {
-    var bars = [].slice.call(t.querySelectorAll('.cl-ev'));
-    bars.forEach(function (b) {
-      if (!(b.scrollWidth > b.clientWidth + 1 && b.clientWidth < 170)) return;
-      /* the pill may only run into empty space: stop it before the next bar in the same lane (or the row's end) */
-      var L = b.offsetLeft, R = L + b.offsetWidth, T = b.offsetTop, B = T + b.offsetHeight, stop = t.scrollWidth;
-      bars.forEach(function (o) {
-        if (o === b) return;
-        var oT = o.offsetTop, oB = oT + o.offsetHeight;
-        if (oB <= T || oT >= B) return;
-        if (o.offsetLeft >= R - 1 && o.offsetLeft < stop) stop = o.offsetLeft;
-      });
-      var et = b.querySelector('.cl-et');
-      var room = stop - R - 4 - 3;
-      if (room < 28) return;
-      b.classList.add('narrow');
-      if (et) et.style.maxWidth = room + 'px';
-      var nm = b.querySelector('.cl-et b');
-      if (nm && !b.title) b.title = nm.textContent;
-    });
+  [].forEach.call(wrap.querySelectorAll('.cl-ev'), function (b) {
+    if (b.scrollWidth <= b.clientWidth + 1 || b.title) return;
+    var nm = b.querySelector('.cl-et b');
+    if (nm) b.title = nm.textContent;
   });
 }
 function clStick(wrap) {
