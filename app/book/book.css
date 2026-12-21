@@ -169,3 +169,48 @@ html.bk-wide #app{max-width:none;box-shadow:none}
 .bk-resign .r span{grid-row:span 2;font-weight:700}
 .bk-resign .r s{color:#8A6A4B}
 .bk-resign .r b{font-size:14px}
+
+/* vk-* motion for the must know rules (ported as is) */
+.vk-fb{transform-box:fill-box;transform-origin:center}
+@keyframes vk-pop{0%,30%{opacity:0;transform:scale(.4)}45%{opacity:1;transform:scale(1.12)}55%,90%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+.vk-ban{animation:vk-pop 3.2s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes vk-fine{0%,40%{opacity:0;transform:translateY(8px)}52%,90%{opacity:1;transform:translateY(0)}100%{opacity:0}}
+.vk-fine{animation:vk-fine 3.2s ease-out infinite}
+@keyframes vk-rise{0%{opacity:0;transform:translateY(10px)}30%{opacity:.9}100%{opacity:0;transform:translateY(-34px)}}
+.vk-smoke{animation:vk-rise 2.4s ease-out infinite}
+.vk-smoke2{animation:vk-rise 2.4s ease-out .8s infinite}
+.vk-smoke3{animation:vk-rise 2.4s ease-out 1.6s infinite}
+@keyframes vk-glow{0%,100%{opacity:.55}50%{opacity:1}}
+.vk-tip{animation:vk-glow 1.2s ease-in-out infinite}
+@keyframes vk-reach{0%{transform:translate(70px,60px)}35%,60%{transform:translate(8px,10px)}100%{transform:translate(70px,60px)}}
+.vk-hand{animation:vk-reach 3.2s ease-in-out infinite}
+@keyframes vk-rec{0%,100%{opacity:1}50%{opacity:.15}}
+.vk-rec{animation:vk-rec 1s steps(1) infinite}
+@keyframes vk-needle{0%{transform:rotate(-80deg)}35%,75%{transform:rotate(20deg)}100%{transform:rotate(20deg)}}
+.vk-needle{transform-box:view-box;transform-origin:120px 150px;animation:vk-needle 3.2s cubic-bezier(.3,.7,.3,1) infinite}
+@keyframes vk-drop{0%{opacity:0;transform:translateY(-18px)}25%{opacity:1}70%{opacity:1;transform:translateY(34px)}100%{opacity:0;transform:translateY(34px)}}
+.vk-coin{animation:vk-drop 3.2s ease-in infinite}
+.vk-coin2{animation:vk-drop 3.2s ease-in .35s infinite}
+@keyframes vk-spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+.vk-min{transform-box:view-box;transform-origin:120px 112px;animation:vk-spin 3.2s linear infinite}
+.vk-hour{transform-box:view-box;transform-origin:120px 112px;animation:vk-spin 38.4s linear infinite}
+@keyframes vk-ghost{0%,10%{opacity:0;transform:translateX(24px)}30%,90%{opacity:1;transform:translateX(0)}100%{opacity:0}}
+.vk-ghost{animation:vk-ghost 3.2s ease-out infinite}
+@keyframes vk-drive{0%{transform:translateX(-110px)}45%,90%{transform:translateX(0)}100%{transform:translateX(0);opacity:0}}
+.vk-drive{animation:vk-drive 3.2s cubic-bezier(.3,.7,.3,1) infinite}
+@keyframes vk-appear{0%{opacity:0;transform:scale(.5)}12%,88%{opacity:1;transform:scale(1)}100%{opacity:0}}
+.vk-a1{animation:vk-appear 3.2s ease-out infinite}
+.vk-a2{animation:vk-appear 3.2s ease-out .25s infinite}
+.vk-a3{animation:vk-appear 3.2s ease-out .5s infinite}
+@keyframes vk-slidein{0%{opacity:0;transform:translateY(-30px) rotate(-10deg)}30%,90%{opacity:1;transform:translateY(0) rotate(-4deg)}100%{opacity:0;transform:translateY(0) rotate(-4deg)}}
+.vk-ticket{animation:vk-slidein 3.2s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes vk-blink{0%,100%{opacity:1}50%{opacity:.3}}
+.vk-blink{animation:vk-blink .8s ease-in-out infinite}
+@keyframes vk-wave{0%{opacity:0;transform:scale(.6)}40%{opacity:1}100%{opacity:0;transform:scale(1.25)}}
+.vk-wave{animation:vk-wave 1.6s ease-out infinite}
+.vk-wave2{animation:vk-wave 1.6s ease-out .5s infinite}
+@keyframes vk-fall{0%{opacity:0;transform:translateY(-24px) rotate(-12deg)}20%{opacity:1}50%{transform:translateY(34px) rotate(24deg)}58%{transform:translateY(26px) rotate(18deg)}66%,90%{opacity:1;transform:translateY(34px) rotate(24deg)}100%{opacity:0;transform:translateY(34px) rotate(24deg)}}
+.vk-key{animation:vk-fall 3.2s ease-in infinite}
+@keyframes vk-shake{0%,28%,60%,100%{transform:translateX(0)}32%{transform:translateX(-7px)}36%{transform:translateX(7px)}40%{transform:translateX(-5px)}44%{transform:translateX(5px)}48%{transform:translateX(0)}}
+.vk-shake{animation:vk-shake 3.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){[class*="vk-"]{animation:none!important;opacity:1!important}}
