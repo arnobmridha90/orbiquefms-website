@@ -32,11 +32,11 @@ alter table public.wa_links enable row level security;
 -- no policies on purpose: only the whatsapp function (service role) reads or writes this table.
 create unique index if not exists wa_links_phone_idx on public.wa_links (phone_id);
 
--- is a call from the database (pg_net) really ours? only the whatsapp function (service key) may ask
+-- is a call from the database (pg_net) really ours? only the whatsapp function (service key) may ask, never the public key
 create or replace function public.wa_secret_ok(p text) returns boolean
 language plpgsql stable security definer set search_path = public as $$
 begin
-  if auth.uid() is not null then return false; end if;
+  if auth.uid() is not null or coalesce(auth.role(), '') <> 'service_role' then return false; end if;
   return p is not null and p <> '' and p = (select decrypted_secret from vault.decrypted_secrets where name = 'fms_push_secret');
 end $$;
 
@@ -44,7 +44,7 @@ end $$;
 create or replace function public.wa_set_status(p_org uuid, p_task text, p_staff text, p_status text, p_err text default null, p_msg text default null)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if auth.uid() is not null then raise exception 'not allowed'; end if;
+  if auth.uid() is not null or coalesce(auth.role(), '') <> 'service_role' then raise exception 'not allowed'; end if;
   update records set data = data
       || jsonb_build_object('wa', coalesce(case when jsonb_typeof(data->'wa') = 'object' then data->'wa' end, '{}') || jsonb_build_object(p_staff, p_status))
       || jsonb_build_object('waErr', (coalesce(case when jsonb_typeof(data->'waErr') = 'object' then data->'waErr' end, '{}') - p_staff)
