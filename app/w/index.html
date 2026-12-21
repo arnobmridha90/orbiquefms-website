@@ -2082,6 +2082,15 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .bkx-dep small{display:block;font-size:12px;color:var(--text2)}
 .bkx-dep:has(.bkx-dep-btns){flex-wrap:wrap}
 .bkx-dep-btns{display:flex;gap:8px;flex:1 0 100%;padding-left:26px}
+/* an existing booking in one column, in Arnob's order (21 Dec 2026): the live parts sit at the top of their section */
+.bkx-dl.one .bkx-main{min-width:0}
+.bkx-slot{display:flex;flex-direction:column;gap:8px;min-width:0}
+.bkx-slot:empty{display:none}
+.bkx-sec-b > .bkx-slot:first-child:not(:empty):not(:last-child){margin-bottom:12px}
+.bkx-slot > .bkx-ln:first-child{border-top:0}
+.bkx-slot > .bkx-card-a:first-child{padding-top:0}
+.bkx-slot .bkx-mon{max-width:560px}
+.bkx-sec-h .btn{text-transform:none;letter-spacing:0}
 
 /* ---- pages/brand.css ---- */
 .pg-brand{display:flex;flex-direction:column;gap:24px}
@@ -14077,14 +14086,16 @@ function bkOpenBooking(code, prefill) {
     if (x && can('customers.check_ic')) hCust += sect('Check IC', 'id-badge-2', '<div id="bkx-ic"></div>', { coll: true, shut: true });
     /* 2. car and dates */
     /* the dates come first: the car list then shows which cars are free on them */
-    var hCar = sect(isNew ? 'Date, time and car' : 'Car and dates', 'car', '<div class="bkx-g">' +
+    var hCar = sect(isNew ? 'Date, time and car' : 'Car details', 'car', '<div class="bkx-g">' +
       UI.dateTimeField({ key: 'start', label: 'Rental start', value: v.start, required: true, style: 'grid-column:span 2', disabled: ro }) +
       UI.dateTimeField({ key: 'end', label: 'Rental end', value: v.end, required: true, style: 'grid-column:span 2', chips: false, disabled: ro }) +
       (ro ? '' : '<div class="full bkx-lens" role="group" aria-label="Rental length"><span class="b2">Length</span>' + BK_LENS.map(function (l) { return '<button type="button" class="ui-fchip" data-bkx-len="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '<span class="bkx-durtx" id="bkx-durtx"></span></div>') +
       '<div class="full" id="bkx-carpick"></div><div class="full" id="bkx-carnote" hidden></div>' +
-      '<div class="full" id="bkx-alerts"></div></div>', { id: 'bkx-s-car' });
+      '<div class="full" id="bkx-alerts"></div></div>', { id: 'bkx-s-car',
+        /* Arnob 21 Dec 2026: the booking form link is copied from the top card, not only from Links further down */
+        act: x && x.status !== 'Cancelled' ? UI.btn('Copy booking form link', { kind: 'o', size: 'sm', icon: 'copy', attrs: { 'data-bs': 'copy' } }) : '' });
     /* 3. prices and cover */
-    var hPrice = seeAmt ? sect('Prices and cover', 'calculator', '<div class="bkx-g">' + (!amt && !ro ? '<div class="full">' + UI.alert('You can add bookings, but setting the prices needs the "Edit amounts" access. The prices come from the car.', 'pri') + '</div>' : '') +
+    var hPrice = seeAmt ? sect(isNew ? 'Prices and cover' : 'Money', 'calculator', '<div class="bkx-g">' + (!amt && !ro ? '<div class="full">' + UI.alert('You can add bookings, but setting the prices needs the "Edit amounts" access. The prices come from the car.', 'pri') + '</div>' : '') +
       money('rate', 'Daily rate', true) + money('hourly', 'Hourly rate', true) + money('dep', 'Deposit', true) + money('disc', 'Discount') +
       UI.select({ key: 'pkg', label: 'Damage cover', options: pkgOpts, value: v.pkg, disabled: !amt, style: 'grid-column:span 2' }) + money('others', 'Others') +
       '<div class="bkx-man full" ' + (v.pkg === 'manual' ? '' : 'hidden') + '><div class="bkx-g3">' + UI.input({ key: 'covName', label: 'Coverage name', value: v.covName, readonly: !amt }) + UI.input({ key: 'covDaily', label: 'Coverage per day', type: 'number', value: v.covDaily, readonly: !amt, prefix: 'RM' }) + UI.input({ key: 'covMax', label: 'Max coverage', type: 'number', value: v.covMax, readonly: !amt, prefix: 'RM' }) + '</div></div>' +
@@ -14100,18 +14111,18 @@ function bkOpenBooking(code, prefill) {
     var locked = !canPickRefunded({ end: v.end, pay: x ? x.pay : '' });
     /* a new booking takes no payment method or payment status: money counts once a payment is recorded (offered after saving) */
     var hidN = isNew ? function (h) { return '<div hidden>' + h + '</div>'; } : function (h) { return h; };
-    var hPay = sect(isNew ? 'Status' : 'Payment method and status', 'credit-card', '<div class="bkx-g3">' + hidN(UI.select({ key: 'method', label: 'Payment Method', required: true, options: LISTS.bookingMethods || LISTS.methods, value: v.method })) +
+    var hPay = sect(isNew ? 'Status' : 'Change status', 'credit-card', '<div class="bkx-g3">' + hidN(UI.select({ key: 'method', label: 'Payment Method', required: true, options: LISTS.bookingMethods || LISTS.methods, value: v.method })) +
       hidN(bkLockRefunded(UI.select({ key: 'pay', label: 'Payment Status', options: bkPayOptions(locked), value: v.pay, disabled: !chSt }), locked)) + UI.select({ key: 'status', label: 'Booking Status', options: bkStatusOptions(x && x.status), value: v.status, disabled: !chSt }) + '</div><p class="b2 bkx-rule" id="bkx-rule"></p>' + (chSt ? '' : '<p class="b2">Changing a status needs the "Change status" access.</p>'), { id: 'bkx-s-pay' });
     /* 6. admin */
-    hPay += sect('Admin', 'signature', '<div class="bkx-g3"><div class="bkx-sigsel">' + UI.select({ key: 'signature', label: 'Authority Signature', options: [['', 'No signature']].concat(d.signatures.map(function (s) { return [s.id, s.name]; })), value: v.signature, disabled: !can('signatures.use_on_booking') }) + '<span class="bkx-sigimg"></span></div>' +
+    var hAdm = sect('Admin', 'signature', '<div class="bkx-g3"><div class="bkx-sigsel">' + UI.select({ key: 'signature', label: 'Authority Signature', options: [['', 'No signature']].concat(d.signatures.map(function (s) { return [s.id, s.name]; })), value: v.signature, disabled: !can('signatures.use_on_booking') }) + '<span class="bkx-sigimg"></span></div>' +
       UI.switch({ key: 'filledByAdmin', label: 'Filled by Admin', help: 'Staff typed the customer details', checked: v.filledByAdmin }) + UI.switch({ key: 'submitted', label: 'Is Submitted', help: 'The customer signed the booking form', checked: v.submitted }) + '</div>', { id: 'bkx-s-admin' });
     if (x) {
       var pk = x.pkg ? byId(d.damagePackages, x.pkg) : null, ro2 = function (k, l, val) { return UI.input({ key: 'ri-' + k, label: l, value: val, readonly: true }); };
-      hPay += sect('Record info', 'history', '<div class="bkx-g">' + ro2('c', 'Created At', UI.fmt.dateTime(x.created)) + ro2('u', 'Updated At', UI.fmt.dateTime(x.updated || x.created)) + ro2('s', 'Submitted At', x.submittedAt ? UI.fmt.dateTime(x.submittedAt) : '-') + ro2('ip', 'IP Address', x.ip || '-') +
+      hAdm += sect('Record info', 'history', '<div class="bkx-g">' + ro2('c', 'Created At', UI.fmt.dateTime(x.created)) + ro2('u', 'Updated At', UI.fmt.dateTime(x.updated || x.created)) + ro2('s', 'Submitted At', x.submittedAt ? UI.fmt.dateTime(x.submittedAt) : '-') + ro2('ip', 'IP Address', x.ip || '-') +
         ro2('pk', 'Damage Package', pk ? pk.name : x.cov ? x.cov.name : '-') + ro2('pd', 'Damage Daily Rate', pk ? UI.fmt.money(pk.daily) : x.cov ? UI.fmt.money(x.cov.daily) : '-') + ro2('pm', 'Max Coverage', pk ? UI.fmt.money(pk.max) : x.cov ? UI.fmt.money(x.cov.max) : '-') + ro2('pt', 'Total Coverage', UI.fmt.money(x.dmg || 0)) + '</div>', { coll: true, shut: true });
     }
     /* 7. documents */
-    var hFiles = !can('bookings.view_documents') ? '' : sect('Customer files', 'files', (isNew ? '<p class="b2">IC back, proof of address and any other papers go here.</p>' : '') + '<div id="bkx-docs"></div>', { coll: true, shut: false, id: 'bkx-s-docs' });
+    var hFiles = !can('bookings.view_documents') ? '' : sect(isNew ? 'Customer files' : 'Documents', 'files', (isNew ? '<p class="b2">IC back, proof of address and any other papers go here.</p>' : '') + '<div id="bkx-docs"></div>', { coll: true, shut: false, id: 'bkx-s-docs' });
     /* a new booking starts with the customer; an existing one with the car, the dates and the money (the usual edits) */
     /* a new booking comes in five short pages (Car and dates, Customer, Rental and cost, Delivery and pick-up, Summary); an existing one stays one page */
     var pg = function (n, inner) { return '<div class="bkx-page" data-bkx-page="' + n + '"' + (n === 1 ? '' : ' hidden') + '>' + inner + '</div>'; };
@@ -14120,7 +14131,22 @@ function bkOpenBooking(code, prefill) {
     var hAgent = isNew && !ro ? sect('Agent', 'user-check', '<p class="b2">Who hands over and collects the car. They get a pick-up and a return task, and a notification.</p><div id="bkx-agents"></div>', { id: 'bkx-s-agent' }) : '';
     /* 8. history: who changed what (app/m/js/bkhist.js), loaded after the booking opens */
     var hHist = x && window.BkHist ? sect('History', 'history', '<p class="b2">Who changed what on this booking, newest first: staff, the customer on the booking link and the sync.</p><div id="bkx-hist"></div>', { coll: true, shut: false, id: 'bkx-s-hist' }) : '';
-    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hCust + hId + hChk + hFiles) + pg(3, hPrice) + pg(4, hHand + hAgent) + pg(5, '<div id="bkx-summary"></div>' + hPay) : hCar + hPrice + hHand + hCust + hPay + hFiles + hHist;
+    /* an existing booking reads top to bottom in one column (Arnob 21 Dec 2026): car details, money, change status, payments
+       (record payment, invoice and receipts, deposit refund), links, documents, customer, inspection, staff, history.
+       The live cards (side parts) sit in [data-bkx-side] slots and are redrawn when the data changes. */
+    function bkOrder() {
+      var slot = function (k) { return '<div class="bkx-slot" data-bkx-side="' + k + '">' + (SP[k] || '') + '</div>'; }, SP = sideParts();
+      var money = seeAmt ? hPrice.replace('<div class="bkx-sec-b">', '<div class="bkx-sec-b">' + slot('money')) : sect('Money', 'calculator', slot('money'), { id: 'bkx-s-price' });
+      var status = hPay.replace('<div class="bkx-sec-b">', '<div class="bkx-sec-b">' + slot('status'));
+      var billOk = can('billing.view') || can('billing.issue_invoice') || can('deposits.view');
+      var docs = can('bookings.view_documents') ? hFiles.replace('<div class="bkx-sec-b">', '<div class="bkx-sec-b">' + slot('docs')) : '';
+      return hCar + hHand + money + status +
+        (billOk ? sect('Record payment, invoice and receipts, deposit refund', 'cash', slot('bill'), { id: 'bkx-s-bill' }) : '') +
+        sect('Links', 'link', slot('links'), { id: 'bkx-s-links' }) + docs + hCust +
+        (can('inspections.view') ? sect('Inspection', 'clipboard-check', slot('ins'), { id: 'bkx-s-ins' }) : '') +
+        sect('Staff', 'users', slot('team'), { id: 'bkx-s-team' }) + hAdm + hHist;
+    }
+    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hCust + hId + hChk + hFiles) + pg(3, hPrice) + pg(4, hHand + hAgent) + pg(5, '<div id="bkx-summary"></div>' + hPay + hAdm) : bkOrder();
     return h + '</div>';
   }
   /* handover fees recorded on this booking (from expenses): who recorded which fee */
@@ -14132,57 +14158,53 @@ function bkOpenBooking(code, prefill) {
       (list.length ? '<div class="bkx-feel">' + list.map(function (e) { var c = cats[e.cat]; return '<div class="bkx-feer">' + UI.avatar(staffName(e.by)) + '<span class="grow"><b>' + esc(staffName(e.by)) + '</b><small>' + esc(c.name) + ' · ' + UI.fmt.date(e.day) + '</small></span>' + (seeAmt ? UI.money(e.amount) : '') + '</div>'; }).join('') + '</div>'
         : '<p class="b2">No handover fees recorded yet. The agent who hands the car over records theirs under Expenses.</p>') + '</div>';
   }
-  /* the side column (existing bookings): status, money, documents, links (booking form + inspection), deposit, team */
-  function sideHtml() {
-    var m = bkMoney(x), inv = bkInvoice(x.code), rcps = bkReceipts(x.code), ins = d.inspections.filter(function (z) { return z.booking === x.code; })[0];
+  /* the live parts of an existing booking, each drawn into its own slot of the one-column page (bkOrder) and redrawn when the data changes:
+     money, status, bill (payments, invoice and receipts, deposit refund), links, docs (the agreement), ins (inspection), team */
+  function sideParts() {
+    var m = bkMoney(x), inv = bkInvoice(x.code), rcps = bkReceipts(x.code), ins = d.inspections.filter(function (z) { return z.booking === x.code; })[0], P = {};
     var ln = function (icon, label, sub, acts) { return '<div class="bkx-ln"><span class="bkx-ln-ic">' + i(icon) + '</span><div class="grow"><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><div class="bkx-ln-a">' + acts + '</div></div>'; };
     var ib = function (icon, label, act, val, dis) { return UI.iconBtn(icon, label, { size: 'sm', disabled: dis, attrs: { 'data-bs': act, 'data-v': val || '' } }); };
-    var out = '<div class="bkx-card"><div class="bkx-card-h">Status</div><div class="bkx-sts">' + (chSt ? '<button type="button" class="bkx-stb" data-bs="st" title="Change the booking status">' + UI.status('booking', x.status) + i('chevron-down') + '</button><button type="button" class="bkx-stb" data-bs="pay" title="Change the payment status">' + UI.status('payment', x.pay || 'None') + i('chevron-down') + '</button>' : UI.status('booking', x.status) + UI.status('payment', x.pay || 'None')) + '</div>' +
-      (x.status !== 'Cancelled' ? bkMoneyBox(m, !seeAmt) : '') +
-      /* Arnob 21 Dec 2026: the booking form link is copied from the top card, not only from Links further down */
-      (x.status !== 'Cancelled' ? '<div class="bkx-card-a">' + UI.btn('Copy booking form link', { kind: 'o', size: 'sm', icon: 'copy', attrs: { 'data-bs': 'copy' } }) + '</div>' : '') + '</div>';
-    var docStart = out.length;
-    out += '<div class="bkx-card"><div class="bkx-card-h">Documents</div>' +
-      (can('bookings.view_documents') ? ln('file-certificate', 'Rental agreement', x.submitted ? 'Signed ' + UI.fmt.dateTime(x.submittedAt || x.created) : 'Not signed yet', ib('file-type-pdf', 'View PDF', 'pdf') + ib('copy', 'Copy agreement link', 'pdflink')) : '');
+    P.money = x.status !== 'Cancelled' ? bkMoneyBox(m, !seeAmt) : '';
+    P.status = '<div class="bkx-sts">' + (chSt ? '<button type="button" class="bkx-stb" data-bs="st" title="Change the booking status">' + UI.status('booking', x.status) + i('chevron-down') + '</button><button type="button" class="bkx-stb" data-bs="pay" title="Change the payment status">' + UI.status('payment', x.pay || 'None') + i('chevron-down') + '</button>' : UI.status('booking', x.status) + UI.status('payment', x.pay || 'None')) + '</div>';
+    /* record payment, invoice and receipts, deposit refund: the payment slip is uploaded inside Record payment and inside Refund deposit */
+    var bill = '';
     if (can('billing.view') || can('billing.issue_invoice')) {
-      out += inv ? ln('file-invoice', 'Invoice ' + inv.no, UI.fmt.date(inv.issued) + (inv.sent.length ? ' · sent ' + UI.fmt.ago(inv.sent[inv.sent.length - 1].at) : ' · not sent yet'), ib('eye', 'Preview ' + inv.no, 'doc', inv.no) + ib('file-type-pdf', 'Download PDF', 'docpdf', inv.no) + (can('billing.send') ? ib('send', 'Send invoice', 'docsend', inv.no) : ''))
+      bill += '<div class="bkx-card-a">' + (can('billing.record_payment') ? UI.btn('Record payment', { kind: 'c', size: 'sm', icon: 'cash', attrs: { 'data-bs': 'recpay' } }) : '') + UI.btn('All billing', { kind: 't', size: 'sm', icon: 'list-details', attrs: { 'data-bs': 'allbill' } }) + '</div>';
+      bill += inv ? ln('file-invoice', 'Invoice ' + inv.no, UI.fmt.date(inv.issued) + (inv.sent.length ? ' · sent ' + UI.fmt.ago(inv.sent[inv.sent.length - 1].at) : ' · not sent yet'), ib('eye', 'Preview ' + inv.no, 'doc', inv.no) + ib('file-type-pdf', 'Download PDF', 'docpdf', inv.no) + (can('billing.send') ? ib('send', 'Send invoice', 'docsend', inv.no) : ''))
         : ln('file-invoice', 'Invoice', 'No invoice yet', can('billing.issue_invoice') ? UI.btn('Create', { kind: 'tonal', size: 'sm', icon: 'plus', attrs: { 'data-bs': 'inv' } }) : '');
-      out += rcps.length ? rcps.map(function (r) { return ln('receipt', 'Receipt ' + r.no, UI.fmt.money(r.amount) + ' · ' + esc(r.kind), ib('eye', 'Preview ' + r.no, 'doc', r.no) + ib('file-type-pdf', 'Download PDF', 'docpdf', r.no) + (can('billing.send') ? ib('send', 'Send receipt', 'docsend', r.no) : '')); }).join('') : ln('receipt', 'Receipts', 'No receipts yet', '');
+      bill += rcps.length ? rcps.map(function (r) { return ln('receipt', 'Receipt ' + r.no, UI.fmt.money(r.amount) + ' · ' + esc(r.kind), ib('eye', 'Preview ' + r.no, 'doc', r.no) + ib('file-type-pdf', 'Download PDF', 'docpdf', r.no) + (can('billing.send') ? ib('send', 'Send receipt', 'docsend', r.no) : '')); }).join('') : ln('receipt', 'Receipts', 'No receipts yet', '');
       var pays = D().payments.filter(function (q) { return q.booking === x.code; }).sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
-      if (pays.length) out += '<div class="bkx-subh bkx-pays-h">' + i('cash') + 'Payments recorded</div>' + pays.map(function (q) {
+      if (pays.length) bill += '<div class="bkx-subh bkx-pays-h">' + i('cash') + 'Payments recorded</div>' + pays.map(function (q) {
         var kinds = (q.items && q.items.length ? q.items : [{ kind: q.kind }]).map(function (it) { return it.kind; }).join(', ');
         return '<div class="bkx-ln bkx-pay-ln' + (q.void ? ' void' : '') + '"><span class="bkx-ln-ic">' + i(q.void ? 'ban' : 'cash') + '</span><div class="grow"><b>' + UI.fmt.money(q.amount) + ' · ' + esc(kinds) + '</b><small>' + UI.fmt.dateTime(q.at) + ' · ' + esc(methodLabel(q.method)) + (q.void ? ' · void' : q.editedAt ? ' · edited' : '') + '</small></div><div class="bkx-ln-a">' +
           (!q.void && can('billing.void') && q.method !== 'Deposit adjustment' ? ib('pencil', 'Edit this payment', 'payedit', q.id) : '') + '</div></div>';
       }).join('');
-      out += '<div class="bkx-card-a">' + (can('billing.record_payment') ? UI.btn('Record payment', { kind: 'o', size: 'sm', icon: 'cash', attrs: { 'data-bs': 'recpay' } }) + UI.btn('Upload slip', { kind: 'o', size: 'sm', icon: 'upload', attrs: { 'data-bs': 'slip' } }) : '') + UI.btn('All billing', { kind: 't', size: 'sm', icon: 'list-details', attrs: { 'data-bs': 'allbill' } }) + '</div>';
     }
-    out += '</div>';
-    if (!can('bookings.view_documents') && !can('billing.view') && !can('billing.issue_invoice')) out = out.slice(0, docStart);
-    out += '<div class="bkx-card"><div class="bkx-card-h">Links</div>' +
-      ln('link', 'Booking form link', '<span class="ellip" title="' + esc(siteLink(x, '')) + '">' + esc(siteLink(x, '').replace('https://', '')) + '</span>', ib('brand-whatsapp', 'Send the booking form', 'send') + ib('copy', 'Copy Link', 'copy') + ib('external-link', 'Open the booking form', 'bf'));
-    if (can('inspections.view')) out += ln(ins ? 'clipboard-check' : 'clipboard-x', ins ? 'Inspection done' : 'Inspection not done yet', ins ? (ins.custAt ? 'Customer ' + UI.fmt.dateTime(ins.custAt) : 'Customer photos missing') + ' · ' + plural(ins.photos.length, 'photo') : 'Send the links at handover', ib('eye', 'View Inspection Data', 'ins')) +
-      '<div class="bkx-card-a">' + UI.btn('Agent link', { kind: 'o', size: 'sm', icon: 'user-scan', attrs: { 'data-bs': 'agentlink' } }) + UI.btn('Customer link', { kind: 'o', size: 'sm', icon: 'link', attrs: { 'data-bs': 'custlink' } }) + '</div>';
-    out += '</div>';
-    var dep = '';
     var canRef = can('deposits.refund'), refBtn = function (kind) { return canRef ? UI.btn('Refund deposit', { kind: kind, size: 'sm', icon: 'cash-banknote', attrs: { 'data-bs': 'depref' } }) : ''; };
     var held = x.status !== 'Cancelled' && x.pay !== 'Refund Pending' && x.pay !== 'Deposit Refunded' && typeof depReceived === 'function' ? depReceived(x.code) : 0;
-    if (can('deposits.view')) dep = x.pay === 'Refund Pending' ? '<div class="bkx-dep warn">' + i('cash-banknote') + '<span class="grow">Deposit: waiting to be returned</span>' + (x.status === 'Cancelled' ? UI.btn('Return the deposit', { kind: 'tonal', size: 'sm', attrs: { 'data-bs': 'dep' } }) : '<div class="bkx-dep-btns">' + refBtn('c') + UI.btn('Details', { kind: 't', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div>') + '</div>' :
+    if (can('deposits.view')) bill += x.pay === 'Refund Pending' ? '<div class="bkx-dep warn">' + i('cash-banknote') + '<span class="grow">Deposit: waiting to be returned</span>' + (x.status === 'Cancelled' ? UI.btn('Return the deposit', { kind: 'tonal', size: 'sm', attrs: { 'data-bs': 'dep' } }) : '<div class="bkx-dep-btns">' + refBtn('c') + UI.btn('Details', { kind: 't', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div>') + '</div>' :
       held > 0 ? '<div class="bkx-dep held">' + i('building-bank') + '<span class="grow">Deposit held: ' + UI.fmt.money(held) + '<small>' + (['Car Returned', 'Completed'].indexOf(x.status) >= 0 ? 'Ready to return' : 'Usually returned after the car is back') + '</small></span><div class="bkx-dep-btns">' + refBtn('o') + UI.btn('Details', { kind: 't', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div></div>' : x.pay === 'Deposit Refunded' ? '<div class="bkx-dep ok">' + i('circle-check') + '<span class="grow">Deposit: ' + (x.dep > 0 ? 'returned to the customer' : 'none was taken') + '</span>' + UI.btn('See details', { kind: 't', size: 'sm', attrs: { 'data-bs': 'dep' } }) + '</div>' : '';
+    P.bill = bill;
+    P.links = ln('link', 'Booking form link', '<span class="ellip" title="' + esc(siteLink(x, '')) + '">' + esc(siteLink(x, '').replace('https://', '')) + '</span>', ib('brand-whatsapp', 'Send the booking form', 'send') + ib('copy', 'Copy Link', 'copy') + ib('external-link', 'Open the booking form', 'bf')) +
+      ln('user-scan', 'Agent link', 'For the agent at handover', ib('copy', 'Copy the agent link', 'agentlink')) + ln('link', 'Customer link', 'For the customer\'s own photos at handover', ib('copy', 'Copy the customer link', 'custlink'));
+    P.docs = ln('file-certificate', 'Rental agreement', x.submitted ? 'Signed ' + UI.fmt.dateTime(x.submittedAt || x.created) : 'Not signed yet', ib('file-type-pdf', 'View PDF', 'pdf') + ib('copy', 'Copy agreement link', 'pdflink'));
+    P.ins = ln(ins ? 'clipboard-check' : 'clipboard-x', ins ? 'Inspection done' : 'Inspection not done yet', ins ? (ins.custAt ? 'Customer ' + UI.fmt.dateTime(ins.custAt) : 'Customer photos missing') + ' · ' + plural(ins.photos.length, 'photo') : 'Send the agent and customer links at handover', ib('eye', 'View Inspection Data', 'ins'));
     var ag = bkAgents(x);
-    out += '<div class="bkx-card">' + dep + '<div class="bkx-card-h">Team</div>' + ln('users', ag.length ? ag.join(', ') : 'No agent yet', 'Agents on this booking\'s tasks', can('tasks.create') ? UI.btn('Assign task', { kind: 'tonal', size: 'sm', icon: 'calendar-plus', attrs: { 'data-bs': 'task' } }) : '') + '</div>';
-    return out;
+    P.team = ln('users', ag.length ? ag.join(', ') : 'No agent yet', 'Agents on this booking\'s tasks', can('tasks.create') ? UI.btn('Assign task', { kind: 'tonal', size: 'sm', icon: 'calendar-plus', attrs: { 'data-bs': 'task' } }) : '');
+    return P;
   }
+  function drawSide() { if (!dr.body) return; var SP = sideParts(); dr.body.querySelectorAll('[data-bkx-side]').forEach(function (el) { el.innerHTML = SP[el.getAttribute('data-bkx-side')] || ''; }); }
 
   var dr = UI.drawer({
     /* on a phone the code alone, so it never breaks across two lines beside the header buttons (the subtitle names the customer and car) */
     title: isNew ? (pre ? 'New Booking for ' + pre.name : 'New Booking') : (window.matchMedia('(max-width:760px)').matches ? '' : ro ? 'Booking ' : 'Edit Booking ') + x.code,
-    subtitle: isNew ? 'Dates and a free car, then the customer, the price, pick-up and drop-off, and a last look.' : x.cust.name + ' · ' + x.car.plate + ' · ' + carName(x.car), width: isNew ? 900 : 1180, data: { key: key },
+    subtitle: isNew ? 'Dates and a free car, then the customer, the price, pick-up and drop-off, and a last look.' : x.cust.name + ' · ' + x.car.plate + ' · ' + carName(x.car), width: isNew ? 900 : 980, data: { key: key },
     actions: x ? UI.iconBtn('copy', 'Copy the booking form link', { attrs: { 'data-bs': 'copy' } }) + (can('bookings.view_documents') ? UI.iconBtn('file-type-pdf', 'Agreement PDF', { attrs: { 'data-bs': 'pdf' } }) : '') + (can('bookings.delete') ? UI.iconBtn('trash', 'Delete this booking', { attrs: { 'data-bs': 'del' } }) : '') : '',
     body: function (el, ctl) {
       dr = ctl;
       /* phones and tablets: one row of jump chips that stays on top, so the car, the money and the files are one tap away */
-      var jump = x ? '<nav class="bkx-jump" data-srow aria-label="Go to a part of the booking">' + [['bkx-s-car', 'Car and dates', 'car'], [seeAmt ? 'bkx-s-price' : '', 'Money', 'calculator'], ['bkx-s-cust', 'Customer', 'user'], ['bkx-side', 'Status and papers', 'list-details'], [can('bookings.view_documents') ? 'bkx-s-docs' : '', 'Files', 'files'], [window.BkHist ? 'bkx-s-hist' : '', 'History', 'history']].filter(function (j) { return j[0]; }).map(function (j) { return '<button type="button" class="ui-fchip" data-bkx-jump="' + j[0] + '">' + i(j[2]) + j[1] + '</button>'; }).join('') + '</nav>' : '';
-      el.innerHTML = jump + '<div class="bkx-dl' + (x ? ' two hb' : '') + '"><div class="bkx-banner">' + (p && typeof cuBanner === 'function' ? cuBanner(p) : '') + '</div>' + (x ? '<aside class="bkx-side" id="bkx-side">' + sideHtml() + '</aside>' : '') + '<div class="bkx-main">' + formHtml() + '</div></div>';
+      var jump = x ? '<nav class="bkx-jump" data-srow aria-label="Go to a part of the booking">' + [['bkx-s-car', 'Car', 'car'], ['bkx-s-price', 'Money', 'calculator'], ['bkx-s-pay', 'Status', 'credit-card'], [can('billing.view') || can('billing.issue_invoice') || can('deposits.view') ? 'bkx-s-bill' : '', 'Payments', 'cash'], ['bkx-s-links', 'Links', 'link'], [can('bookings.view_documents') ? 'bkx-s-docs' : '', 'Documents', 'files'], ['bkx-s-cust', 'Customer', 'user'], [can('inspections.view') ? 'bkx-s-ins' : '', 'Inspection', 'clipboard-check'], ['bkx-s-team', 'Staff', 'users'], [window.BkHist ? 'bkx-s-hist' : '', 'History', 'history']].filter(function (j) { return j[0]; }).map(function (j) { return '<button type="button" class="ui-fchip" data-bkx-jump="' + j[0] + '">' + i(j[2]) + j[1] + '</button>'; }).join('') + '</nav>' : '';
+      el.innerHTML = jump + '<div class="bkx-dl' + (x ? ' one' : '') + '"><div class="bkx-banner">' + (p && typeof cuBanner === 'function' ? cuBanner(p) : '') + '</div><div class="bkx-main">' + formHtml() + '</div></div>';
       var n = el.querySelector('#bkx-notes'); if (n && typeof cuNotesMount === 'function') cuNotesMount(n, p, { booking: x ? x.code : null, onChange: function () { drawBanner(); } });
       var ic = el.querySelector('#bkx-ic'); if (ic && typeof cuIcMount === 'function') cuIcMount(ic, p, { bookingName: function () { var f = el.querySelector('[data-key="name"]'); return f ? f.value : p.name; } });
       mountDocs(isNew && pre ? pre.docs : null);
@@ -14221,7 +14243,7 @@ function bkOpenBooking(code, prefill) {
   if (x) offData = on('data', function (ev) {
     if (dr.closed) return; if (ev && ev.coll === 'bookings' && ev.op === 'remove' && ev.rec === x) { dr.close(true); return; }
     if (ev && (ev.coll === 'bookings' || ev.coll === 'payments') && (!ev.rec || ev.rec === x || ev.rec.code === x.code || ev.rec.booking === x.code)) { clearTimeout(histT); histT = setTimeout(mountHist, 2500); }
-    var s = dr.body.querySelector('#bkx-side'); if (s) s.innerHTML = sideHtml();
+    drawSide();
     var fe = dr.body.querySelector('#bkx-fees'); if (fe && ev && ev.coll === 'expenses') fe.innerHTML = feesHtml();
   });
 
@@ -14301,7 +14323,7 @@ function bkOpenBooking(code, prefill) {
   function mountDocs(fromCustomer) {
     var dc = dr.body.querySelector('#bkx-docs'); if (!dc || typeof cuDocsMount !== 'function') return;
     cuDocsMount(dc, docs, { readonly: ro, person: p, fromCustomer: fromCustomer || null, onChange: function () { dirty = true; },
-      extra: x && can('deposits.view') ? '<div class="cu-doc" id="bkx-slip"><div class="cu-doc-h">Deposit refund slip</div>' + (x.refundSlip ? '<div class="cu-doc-f"><button type="button" class="cu-link ellip" data-bs="slipopen">' + esc(x.refundSlip.name) + '</button></div>' : x.pay === 'Refund Pending' ? '<label class="btn o sm cu-up">' + i('upload') + 'Upload refund slip<input type="file" accept="image/*,.pdf" hidden data-bs-slip></label>' : '<div class="cu-none">The deposit is not waiting to be returned yet. It can be recorded once the booking is Refund Pending.</div>') + '</div>' : '' });
+      extra: x && can('deposits.view') ? '<div class="cu-doc" id="bkx-slip"><div class="cu-doc-h">Deposit refund slip</div>' + (x.refundSlip ? '<div class="cu-doc-f"><button type="button" class="cu-link ellip" data-bs="slipopen">' + esc(x.refundSlip.name) + '</button></div>' : '<div class="cu-none">' + (x.pay === 'Refund Pending' ? 'The slip is uploaded with Refund deposit, under Record payment, invoice and receipts, deposit refund.' : 'The deposit is not waiting to be returned yet.') + '</div>') + '</div>' : '' });
   }
   /* a new booking takes the car's prices. An existing one keeps the prices agreed with the customer (a car swapped after a
      breakdown usually keeps them) and offers the new car's prices under the field. */

@@ -469,7 +469,8 @@ VIEWS.booking = function (r) {
   var pays = activePays(b).concat((b.payments || []).filter(function (x) { return x.voided; }));
   var payBtn = st === 'Cancelled' ? (p.received + p.extra > 0 && can('deposits.refund') ? '<button class="btn sm" onclick="Deposit.open(\'' + b.id + '\')">' + I('cash') + 'Refund money paid</button>' : '') :
     can('billing.record_payment') ? '<button class="btn sm" onclick="Pay.open(\'' + b.id + '\')">' + I('cash') + 'Record payment</button>' : '';
-  var moneyBtns = seeAmt ? '<div class="bk-mbtns">' + payBtn + (st !== 'Cancelled' && can('billing.record_payment') ? '<button class="btn sm ghost" onclick="Pay.slip(\'' + b.id + '\')">' + I('camera') + 'Upload slip</button>' : '') +
+  /* the payment slip is uploaded inside Record payment and inside Refund deposit, not from a button of its own */
+  var moneyBtns = seeAmt ? '<div class="bk-mbtns">' + payBtn +
     '<button class="btn sm ghost" onclick="Docs.open(\'' + b.id + '\')">' + I('receipt') + 'Invoice and receipts</button></div>' : '';
   var tel = String(cu.phone || '').replace(/[^\d+]/g, '');
   var html = topbar(b.code, { back: '#bookings', sub: 'Made ' + ago(b.created) + (b.source && b.source !== 'Staff' ? ' on ' + b.source : ' by ' + who(b.createdBy)) }) + '<main class="bkd">' +
@@ -482,22 +483,27 @@ VIEWS.booking = function (r) {
     /* Arnob 21 Dec 2026: copy the booking form link from the top card (also still under Links) */
     (st !== 'Cancelled' ? '<button class="btn sm ghost bk-hcopy" onclick="bkShare(\'' + b.id + '\',\'form\',\'copy\')">' + I('copy') + 'Copy booking form link</button>' : '') + '</div>' +
     (step ? '<div class="bk-next"><button class="btn big" onclick="' + step.on + '">' + I(step.icon, 2.2) + esc(step.label) + '</button><div class="small muted">' + esc(step.hint) + '</div></div>' : '') +
-    '<div class="bk-links">' + (can('bookings.change_status') ? '<button class="btn link" onclick="bkStatusSheet(\'' + b.id + '\')">Change status</button>' : '') +
-    (st === 'Agreement Sent' ? '<button class="btn link" onclick="bkShareSheet(\'' + b.id + '\',\'form\')">Send the form again</button>' : '') + '</div>' +
     '<div class="actions">' + (tel ? '<a class="act" href="tel:' + esc(tel) + '">' + I('phone') + 'Call</a>' : '<button class="act" disabled>' + I('phone') + 'Call</button>') +
     '<button class="act" onclick="Share.wa(\'' + esc(cu.phone) + '\', \'\')">' + I('wa') + 'WhatsApp</button>' +
     (canEdit ? '<button class="act" onclick="editBk(\'' + b.id + '\')">' + I('edit') + (st === 'Car Returned' ? 'Note' : 'Change') + '</button>' : '<button class="act" onclick="document.getElementById(\'bkdocs\').scrollIntoView({behavior:\'smooth\'})">' + I('file') + 'Papers</button>') +
     '<button class="act" onclick="Docs.open(\'' + b.id + '\')">' + I('receipt') + 'Invoice</button></div>' +
-    '<div class="sec"><h2>Money</h2>' + dueTag + '</div>' + bkMoneyCard(b, p) + moneyBtns + bkDepositChip(b) +
-    (pays.length && seeAmt ? '<div class="sec"><h2>Payments</h2><span class="small muted">Tap one to see, edit or void it</span></div><div class="list">' + pays.map(function (x) {
+    /* Arnob 21 Dec 2026, the order of a booking: car details (above), money, change status, record payment + invoice and receipts +
+       deposit refund, links, documents, customer, inspection, staff, history */
+    '<div class="sec"><h2>Money</h2>' + dueTag + '</div>' + bkMoneyCard(b, p) +
+    (can('bookings.change_status') || st === 'Agreement Sent' ? '<div class="sec"><h2>Status</h2></div><div class="bk-stbox">' + statusChip(b) + payChip(b) +
+      '<div class="bk-mbtns">' + (can('bookings.change_status') ? '<button class="btn sm ghost" onclick="bkStatusSheet(\'' + b.id + '\')">' + I('edit') + 'Change status</button>' : '') +
+      (st === 'Agreement Sent' ? '<button class="btn sm ghost" onclick="bkShareSheet(\'' + b.id + '\',\'form\')">Send the form again</button>' : '') + '</div></div>' : '') +
+    (moneyBtns || bkDepositChip(b) || (pays.length && seeAmt) ? '<div class="sec"><h2>Payments</h2>' + (pays.length && seeAmt ? '<span class="small muted">Tap one to see, edit or void it</span>' : '') + '</div>' : '') +
+    moneyBtns + bkDepositChip(b) +
+    (pays.length && seeAmt ? '<div class="list bk-pays">' + pays.map(function (x) {
       return '<button class="card2' + (x.voided ? ' muted' : '') + '" onclick="Pay.open(\'' + b.id + '\',{voidId:\'' + x.id + '\'})"><div class="c2-main"><div class="c2-t1">' + esc((x.items || []).map(function (i) { return i.kind; }).join(', ')) + (x.voided ? ' · voided' : x.editedAt ? ' · edited' : '') + '</div><div class="c2-t2">' + dShort(x.at) + ', ' + hm(x.at) + ' · ' + esc(methodText(x.method)) + (x.cashTo ? ' to ' + esc(firstName(who(x.cashTo))) : '') + '</div></div><div class="c2-end money"' + (x.voided ? ' style="text-decoration:line-through"' : '') + '>' + rm(payTotal(x)) + '</div></button>';
     }).join('') + '</div>' : '') +
-    '<div class="sec"><h2>Customer</h2></div>' + bkCustCard(b, cu) +
-    '<div class="sec" id="bkdocs"><h2>Documents</h2><span class="small ' + (b.submitted ? 'tone-green-text' : 'muted') + '">' + (b.submitted ? 'Form signed on ' + dShort(b.submittedAt || b.created) : 'Form not signed yet') + '</span></div><div class="list">' +
-    bkDocRow(b, 'pdf', cu) + '</div>' +
     /* links and inspection folded closed, so the booking page is shorter (open with one tap) */
     '<details class="bk-fold"><summary><h2>Links</h2><span class="small muted">Booking form, agent and customer links</span>' + I('down') + '</summary><div class="list">' +
     bkDocRow(b, 'form', cu) + bkDocRow(b, 'agent', cu) + bkDocRow(b, 'customer', cu) + '</div></details>' +
+    '<div class="sec" id="bkdocs"><h2>Documents</h2><span class="small ' + (b.submitted ? 'tone-green-text' : 'muted') + '">' + (b.submitted ? 'Form signed on ' + dShort(b.submittedAt || b.created) : 'Form not signed yet') + '</span></div><div class="list">' +
+    bkDocRow(b, 'pdf', cu) + '</div>' +
+    '<div class="sec"><h2>Customer</h2></div>' + bkCustCard(b, cu) +
     '<details class="bk-fold"><summary><h2>Inspection</h2><span class="small muted">' + (b.inspection && b.inspection.agent ? 'Agent check done' : 'Not done yet') + '</span>' + I('down') + '</summary>' + bkInspection(b) + '</details>' +
     (window.Summons && Summons.forBooking ? Summons.forBooking(b.id) || '' : '') +
     '<div class="sec"><h2>Staff</h2></div>' + bkStaff(b) +
