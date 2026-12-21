@@ -511,7 +511,7 @@
     /* tasks */
     d.tasks = (colls.tasks || []).map(function (t) {
       var wa = {}; Object.keys(t.wa || {}).forEach(function (k) { var v = String(t.wa[k] || ''); wa[k] = v.replace(/\b\w/g, function (c) { return c.toUpperCase(); }); });
-      return { id: t.id, name: t.name || '', type: t.type || 'General', at: DT(t.at), status: t.status || 'Pending', agents: (t.staff || []).filter(function (a) { return staffBy[a]; }), wa: wa, booking: codeOf[t.booking] || null,
+      return { id: t.id, name: t.name || '', type: t.type || 'General', at: DT(t.at), status: t.status || 'Pending', agents: (t.staff || []).filter(function (a) { return staffBy[a]; }), wa: wa, waErr: Object.assign({}, t.waErr || {}), booking: codeOf[t.booking] || null,
         note: t.note || '', voice: (t.voice || []).map(function (x) { return fileObj(x); }), photos: (t.photos || []).map(function (p) { return fileObj(p); }), created: DT(t.created), by: nameOf(t.by) };
     });
     d.autoRules = (colls.autoRules || []).map(function (r) { return { id: r.id, kind: r.kind, car: r.car || null, loc: r.loc || null, on: r.on !== false, staff: r.staff || [] }; });

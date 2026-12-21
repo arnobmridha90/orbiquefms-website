@@ -8,7 +8,7 @@
 
 var TASK_STATUSES = ['Pending', 'In Progress', 'Completed', 'Cancelled'];
 var TASK_TONE = { 'Pending': 'amber', 'In Progress': 'blue', 'Completed': 'green', 'Cancelled': 'grey' };
-var WA_TONE = { 'Not sent': 'grey', 'Template sent': 'blue', 'Reply received': 'green', 'Details sent': 'emerald', 'Failed': 'red' };
+var WA_TONE = { 'Not sent': 'grey', 'Sending': 'amber', 'Template sent': 'blue', 'Reply received': 'green', 'Details sent': 'emerald', 'Failed': 'red' };
 var tk = { mode: '', q: '', status: 'open', type: '', staff: '', car: '', limit: 60 };
 var tkEd = null; /* the task being edited: {key, isNew, t, orig} */
 var tkRec = null; /* voice recording in progress */
@@ -55,8 +55,14 @@ function taskTellManagers(t, title, body) {
   (S.staff || []).filter(function (p) { return p.id !== S.me && p.loginActive !== false && p.hasLogin !== false && canP(p, 'tasks.assign'); }).forEach(function (p) { notify('job', title, body, '#task/' + t.id, { to: p.id, from: S.me, silentToast: true }); });
 }
 
-/* ---------- WhatsApp to staff (simulated) ---------- */
+/* ---------- WhatsApp to staff ----------
+   The real app (window.FMS_CONFIG): the server sends it. When a job gets an agent, the database marks them 'Sending' and the
+   whatsapp function sends the company's template from its own WhatsApp number (Settings > WhatsApp for agents); when the
+   agent replies, the job and booking details follow. Only the server writes t.wa / t.waErr, so the app never fakes them.
+   The demo (no server) acts it out. */
+function waReal() { return !!(window.FMS_CONFIG && window.FMS_CLOUD && FMS_CLOUD.fn); }
 function taskSendWa(t, ids) {
+  if (waReal()) return;
   t.wa = t.wa || {};
   ids.forEach(function (sid) {
     var p = staff(sid); if (!p) return;
@@ -227,13 +233,23 @@ function tkWaHtml(t) {
   if (!ids.length || tkEd.isNew) return '<div id="tkWa"></div>';
   var canSend = can('tasks.send_whatsapp') || can('tasks.edit');
   return '<div id="tkWa" class="formcard"><h3>' + I('wa') + 'WhatsApp to staff</h3>' + ids.map(function (sid) {
-    var p = staff(sid) || { name: sid }, st = (t.wa || {})[sid] || 'Not sent';
-    return '<div class="tk-war"><span class="av sm" style="background:' + avColor(p.name) + '">' + initials(p.name) + '</span><span class="grow"><b>' + esc(p.name) + '</b>' + chip(st, WA_TONE[st] || 'grey') + '</span>' +
+    var p = staff(sid) || { name: sid }, st = (t.wa || {})[sid] || 'Not sent', er = (t.waErr || {})[sid];
+    return '<div class="tk-war"><span class="av sm" style="background:' + avColor(p.name) + '">' + initials(p.name) + '</span><span class="grow"><b>' + esc(p.name) + '</b>' + chip(st, WA_TONE[st] || 'grey') +
+      (st === 'Failed' && er ? '<small class="tk-waerr">' + esc(er) + '</small>' : '') + '</span>' +
       (canSend ? '<button type="button" class="btn sm ghost" data-resend="' + sid + '">' + (st === 'Not sent' ? 'Send' : 'Resend') + '</button>' : '') + '</div>';
-  }).join('') + '<p class="hint">Simulated in the demo: the message goes out, the person replies, then the job details are sent.</p></div>';
+  }).join('') + '<p class="hint">' + (waReal() ? 'Each agent gets your WhatsApp message about this job. When they reply, the job and booking details are sent to them. Nothing goes out until WhatsApp is linked in Settings, WhatsApp for agents.' :
+    'Simulated in the demo: the message goes out, the person replies, then the job details are sent.') + '</p></div>';
 }
 function tkWireWa() {
-  $$('[data-resend]').forEach(function (el) { el.onclick = function () { var o = tkEd.orig; if (!o) return; taskSendWa(o, [el.dataset.resend]); tkEd.t.wa = Object.assign({}, o.wa); save(); tkLiveWa(o); say(o.wa[el.dataset.resend] === 'Failed' ? 'Could not send: no WhatsApp number for ' + who(el.dataset.resend) : 'Sent to ' + firstName(who(el.dataset.resend))); }; });
+  $$('[data-resend]').forEach(function (el) { el.onclick = function () { var o = tkEd.orig; if (!o) return;
+    if (waReal()) {
+      var sid = el.dataset.resend; el.disabled = true;
+      FMS_CLOUD.fn('whatsapp', { op: 'resend', task: o.id, staff: [sid] }).then(function (r) {
+        say(r.sent ? 'Sent to ' + firstName(who(sid)) + '. When they reply, the job details go out.' : 'Could not send. The reason is under their name.');
+      }, function (e) { el.disabled = false; say(e.message || 'Could not send. Try again.'); });
+      return;
+    }
+    taskSendWa(o, [el.dataset.resend]); tkEd.t.wa = Object.assign({}, o.wa); save(); tkLiveWa(o); say(o.wa[el.dataset.resend] === 'Failed' ? 'Could not send: no WhatsApp number for ' + who(el.dataset.resend) : 'Sent to ' + firstName(who(el.dataset.resend))); }; });
 }
 function tkVoiceHtml(t, canW) {
   var rec = tkRec ? '<div class="tk-rec"><span class="tk-recdot"></span><b>Recording...</b><span class="num" id="tkRecT">0:00</span><button type="button" class="btn sm danger solid" id="tkStop">' + I('check', 2.4) + 'Stop</button></div>' : '';
@@ -391,7 +407,7 @@ function tkSave(okCancel) {
   else audit((isNew ? 'Task made: ' : 'Task changed: ') + o.name, { link: '#task/' + o.id });
   if (wasCancel) taskTellManagers(o, 'Job cancelled: ' + o.name, 'Cancelled by ' + myName() + (b ? ' · ' + b.code : ''));
   save();
-  var msg = isNew ? 'Task saved' + (added.length ? '. WhatsApp sent to ' + added.map(function (s) { return firstName(who(s)); }).join(', ') : '') : 'Changes saved' + (added.length ? '. WhatsApp sent to ' + added.map(function (s) { return firstName(who(s)); }).join(', ') : '');
+  var msg = (isNew ? 'Task saved' : 'Changes saved') + (added.length && !waReal() ? '. WhatsApp sent to ' + added.map(function (s) { return firstName(who(s)); }).join(', ') : '');
   tkEd = null;
   goBack(isNew && b ? '#booking/' + b.id : '#tasks');
   setTimeout(function () { say(msg); }, 120);
