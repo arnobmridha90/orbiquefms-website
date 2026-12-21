@@ -62,8 +62,17 @@ function tskDetailsText(t) {
   return L.join('\n');
 }
 
-/* send the template to some agents of a saved task; returns {sent, failed} */
+/* send the template to some agents of a saved task; returns {sent, failed}.
+   Real app (window.FMS_REAL): the server sends it from the company's own WhatsApp number. Agents added to a job get it by
+   themselves when the job is saved (the database marks them 'Sending'); this only asks for a resend. The demo acts it out. */
 function tskSend(t, ids, quiet) {
+  if (window.FMS_REAL) {
+    if (quiet || !t || !ids.length) return { sent: 0, failed: 0, real: true };
+    window.FMS_CLOUD.fn('whatsapp', { op: 'resend', task: t.id, staff: ids }).then(function (r) {
+      UI.toast(r.failed ? r.sent + ' sent, ' + r.failed + ' could not be sent. The reason is under the name.' : 'WhatsApp template sent to ' + plural(r.sent, 'agent') + '. When they reply, the details go out.', { tone: r.failed ? 'warn' : 'ok' });
+    }, function (e) { UI.toast(e.message || 'Could not send. Try again.', { tone: 'warn' }); });
+    return { sent: 0, failed: 0, real: true };
+  }
   var wa = Object.assign({}, t.wa || {}), err = Object.assign({}, t.waErr || {}), sent = 0, failed = 0;
   ids.forEach(function (id) {
     var e = tskEmp(id); if (!e) return;
@@ -77,6 +86,7 @@ function tskSend(t, ids, quiet) {
 }
 /* the agent replies: Reply Received, then the details go out and it becomes Details Sent */
 function tskReply(taskId, empId, d0) {
+  if (window.FMS_REAL) return;   /* the real agent's reply arrives through WhatsApp */
   if (d0 && D() !== d0) return;
   var t = DB.get('tasks', taskId), e = tskEmp(empId); if (!t || !e || (t.wa || {})[empId] !== 'Template Sent') return;
   var wa = Object.assign({}, t.wa); wa[empId] = 'Reply Received';
@@ -129,8 +139,9 @@ function tskDrawer(id, prefill, onDone) {
           var e = tskEmp(aid); if (!e) return '';
           var s = (t.wa || {})[aid] || 'Not Sent', er = (t.waErr || {})[aid];
           return '<div class="tsk-warow"><div class="grow"><b>' + esc(e.name) + '</b><span class="b2">' + (e.wa ? UI.phone(e.wa) : 'No WhatsApp number') + '</span>' + (s === 'Failed' ? '<span class="b2 tsk-bad">' + esc(er || 'The number could not be reached on WhatsApp') + '</span>' : '') + '</div>' + UI.status('wa', s) +
-            '<div class="row gap4 tsk-waacts">' + (s !== 'Not Sent' && s !== 'Failed' ? UI.iconBtn('message', 'See the message', { size: 'sm', attrs: { 'data-act': 'msg', 'data-v': aid } }) : '') + (s === 'Template Sent' ? UI.btn('Agent replies', { kind: 't', size: 'sm', title: 'Sample: play out the agent replying', attrs: { 'data-act': 'reply', 'data-v': aid } }) : '') + (canWa ? UI.btn('Resend', { kind: 'o', size: 'sm', attrs: { 'data-act': 'resend', 'data-v': aid } }) : '') + '</div></div>';
-        }).join('') + (f.agents.some(function (a) { return t.agents.indexOf(a) < 0; }) ? '<p class="b2">New agents get the template when you save.</p>' : '') + '</div>';
+            '<div class="row gap4 tsk-waacts">' + (!window.FMS_REAL && s !== 'Not Sent' && s !== 'Failed' ? UI.iconBtn('message', 'See the message', { size: 'sm', attrs: { 'data-act': 'msg', 'data-v': aid } }) : '') + (!window.FMS_REAL && s === 'Template Sent' ? UI.btn('Agent replies', { kind: 't', size: 'sm', title: 'Sample: play out the agent replying', attrs: { 'data-act': 'reply', 'data-v': aid } }) : '') + (canWa ? UI.btn('Resend', { kind: 'o', size: 'sm', attrs: { 'data-act': 'resend', 'data-v': aid } }) : '') + '</div></div>';
+        }).join('') + (f.agents.some(function (a) { return t.agents.indexOf(a) < 0; }) ? '<p class="b2">New agents get the template when you save.</p>' : '') +
+          (window.FMS_REAL ? '<p class="b2 faint">Sent from your own WhatsApp business number (Settings, WhatsApp for agents). When the agent replies, the job and booking details, photos and voice notes follow.</p>' : '') + '</div>';
     }
     html += '<div class="ovl">Task info</div><div class="grid g2 tsk-g">' +
       UI.input({ key: 'name', label: 'Task Name', required: true, value: f.name, full: true, readonly: ro, error: err.name, attrs: ro ? { 'data-f': 'name' } : { 'data-f': 'name', autofocus: '' } }) +
@@ -409,7 +420,7 @@ function tskHandoverDialog(code) {
     if (!pick.length) { UI.toast('Tick the pick-up, the return or both.', { tone: 'warn' }); return false; }
     if (pick.some(function (p) { return !p.staff.length; })) { UI.toast('Choose at least one staff member for each task.', { tone: 'warn' }); return false; }
     var made = tskMake(x, pick, false);
-    UI.toast(plural(made.length, 'task') + ' made for ' + x.code + '. The staff got the WhatsApp task message.', { tone: 'ok' });
+    UI.toast(plural(made.length, 'task') + ' made for ' + x.code + (window.FMS_REAL ? '.' : '. The staff got the WhatsApp task message.'), { tone: 'ok' });
   } }] });
   dl.el.addEventListener('change', function (ev) { var k = ev.target.getAttribute('data-hi-on'); if (k != null) items[+k].on = ev.target.checked; });
   return dl;
@@ -417,7 +428,7 @@ function tskHandoverDialog(code) {
 API.makeHandoverTasks = function (code) { return tskHandoverDialog(code); };
 
 /* WhatsApp status dots for an agent */
-var TSK_DOT = { 'Not Sent': 'grey', 'Template Sent': 'info', 'Reply Received': 'warn', 'Details Sent': 'ok', 'Failed': 'bad' };
+var TSK_DOT = { 'Not Sent': 'grey', 'Sending': 'warn', 'Template Sent': 'info', 'Reply Received': 'warn', 'Details Sent': 'ok', 'Failed': 'bad' };
 function tskAgentDots(t) {
   return t.agents.length ? '<div class="tsk-dots">' + t.agents.map(function (a) { var e = tskEmp(a), s = (t.wa || {})[a] || 'Not Sent'; return '<span class="tsk-ad" title="' + esc((e ? e.name : a) + ': WhatsApp ' + s) + '"><i class="tsk-sd ' + (TSK_DOT[s] || 'grey') + '"></i>' + esc(e ? e.name : a) + '</span>'; }).join('') + '</div>' : '<span class="faint b2">No agents</span>';
 }

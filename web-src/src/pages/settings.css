@@ -141,3 +141,9 @@
 @media (max-width:760px){.pg-settings .set-pl{align-items:end}.pg-settings .set-pl > .ib{margin-bottom:2px}}
 /* Menu layout on a phone: the page name on its own line, the group and the arrows below it */
 @media (max-width:560px){.pg-settings .set-mi > .grow{flex:1 1 calc(100% - 40px);white-space:normal;overflow:visible}}
+/* WhatsApp for agents */
+.set-wa-state { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; margin-bottom: 16px; }
+.set-wa-state > svg, .set-wa-state > .ti { color: #16a34a; width: 26px; height: 26px; flex: none; }
+.set-wa-var { align-items: center; margin-bottom: 8px; }
+.set-wa-var .inp { flex: 1; max-width: 360px; margin: 0; }
+.set-wa-var .chip { min-width: 46px; justify-content: center; }
