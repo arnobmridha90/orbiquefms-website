@@ -52,8 +52,8 @@ function clSortCars(list) {
     return String(a.plate).localeCompare(String(b.plate));
   });
 }
-/* booking names stay readable: a bar too short for its text shows the name only, running past the bar as a pill of the
-   same colour; a long bar that starts before the dates in view slides its name into view (clStick, on scroll) */
+/* booking names stay readable: a bar too short for its text shows the name only, as a white label just after the bar, so
+   the coloured bar alone shows the booked time (a same-colour pill made bookings look a day longer, Arnob 21 Dec); a long bar that starts before the dates in view slides its name into view (clStick, on scroll) */
 function clFitLabels(wrap) {
   if (!wrap) return;
   [].forEach.call(wrap.querySelectorAll('.cl-track'), function (t) {
@@ -69,8 +69,8 @@ function clFitLabels(wrap) {
         if (o.offsetLeft >= R - 1 && o.offsetLeft < stop) stop = o.offsetLeft;
       });
       var et = b.querySelector('.cl-et');
-      var room = stop - L - (et ? et.offsetLeft : 8) - 3;
-      if (L + (et ? et.offsetLeft : 8) + room <= R + 6) return;
+      var room = stop - R - 4 - 3;
+      if (room < 28) return;
       b.classList.add('narrow');
       if (et) et.style.maxWidth = room + 'px';
       var nm = b.querySelector('.cl-et b');

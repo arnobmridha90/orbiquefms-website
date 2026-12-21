@@ -104,7 +104,9 @@
 .calpage { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 8px); }
 .cal-bar.narrow { overflow: visible; padding: 0 4px; font-size: 11px; }
 .cal-bar.narrow > span { display: inline-block; width: max-content; flex: none; vertical-align: top; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: inherit; border-radius: 0 8px 8px 0; padding: 7px 7px 7px 0; margin: -7px 0; position: relative; z-index: 1; pointer-events: none; }
-.cal-bar.late.narrow > span { background: var(--t-red-bg); }
+/* only the coloured bar is booked time: the part of the name past the bar's end sits on white (--bw = where the bar
+   ends), so a short booking no longer looks a day longer (Arnob 21 Dec, VEN-00745) */
+.cal-bar.narrow > span, .cal-bar.late.narrow > span { background: linear-gradient(90deg, transparent 0 var(--bw, 0px), #fff var(--bw, 0px)); }
 .cal-bar.long > span { will-change: transform; }
 
 /* first tap on an empty day (double tap starts a booking) */
