@@ -2257,10 +2257,10 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 @keyframes clHit{from{background:rgb(var(--primary-rgb) / .14)}to{background:var(--paper)}}
 /* each car row keeps its bars inside it: nothing can draw over the car column */
 .pg-calendar .cl-track{isolation:isolate;overflow:hidden}
-/* a bar too short for its text: the name runs past the bar as a pill of the same colour */
+/* a bar too short for its text: the name sits beside the bar as a white label, so only the coloured bar shows booked time */
 .pg-calendar .cl-ev.narrow{overflow:visible;text-overflow:clip}
 .pg-calendar .cl-ev.narrow .cl-ex{display:none}
-.pg-calendar .cl-ev.narrow .cl-et{display:inline-block;width:max-content;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;box-sizing:border-box;background:inherit;border-radius:0 5px 5px 0;padding:0 8px 0 0;margin-right:-8px;line-height:26px;position:relative}
+.pg-calendar .cl-ev.narrow .cl-et{position:absolute;left:calc(100% + 4px);top:1px;display:inline-block;width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box;background:var(--paper);color:var(--text);border:1px solid rgb(0 0 0 / .14);border-radius:5px;padding:0 6px;line-height:22px;font-size:12px}
 .pg-calendar .cl-ev.narrow:hover,.pg-calendar .cl-ev.narrow:focus-visible{z-index:4}
 /* drag a car by its name to reorder */
 .pg-calendar .cl-car{user-select:none;-webkit-user-select:none}
@@ -15141,8 +15141,8 @@ function clSortCars(list) {
     return String(a.plate).localeCompare(String(b.plate));
   });
 }
-/* booking names stay readable: a bar too short for its text shows the name only, running past the bar as a pill of the
-   same colour; a long bar that starts before the dates in view slides its name into view (clStick, on scroll) */
+/* booking names stay readable: a bar too short for its text shows the name only, as a white label just after the bar, so
+   the coloured bar alone shows the booked time (a same-colour pill made bookings look a day longer, Arnob 21 Dec); a long bar that starts before the dates in view slides its name into view (clStick, on scroll) */
 function clFitLabels(wrap) {
   if (!wrap) return;
   [].forEach.call(wrap.querySelectorAll('.cl-track'), function (t) {
@@ -15158,8 +15158,8 @@ function clFitLabels(wrap) {
         if (o.offsetLeft >= R - 1 && o.offsetLeft < stop) stop = o.offsetLeft;
       });
       var et = b.querySelector('.cl-et');
-      var room = stop - L - (et ? et.offsetLeft : 8) - 3;
-      if (L + (et ? et.offsetLeft : 8) + room <= R + 6) return;
+      var room = stop - R - 4 - 3;
+      if (room < 28) return;
       b.classList.add('narrow');
       if (et) et.style.maxWidth = room + 'px';
       var nm = b.querySelector('.cl-et b');
