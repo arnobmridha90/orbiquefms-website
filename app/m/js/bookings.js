@@ -478,7 +478,9 @@ VIEWS.booking = function (r) {
     '<div class="carpic">' + carPic(c, 480) + '</div>' +
     '<h3>' + esc(cu.name) + '</h3><div class="muted small">' + esc((c.make || '') + ' ' + (c.model || '')) + ' · <b style="color:var(--text)">' + esc(c.plate || '') + '</b>' + (b.cover ? ' · ' + esc(b.cover.name) : '') + '</div>' +
     '<div class="kv"><div><div class="k">Pick-up</div><div class="v">' + bkWhenNw(b.start) + '<small>' + esc(placeText(b, 'pick')) + '</small></div></div><div><div class="k">Return</div><div class="v">' + bkWhenNw(b.end) + '<small>' + esc(placeText(b, 'ret')) + '</small></div></div></div>' +
-    (st === 'Cancelled' && b.cancelReason ? '<div class="small muted bk-why">Cancelled: ' + esc(b.cancelReason) + '</div>' : '') + '</div>' +
+    (st === 'Cancelled' && b.cancelReason ? '<div class="small muted bk-why">Cancelled: ' + esc(b.cancelReason) + '</div>' : '') +
+    /* Arnob 21 Dec 2026: copy the booking form link from the top card (also still under Links) */
+    (st !== 'Cancelled' ? '<button class="btn sm ghost bk-hcopy" onclick="bkShare(\'' + b.id + '\',\'form\',\'copy\')">' + I('copy') + 'Copy booking form link</button>' : '') + '</div>' +
     (step ? '<div class="bk-next"><button class="btn big" onclick="' + step.on + '">' + I(step.icon, 2.2) + esc(step.label) + '</button><div class="small muted">' + esc(step.hint) + '</div></div>' : '') +
     '<div class="bk-links">' + (can('bookings.change_status') ? '<button class="btn link" onclick="bkStatusSheet(\'' + b.id + '\')">Change status</button>' : '') +
     (st === 'Agreement Sent' ? '<button class="btn link" onclick="bkShareSheet(\'' + b.id + '\',\'form\')">Send the form again</button>' : '') + '</div>' +

@@ -14138,7 +14138,9 @@ function bkOpenBooking(code, prefill) {
     var ln = function (icon, label, sub, acts) { return '<div class="bkx-ln"><span class="bkx-ln-ic">' + i(icon) + '</span><div class="grow"><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><div class="bkx-ln-a">' + acts + '</div></div>'; };
     var ib = function (icon, label, act, val, dis) { return UI.iconBtn(icon, label, { size: 'sm', disabled: dis, attrs: { 'data-bs': act, 'data-v': val || '' } }); };
     var out = '<div class="bkx-card"><div class="bkx-card-h">Status</div><div class="bkx-sts">' + (chSt ? '<button type="button" class="bkx-stb" data-bs="st" title="Change the booking status">' + UI.status('booking', x.status) + i('chevron-down') + '</button><button type="button" class="bkx-stb" data-bs="pay" title="Change the payment status">' + UI.status('payment', x.pay || 'None') + i('chevron-down') + '</button>' : UI.status('booking', x.status) + UI.status('payment', x.pay || 'None')) + '</div>' +
-      (x.status !== 'Cancelled' ? bkMoneyBox(m, !seeAmt) : '') + '</div>';
+      (x.status !== 'Cancelled' ? bkMoneyBox(m, !seeAmt) : '') +
+      /* Arnob 21 Dec 2026: the booking form link is copied from the top card, not only from Links further down */
+      (x.status !== 'Cancelled' ? '<div class="bkx-card-a">' + UI.btn('Copy booking form link', { kind: 'o', size: 'sm', icon: 'copy', attrs: { 'data-bs': 'copy' } }) + '</div>' : '') + '</div>';
     var docStart = out.length;
     out += '<div class="bkx-card"><div class="bkx-card-h">Documents</div>' +
       (can('bookings.view_documents') ? ln('file-certificate', 'Rental agreement', x.submitted ? 'Signed ' + UI.fmt.dateTime(x.submittedAt || x.created) : 'Not signed yet', ib('file-type-pdf', 'View PDF', 'pdf') + ib('copy', 'Copy agreement link', 'pdflink')) : '');
