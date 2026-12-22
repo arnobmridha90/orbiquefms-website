@@ -534,6 +534,20 @@ var PERM_SECTIONS = [
 ]
 },
 {
+"id": "todos",
+"name": "To-do list",
+"menu": "/todos",
+"desc": "Everyone has their own to-do list. This lets a person give to-dos to anyone and send alerts about unfinished ones.",
+"codes": [
+[
+"todos.manage",
+"Give to-dos and send alerts",
+"See everyone's to-dos, give a to-do to anyone, and send an alert about an unfinished one.",
+0
+]
+]
+},
+{
 "id": "maintenance",
 "name": "Maintenance",
 "menu": "/maintenance",

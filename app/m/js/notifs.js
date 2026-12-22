@@ -4,7 +4,7 @@
 /* the four extra kinds (job, tomorrow, lead, service) live in core KINDS and PREF_DEFAULTS */
 /* which kinds a person can get */
 var KIND_ACCESS = { new: ['bookings.view'], change: ['bookings.view'], staff: [], wa: ['leads.view', 'bookings.create'], pay: ['billing.view', 'billing.record_payment'], due: ['bookings.view'],
-  job: [], tomorrow: ['bookings.view'], lead: ['leads.view'], service: ['maintenance.view'] };
+  job: [], tomorrow: ['bookings.view'], lead: ['leads.view'], service: ['maintenance.view'], todo: [] };
 function kindAllowed(k) { var a = KIND_ACCESS[k]; return !a || !a.length || a.some(function (c) { return can(c); }); }
 var QUIET_DEFAULT = { on: true, from: '23:00', to: '07:00' };
 function quietOf() { return Object.assign({}, QUIET_DEFAULT, (S.prefs && S.prefs.quiet) || {}); }
@@ -66,7 +66,8 @@ var NT_SAMPLES = {
   job: ['Your job in 30 minutes (sample)', 'Hand over a car to a customer'],
   tomorrow: ['Tomorrow\u2019s schedule (sample)', '4 going out, 3 coming back'],
   lead: ['New lead waiting (sample)', 'A customer on WhatsApp wants a car for 2 days'],
-  service: ['Service due (sample)', 'Oil change due in 800 km']
+  service: ['Service due (sample)', 'Oil change due in 800 km'],
+  todo: ['Alert from the owner (sample)', 'Wash the Myvi before 3 PM: please finish this today']
 };
 function simulate(kind) {
   var x = NT_SAMPLES[kind]; if (!x || !kindAllowed(kind)) return;
