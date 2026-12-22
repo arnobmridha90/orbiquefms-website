@@ -5003,6 +5003,65 @@ button.dsh-legi:hover{background:var(--hover)}
 @media (max-width:760px){.d-nav{top:8px!important;height:calc(100vh - 16px)!important}}
 @media (prefers-reduced-motion:reduce){.d-item,.d-item i,.d-nav{transition:none}.d-shell.rail .d-item:hover,.d-shell.rail .d-item:hover i{transform:none}}
 
+/* ---- skin.css ---- */
+/* =====================================================================
+   FMS look refresh for the computer (22 Dec 2026, from the Design Motion reels audit). Loaded last.
+   Company colours still come from --primary (set from each company's logo); status colours are fixed.
+   ===================================================================== */
+:root{
+  --font:'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --body-bg:color-mix(in oklab, var(--primary) 4%, #F4F5F8);
+  --ring:0 0 0 1px rgb(17 20 28 / .05), 0 1px 2px rgb(17 20 28 / .05);
+  --sh-md:var(--ring);
+  --spring:cubic-bezier(.22,1.2,.36,1);
+}
+:root[data-theme="dark"]{--body-bg:#1E2130;--ring:0 0 0 1px rgb(255 255 255 / .06)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--body-bg:#1E2130;--ring:0 0 0 1px rgb(255 255 255 / .06)}}
+body{font-feature-settings:'cv11','ss01';letter-spacing:-.006em}
+
+/* surfaces: a soft ring instead of borders and heavy shadows; shadows stay on what floats */
+.card{border-radius:18px;box-shadow:var(--ring)}
+.pg-h h1{font-size:30px;font-weight:760;letter-spacing:-.03em;line-height:1.15}
+.pg-h p{font-size:14.5px}
+
+/* buttons */
+.btn{border-radius:12px;font-weight:620;letter-spacing:-.01em;transition:background-color .15s,box-shadow .15s,transform .18s var(--spring)}
+.btn:active{transform:scale(.97)}
+.btn.c{background:linear-gradient(160deg,var(--primary-light),var(--primary) 55%);box-shadow:0 1px 0 rgb(255 255 255 / .2) inset,0 8px 18px -10px rgb(var(--primary-rgb) / .9)}
+.btn.c:hover{background:var(--primary-dark)}
+.btn.o{border-color:rgb(var(--primary-rgb) / .35)}
+.btn.sm{border-radius:10px}
+
+/* tables: sentence-case headings, calmer rows */
+.tbl th{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:650;color:var(--text2);background:color-mix(in oklab,var(--paper) 92%,var(--body-bg))}
+.ui-t tbody tr{transition:background-color .15s}
+.ui-t tbody tr:hover{background:rgb(var(--primary-rgb) / .035)}
+.pg-bookings .bkx-list .ui-t td{padding:12px 14px}
+
+/* status chips: one meaning per colour, with an icon */
+.ui-st{height:26px;padding:0 10px 0 8px;gap:5px;font-weight:650;border:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sc) 24%,transparent);background:color-mix(in srgb,var(--sc) 12%,transparent);color:color-mix(in srgb,var(--sc) 85%,#000)}
+.ui-st.sm{height:24px;padding:0 9px 0 7px;font-size:12px}
+.ui-st i{font-size:14px}
+.ui-st.sm i{font-size:13px}
+
+/* money in the bookings table: once, with the bar */
+.bkx-amt b{font-weight:720;letter-spacing:-.01em}
+.bkx-bar{border-radius:3px}
+
+/* inputs */
+.inp input,.inp select,.inp textarea{border-radius:10px}
+
+@media (prefers-reduced-motion: reduce){.btn{transition:none}}
+
+/* dashboard: one strong greeting, a calm Needs you list (red only on the count of what is overdue) */
+.dsh .vd-head h1.h4{font-size:30px;font-weight:760;letter-spacing:-.03em;line-height:1.15}
+.vd-now-alert{border:0;background:color-mix(in oklab,var(--paper) 94%,var(--body-bg));transition:background-color .15s,transform .18s var(--spring)}
+.vd-now-alert:hover{background:rgb(var(--primary-rgb) / .06)}
+.vd-now-alert:active{transform:scale(.985)}
+.vd-now-alert[data-tone="error"]{border:0;background:color-mix(in oklab,var(--paper) 94%,var(--body-bg))}
+.vd-now-alert[data-tone="error"] b{background:var(--error);color:#fff}
+.dsh-quick .btn.tonal{background:transparent;box-shadow:inset 0 0 0 1px rgb(var(--primary-rgb) / .25)}
+
 /* Tabler icons used by the template system */
 .tabler-activity{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 12h4l3 8l4-16l3 8h4'/%3E%3C/svg%3E");}
 .tabler-adjustments{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M4 10a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-6v4m0 4v8m4-4a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-12v10m0 4v2m4-13a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-3v1m0 4v11'/%3E%3C/svg%3E");}
@@ -8206,8 +8265,8 @@ function carName(c) { return c.make + ' ' + c.model; }
 function carModel(c) { return c.make + ' ' + c.model.split(' ')[0]; }
 
 /* status colours: the template system's own */
-var BOOKING_COLORS = { 'Pending': '#94a3b8', 'Confirmed': '#0891b2', 'Agreement Sent': '#ef4444', 'Agreement Signed': '#6366f1', 'Car Delivered': '#22c55e', 'Car Returned': '#3b82f6', 'Completed': '#6b7280', 'Cancelled': '#9ca3af' };
-var PAY_COLORS = { 'Deposit due': '#ef4444', 'Deposit Received': '#eab308', 'Full Payment Received': '#10b981', 'Extension due': '#ef4444', 'Extension paid': '#22c55e', 'Refund Pending': '#3b82f6', 'Deposit Refunded': '#f97316' };
+var BOOKING_COLORS = { 'Pending': '#C27803', 'Confirmed': '#6B7280', 'Agreement Sent': '#C27803', 'Agreement Signed': '#15803D', 'Car Delivered': '#2563EB', 'Car Returned': '#2563EB', 'Completed': '#6B7280', 'Cancelled': '#9CA3AF' };
+var PAY_COLORS = { 'Deposit due': '#C27803', 'Deposit Received': '#15803D', 'Full Payment Received': '#15803D', 'Extension due': '#DC2626', 'Extension paid': '#15803D', 'Refund Pending': '#C27803', 'Deposit Refunded': '#6B7280' };
 function schip(label, color) { return '<span class="schip" style="color:' + color + ';border-color:' + color + '4d;background:' + color + '26">' + esc(label) + '</span>'; }
 function bchip(b) { return schip(b.status, BOOKING_COLORS[b.status] || '#94a3b8'); }
 function pchip(b) { return schip(b.pay || 'None', PAY_COLORS[b.pay] || '#94a3b8'); }
@@ -9741,8 +9800,9 @@ var UI = (function () {
   /* ---------------- statuses and chips ---------------- */
   /* the reference colours for every status family; UI.status(family, value) draws the tonal chip */
   U.STATUS = {
-    booking: { 'Pending': '#94a3b8', 'Confirmed': '#0891b2', 'Agreement Sent': '#ef4444', 'Agreement Signed': '#6366f1', 'Car Delivered': '#22c55e', 'Car Returned': '#3b82f6', 'Completed': '#6b7280', 'Cancelled': '#9ca3af' },
-    payment: { '': '#94a3b8', 'None': '#94a3b8', 'Deposit due': '#ef4444', 'Deposit Received': '#eab308', 'Full Payment Received': '#10b981', 'Extension due': '#ef4444', 'Extension paid': '#22c55e', 'Refund Pending': '#3b82f6', 'Deposit Refunded': '#f97316' },
+    /* one meaning per colour (22 Dec 2026 design audit): green done, amber waiting, red act now, blue car on the road, grey closed */
+    booking: { 'Pending': '#C27803', 'Confirmed': '#6B7280', 'Agreement Sent': '#C27803', 'Agreement Signed': '#15803D', 'Car Delivered': '#2563EB', 'Car Returned': '#2563EB', 'Completed': '#6B7280', 'Cancelled': '#9CA3AF', 'Late return': '#DC2626' },
+    payment: { '': '#9CA3AF', 'None': '#9CA3AF', 'Deposit due': '#C27803', 'Deposit Received': '#15803D', 'Full Payment Received': '#15803D', 'Extension due': '#DC2626', 'Extension paid': '#15803D', 'Refund Pending': '#C27803', 'Deposit Refunded': '#6B7280' },
     task: { 'Pending': '#f59e0b', 'In Progress': '#3b82f6', 'Completed': '#22c55e', 'Cancelled': '#9ca3af' },
     wa: { 'Not Sent': '#9ca3af', 'Sending': '#f59e0b', 'Template Sent': '#3b82f6', 'Reply Received': '#f59e0b', 'Details Sent': '#22c55e', 'Failed': '#ef4444' },
     summons: { 'Needs a booking': '#f59e0b', 'Ready to charge': '#3b82f6', 'Check, then charge': '#f59e0b', 'Charged': 'primary', 'Paid': '#22c55e', 'Waived': '#9ca3af', 'Disputed': '#ef4444' },
@@ -9754,10 +9814,14 @@ var UI = (function () {
     flag: { 'Blacklisted': '#ef4444', 'Be careful': '#f59e0b', 'VIP': '#3b82f6', 'Has notes': '#6b7280', 'Repeat': '#22c55e', 'Info': '#6b7280' },
     active: { 'Active': '#22c55e', 'Inactive': '#9ca3af', 'Switched off': '#9ca3af', 'On': '#22c55e', 'Off': '#9ca3af' }
   };
+  /* each booking and payment status has its own icon, so colour is never the only signal */
+  U.ST_ICON = { 'Pending': 'clock', 'Confirmed': 'check', 'Agreement Sent': 'send', 'Agreement Signed': 'circle-check', 'Car Delivered': 'car', 'Car Returned': 'arrow-back-up', 'Completed': 'check', 'Cancelled': 'x', 'Late return': 'alert-triangle',
+    'Deposit due': 'clock', 'Deposit Received': 'check', 'Full Payment Received': 'circle-check', 'Extension due': 'alert-triangle', 'Extension paid': 'check', 'Refund Pending': 'clock', 'Deposit Refunded': 'arrow-back-up' };
   U.status = function (family, value, label, o) {
     var map = U.STATUS[family] || {}, c = map[value] || '#94a3b8';
     if (c === 'primary') c = B().primary;
-    return '<span class="ui-st' + (o && o.sm ? ' sm' : '') + '" style="--sc:' + c + '"' + (o && o.attrs ? U.attrs(o.attrs) : '') + '>' + (o && o.icon ? i(o.icon) : '') + e(label || value || 'None') + '</span>';
+    var ic = (o && o.icon) || ((family === 'booking' || family === 'payment') && U.ST_ICON[value]);
+    return '<span class="ui-st' + (o && o.sm ? ' sm' : '') + '" style="--sc:' + c + '"' + (o && o.attrs ? U.attrs(o.attrs) : '') + '>' + (ic ? i(ic) : '') + e(label || value || 'None') + '</span>';
   };
   /* tone: ok | warn | bad | info | pri | grey, or any #hex colour */
   U.chip = function (label, tone, o) {
@@ -14857,7 +14921,7 @@ PAGES['bookings'] = {
       if (x.status === 'Cancelled') return '<span class="faint">Cancelled</span>';
       var m = bkMoney(x), tip = 'Total ' + UI.fmt.money(m.total) + ' · Received ' + UI.fmt.money(m.rec) + ' · ' + (m.due > 0 ? 'Still due ' + UI.fmt.money(m.due) : m.over > 0 ? 'Paid ' + UI.fmt.money(m.over) + ' more than the total: give it back' : m.due < 0 ? 'Paid in full, plus ' + UI.fmt.money(-m.due) + ' of extra charges' : 'Paid in full');
       if (!seeAmt) tip = 'Received ' + UI.fmt.money(m.rec) + ' · ' + bkDueText(m);
-      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '"><div class="bkx-amt-m">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small></div>' + (seeAmt ? bkBreak(x) : '') + '</div>';
+      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '"><div class="bkx-amt-m">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small></div></div>'; /* 22 Dec 2026: the breakdown sits in the tooltip and the booking, so the money shows once */
     };
     /* Arnob 17 Dec: Record payment right on each booking row, under the payment status (it was only inside the invoice icon's menu) */
     var payBtn = function (x, m) {
