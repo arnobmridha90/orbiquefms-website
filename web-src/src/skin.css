@@ -1,0 +1,57 @@
+/* =====================================================================
+   FMS look refresh for the computer (22 Dec 2026, from the Design Motion reels audit). Loaded last.
+   Company colours still come from --primary (set from each company's logo); status colours are fixed.
+   ===================================================================== */
+:root{
+  --font:'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --body-bg:color-mix(in oklab, var(--primary) 4%, #F4F5F8);
+  --ring:0 0 0 1px rgb(17 20 28 / .05), 0 1px 2px rgb(17 20 28 / .05);
+  --sh-md:var(--ring);
+  --spring:cubic-bezier(.22,1.2,.36,1);
+}
+:root[data-theme="dark"]{--body-bg:#1E2130;--ring:0 0 0 1px rgb(255 255 255 / .06)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--body-bg:#1E2130;--ring:0 0 0 1px rgb(255 255 255 / .06)}}
+body{font-feature-settings:'cv11','ss01';letter-spacing:-.006em}
+
+/* surfaces: a soft ring instead of borders and heavy shadows; shadows stay on what floats */
+.card{border-radius:18px;box-shadow:var(--ring)}
+.pg-h h1{font-size:30px;font-weight:760;letter-spacing:-.03em;line-height:1.15}
+.pg-h p{font-size:14.5px}
+
+/* buttons */
+.btn{border-radius:12px;font-weight:620;letter-spacing:-.01em;transition:background-color .15s,box-shadow .15s,transform .18s var(--spring)}
+.btn:active{transform:scale(.97)}
+.btn.c{background:linear-gradient(160deg,var(--primary-light),var(--primary) 55%);box-shadow:0 1px 0 rgb(255 255 255 / .2) inset,0 8px 18px -10px rgb(var(--primary-rgb) / .9)}
+.btn.c:hover{background:var(--primary-dark)}
+.btn.o{border-color:rgb(var(--primary-rgb) / .35)}
+.btn.sm{border-radius:10px}
+
+/* tables: sentence-case headings, calmer rows */
+.tbl th{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:650;color:var(--text2);background:color-mix(in oklab,var(--paper) 92%,var(--body-bg))}
+.ui-t tbody tr{transition:background-color .15s}
+.ui-t tbody tr:hover{background:rgb(var(--primary-rgb) / .035)}
+.pg-bookings .bkx-list .ui-t td{padding:12px 14px}
+
+/* status chips: one meaning per colour, with an icon */
+.ui-st{height:26px;padding:0 10px 0 8px;gap:5px;font-weight:650;border:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sc) 24%,transparent);background:color-mix(in srgb,var(--sc) 12%,transparent);color:color-mix(in srgb,var(--sc) 85%,#000)}
+.ui-st.sm{height:24px;padding:0 9px 0 7px;font-size:12px}
+.ui-st i{font-size:14px}
+.ui-st.sm i{font-size:13px}
+
+/* money in the bookings table: once, with the bar */
+.bkx-amt b{font-weight:720;letter-spacing:-.01em}
+.bkx-bar{border-radius:3px}
+
+/* inputs */
+.inp input,.inp select,.inp textarea{border-radius:10px}
+
+@media (prefers-reduced-motion: reduce){.btn{transition:none}}
+
+/* dashboard: one strong greeting, a calm Needs you list (red only on the count of what is overdue) */
+.dsh .vd-head h1.h4{font-size:30px;font-weight:760;letter-spacing:-.03em;line-height:1.15}
+.vd-now-alert{border:0;background:color-mix(in oklab,var(--paper) 94%,var(--body-bg));transition:background-color .15s,transform .18s var(--spring)}
+.vd-now-alert:hover{background:rgb(var(--primary-rgb) / .06)}
+.vd-now-alert:active{transform:scale(.985)}
+.vd-now-alert[data-tone="error"]{border:0;background:color-mix(in oklab,var(--paper) 94%,var(--body-bg))}
+.vd-now-alert[data-tone="error"] b{background:var(--error);color:#fff}
+.dsh-quick .btn.tonal{background:transparent;box-shadow:inset 0 0 0 1px rgb(var(--primary-rgb) / .25)}

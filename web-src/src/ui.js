@@ -93,8 +93,9 @@ var UI = (function () {
   /* ---------------- statuses and chips ---------------- */
   /* the reference colours for every status family; UI.status(family, value) draws the tonal chip */
   U.STATUS = {
-    booking: { 'Pending': '#94a3b8', 'Confirmed': '#0891b2', 'Agreement Sent': '#ef4444', 'Agreement Signed': '#6366f1', 'Car Delivered': '#22c55e', 'Car Returned': '#3b82f6', 'Completed': '#6b7280', 'Cancelled': '#9ca3af' },
-    payment: { '': '#94a3b8', 'None': '#94a3b8', 'Deposit due': '#ef4444', 'Deposit Received': '#eab308', 'Full Payment Received': '#10b981', 'Extension due': '#ef4444', 'Extension paid': '#22c55e', 'Refund Pending': '#3b82f6', 'Deposit Refunded': '#f97316' },
+    /* one meaning per colour (22 Dec 2026 design audit): green done, amber waiting, red act now, blue car on the road, grey closed */
+    booking: { 'Pending': '#C27803', 'Confirmed': '#6B7280', 'Agreement Sent': '#C27803', 'Agreement Signed': '#15803D', 'Car Delivered': '#2563EB', 'Car Returned': '#2563EB', 'Completed': '#6B7280', 'Cancelled': '#9CA3AF', 'Late return': '#DC2626' },
+    payment: { '': '#9CA3AF', 'None': '#9CA3AF', 'Deposit due': '#C27803', 'Deposit Received': '#15803D', 'Full Payment Received': '#15803D', 'Extension due': '#DC2626', 'Extension paid': '#15803D', 'Refund Pending': '#C27803', 'Deposit Refunded': '#6B7280' },
     task: { 'Pending': '#f59e0b', 'In Progress': '#3b82f6', 'Completed': '#22c55e', 'Cancelled': '#9ca3af' },
     wa: { 'Not Sent': '#9ca3af', 'Sending': '#f59e0b', 'Template Sent': '#3b82f6', 'Reply Received': '#f59e0b', 'Details Sent': '#22c55e', 'Failed': '#ef4444' },
     summons: { 'Needs a booking': '#f59e0b', 'Ready to charge': '#3b82f6', 'Check, then charge': '#f59e0b', 'Charged': 'primary', 'Paid': '#22c55e', 'Waived': '#9ca3af', 'Disputed': '#ef4444' },
@@ -106,10 +107,14 @@ var UI = (function () {
     flag: { 'Blacklisted': '#ef4444', 'Be careful': '#f59e0b', 'VIP': '#3b82f6', 'Has notes': '#6b7280', 'Repeat': '#22c55e', 'Info': '#6b7280' },
     active: { 'Active': '#22c55e', 'Inactive': '#9ca3af', 'Switched off': '#9ca3af', 'On': '#22c55e', 'Off': '#9ca3af' }
   };
+  /* each booking and payment status has its own icon, so colour is never the only signal */
+  U.ST_ICON = { 'Pending': 'clock', 'Confirmed': 'check', 'Agreement Sent': 'send', 'Agreement Signed': 'circle-check', 'Car Delivered': 'car', 'Car Returned': 'arrow-back-up', 'Completed': 'check', 'Cancelled': 'x', 'Late return': 'alert-triangle',
+    'Deposit due': 'clock', 'Deposit Received': 'check', 'Full Payment Received': 'circle-check', 'Extension due': 'alert-triangle', 'Extension paid': 'check', 'Refund Pending': 'clock', 'Deposit Refunded': 'arrow-back-up' };
   U.status = function (family, value, label, o) {
     var map = U.STATUS[family] || {}, c = map[value] || '#94a3b8';
     if (c === 'primary') c = B().primary;
-    return '<span class="ui-st' + (o && o.sm ? ' sm' : '') + '" style="--sc:' + c + '"' + (o && o.attrs ? U.attrs(o.attrs) : '') + '>' + (o && o.icon ? i(o.icon) : '') + e(label || value || 'None') + '</span>';
+    var ic = (o && o.icon) || ((family === 'booking' || family === 'payment') && U.ST_ICON[value]);
+    return '<span class="ui-st' + (o && o.sm ? ' sm' : '') + '" style="--sc:' + c + '"' + (o && o.attrs ? U.attrs(o.attrs) : '') + '>' + (ic ? i(ic) : '') + e(label || value || 'None') + '</span>';
   };
   /* tone: ok | warn | bad | info | pri | grey, or any #hex colour */
   U.chip = function (label, tone, o) {

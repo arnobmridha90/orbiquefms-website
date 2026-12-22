@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone one booking</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #EEF1F8; font-family: Inter, sans-serif; color: #12141A; letter-spacing: -0.006em">
+  <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px">
+    <a href="PhoneBookings.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#12141A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="flex: 1"><div style="font-size: 18px; font-weight: 760; letter-spacing: -0.02em">KLT-00766</div><div style="font-size: 12px; color: #646B7A">Made 2 days ago by Aina</div></div>
+  </div>
+
+  <div style="margin: 4px 16px 0; padding: 16px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px rgba(17,20,28,0.05)">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span style="width: 64px; height: 48px; border-radius: 14px; background: #F1F3F7; display: grid; place-items: center"><svg width="38" height="22" viewBox="0 0 30 18" fill="none" aria-hidden="true"><path d="M3 12l4-6h12l6 6v3H3z" fill="#9CA3AF"></path><circle cx="8" cy="15" r="2.4" fill="#12141A"></circle><circle cx="21" cy="15" r="2.4" fill="#12141A"></circle></svg></span>
+      <div style="flex: 1"><div style="font-size: 19px; font-weight: 760; letter-spacing: -0.02em">Muhammad Irfan</div><div style="font-size: 13.5px; color: #646B7A"><b style="color: #12141A">WUJ 9544</b> Honda Civic · White</div></div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px">
+      <div style="padding: 10px 12px; border-radius: 12px; background: #F6F7FA"><div style="font-size: 12px; color: #646B7A">Pick-up</div><div style="font-size: 14.5px; font-weight: 650">Mon 18 Jan, 1 PM</div></div>
+      <div style="padding: 10px 12px; border-radius: 12px; background: #F6F7FA"><div style="font-size: 12px; color: #646B7A">Return</div><div style="font-size: 14.5px; font-weight: 650">Wed 20 Jan, 1 PM</div></div>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px">
+      <span style="display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: #FEF2D9; color: #925300; font-size: 12.5px; font-weight: 650">Agreement sent</span>
+      <span style="display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: #FEF2D9; color: #925300; font-size: 12.5px; font-weight: 650">Deposit due</span>
+    </div>
+  </div>
+
+  <h2 style="margin: 20px 18px 10px; font-size: 13px; font-weight: 720">Money</h2>
+  <div style="margin: 0 16px; padding: 16px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px rgba(17,20,28,0.05)">
+    <div style="display: flex; align-items: baseline; justify-content: space-between">
+      <span style="font-size: 24px; font-weight: 780; letter-spacing: -0.03em; color: #C4202C">RM 1,150.00 due</span>
+      <span style="font-size: 13px; color: #646B7A">of RM 1,150.00</span>
+    </div>
+    <div style="height: 8px; border-radius: 4px; background: #F0F1F4; margin-top: 10px"><div style="width: 4%; height: 8px; border-radius: 4px; background: {{brand}}"></div></div>
+    <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px; font-size: 14px">
+      <div style="display: flex; justify-content: space-between"><span style="color: #646B7A">Rent, 2 days</span><span>RM 300.00</span></div>
+      <div style="display: flex; justify-content: space-between"><span style="color: #646B7A">Deposit</span><span>RM 800.00</span></div>
+      <div style="display: flex; justify-content: space-between"><span style="color: #646B7A">Delivery to customer</span><span>RM 50.00</span></div>
+    </div>
+    <button style="width: 100%; min-height: 48px; margin-top: 14px; border: 0; border-radius: 14px; background: linear-gradient(160deg, {{brandLight}}, {{brand}} 55%); color: #fff; font: 680 15.5px Inter, sans-serif; box-shadow: 0 8px 18px -10px {{brand}}">Record payment</button>
+  </div>
+
+  <h2 style="margin: 20px 18px 10px; font-size: 13px; font-weight: 720">Next step</h2>
+  <div style="margin: 0 16px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px rgba(17,20,28,0.05)">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px">
+      <span style="width: 36px; height: 36px; border-radius: 10px; background: {{tint}}; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{brand}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4h16v16H4z"></path><path d="M8 9h8M8 13h5"></path></svg></span>
+      <div style="flex: 1"><div style="font-size: 15px; font-weight: 650">Send agreement again</div><div style="font-size: 12.5px; color: #646B7A">Customer hasn't signed yet</div></div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid #F0F1F4">
+      <span style="width: 36px; height: 36px; border-radius: 10px; background: {{tint}}; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{brand}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12l3-6h12l3 6v5H3z"></path></svg></span>
+      <div style="flex: 1"><div style="font-size: 15px; font-weight: 650">Hand over the car</div><div style="font-size: 12.5px; color: #646B7A">Photos, fuel and mileage</div></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#1E6BFF","options":["#1E6BFF","#0E8A5F","#C2410C","#7C3AED"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const b = this.props.brand ?? '#1E6BFF';
+const mix = (w, t) => 'color-mix(in oklab, ' + b + ' ' + w + '%, ' + t + ')';
+return { brand: b, brandLight: mix(80, '#ffffff'), tint: mix(11, '#ffffff') };
+}
+}
+</script>
+</body>
+</html>
