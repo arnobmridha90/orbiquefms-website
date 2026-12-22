@@ -392,3 +392,9 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .ui-srow-a.l{left:0}.ui-srow-a.r{right:0}
 .ui-srow.l .ui-srow-a.l,.ui-srow.r .ui-srow-a.r{display:grid}
 @media (hover:none){.ui-srow-a{display:none!important}}
+/* an error under the field it is about (UI.fieldErr) */
+.ui-ferr{display:flex;align-items:center;gap:5px;margin-top:5px;font-weight:600;font-size:12.5px;animation:ui-ferr-in .18s ease-out}
+.ui-ferr i{font-size:15px;flex:none}
+.ui-ferr-on input,.ui-ferr-on select,.ui-ferr-on textarea,.ui-ferr-on .ui-cbx-btn,.ui-ferr-on .ui-dtf-show{box-shadow:0 0 0 3px rgb(var(--error-rgb) / .14)}
+@keyframes ui-ferr-in{from{opacity:0;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.ui-ferr{animation:none}}

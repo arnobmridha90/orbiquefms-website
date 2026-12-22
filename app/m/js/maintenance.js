@@ -390,25 +390,25 @@ var Maint = (function () {
     M7.wirePhoto(sh, 'mlph', function (u) { f.photo = u; }, { kind: 'receipt', sample: 'Workshop bill', maxPx: 900 });
     $('#mlok', sh).onclick = function () { mlSave(false); };
     var mlSave = function (okClash) {
-      var err = $('#mlerr', sh), fail = function (t) { err.textContent = t; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); };
+      var err = $('#mlerr', sh), fail = function (t, at) { clearFieldErrs(sh); if (at && $(at, sh)) { fieldErr($(at, sh), t); return; } err.textContent = t; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); };
       err.hidden = true;
       var c = f.car && car(f.car);
-      if (!c) return fail('Choose the car.');
-      if (!f.type) return fail('Choose what was done.');
-      var ds = $('#mldate', sh).value; if (!ds) return fail('Pick the date.');
+      if (!c) return fail('Choose the car.', '#mlcar');
+      if (!f.type) return fail('Choose what was done.', '#mltype');
+      var ds = $('#mldate', sh).value; if (!ds) return fail('Pick the date.', '#mldate');
       var today = toLocalInput(new Date());
-      if (f.status !== 'planned' && ds > today) return fail('A finished job cannot be dated in the future.');
-      if (f.status === 'planned' && ds < today) return fail('A planned job needs today or a later date.');
+      if (f.status !== 'planned' && ds > today) return fail('A finished job cannot be dated in the future.', '#mldate');
+      if (f.status === 'planned' && ds < today) return fail('A planned job needs today or a later date.', '#mldate');
       var at = ds === today && f.status !== 'planned' ? new Date() : new Date(ds + (f.status === 'planned' ? 'T10:00:00' : 'T12:00:00'));
       if (at > new Date() && f.status !== 'planned') at = new Date();
       var costEl = $('#mlcost', sh), cost = costEl && costEl.value.trim() ? parseMoney(costEl.value) : 0;
-      if (isNaN(cost)) return fail('Type the cost as an amount, for example 180 or 180.50.');
+      if (isNaN(cost)) return fail('Type the cost as an amount, for example 180 or 180.50.', '#mlcost');
       var kmv = kmIn.value.trim() && f.status !== 'planned' ? M7.kmNum(kmIn.value) : null;
-      if (kmv != null) { var pr = CarPage.kmProblem(c.id, kmv, at); if (pr) return fail(pr); }
+      if (kmv != null) { var pr = CarPage.kmProblem(c.id, kmv, at); if (pr) return fail(pr, '#mlkm'); }
       var remKm = null, remDays = null;
       if (f.status === 'done' && $('#mlrem', sh).checked) {
         remKm = $('#mlrkm', sh).value.trim() ? M7.kmNum($('#mlrkm', sh).value) : null; remDays = $('#mlrd', sh).value.trim() ? +digits($('#mlrd', sh).value) : null;
-        if ((remKm != null && isNaN(remKm)) || (!remKm && !remDays)) return fail('Type after how many km or days to remind you.');
+        if ((remKm != null && isNaN(remKm)) || (!remKm && !remDays)) return fail('Type after how many km or days to remind you.', '#mlrkm');
       }
       var back = $('#mlback', sh).value, block = f.status === 'workshop' && $('#mlblock', sh).checked;
       if (f.status === 'workshop' && carOut(c.id)) return fail(c.plate + ' is out on rent. Plan the job for when it is back.');
@@ -527,11 +527,11 @@ var Maint = (function () {
         var kmIn = $('#mfk', sh); kmIn.addEventListener('input', function () { var d = kmIn.value.replace(/[^\d]/g, ''); kmIn.value = d ? (+d).toLocaleString('en-US') : ''; });
         M7.wirePhoto(sh, 'mfph', function (u) { photo = u; }, { kind: 'receipt', sample: 'Workshop bill', maxPx: 900 });
         $('#mfok', sh).onclick = function () {
-          var err = $('#mferr', sh), fail = function (t) { err.textContent = t; err.hidden = false; };
-          var ds = $('#mfd', sh).value || toLocalInput(new Date()); if (ds > toLocalInput(new Date())) return fail('A finished job cannot be dated in the future.');
+          var err = $('#mferr', sh), fail = function (t, at) { clearFieldErrs(sh); if (at && $(at, sh)) { fieldErr($(at, sh), t); return; } err.textContent = t; err.hidden = false; };
+          var ds = $('#mfd', sh).value || toLocalInput(new Date()); if (ds > toLocalInput(new Date())) return fail('A finished job cannot be dated in the future.', '#mfd');
           var at = ds === toLocalInput(new Date()) ? new Date() : new Date(ds + 'T12:00:00');
-          var ce = $('#mfc', sh), cost = ce && ce.value.trim() ? parseMoney(ce.value) : (j.cost || 0); if (isNaN(cost)) return fail('Type the cost as an amount, for example 180 or 180.50.');
-          var kmv = kmIn.value.trim() ? M7.kmNum(kmIn.value) : null; if (kmv != null) { var pr = CarPage.kmProblem(c.id, kmv, at); if (pr) return fail(pr); }
+          var ce = $('#mfc', sh), cost = ce && ce.value.trim() ? parseMoney(ce.value) : (j.cost || 0); if (isNaN(cost)) return fail('Type the cost as an amount, for example 180 or 180.50.', '#mfc');
+          var kmv = kmIn.value.trim() ? M7.kmNum(kmIn.value) : null; if (kmv != null) { var pr = CarPage.kmProblem(c.id, kmv, at); if (pr) return fail(pr, '#mfk'); }
           j.status = 'done'; j.doneAt = at.toISOString(); if (new Date(j.at) > at) j.at = j.doneAt; j.cost = cost; j.km = kmv; if (kmv == null) j.kmEst = M7.odo(c.id); j.photo = photo;
           if ($('#mfrem', sh).checked && td) { j.remindKm = td.km || null; j.remindDays = td.days || null; }
           releaseDowntime(j); doneEffects(j, c);
@@ -617,8 +617,8 @@ var Maint = (function () {
       $('#mrread', sh).innerHTML = '<div class="mt-reading"><img alt="" src="' + esc(imgSrc(r.dataUrl)) + '"><div><b>Reading the paper</b><span class="mt-dots">Looking for the plate, the dates and the numbers</span></div></div>';
       later(function () { if (!document.body.contains(sh)) return; readPaper(c, r.dataUrl); }, 1200);
     };
-    $('#mrsnap', sh).onclick = function () { if (!f.car) { say('Choose the car first'); return; } Media.photo({ capture: 'environment', maxPx: 1000, quality: .7 }).then(got, function () {}); };
-    $('#mrsample', sh).onclick = function () { if (!f.car) { say('Choose the car first'); return; } Media.sample('paper', M7.PAPER_LABEL[f.type]).then(got); };
+    $('#mrsnap', sh).onclick = function () { if (!f.car) { fieldErr($('#mrcar', sh) || $('#mrsnap', sh), 'Choose the car first'); return; } Media.photo({ capture: 'environment', maxPx: 1000, quality: .7 }).then(got, function () {}); };
+    $('#mrsample', sh).onclick = function () { if (!f.car) { fieldErr($('#mrcar', sh) || $('#mrsnap', sh), 'Choose the car first'); return; } Media.sample('paper', M7.PAPER_LABEL[f.type]).then(got); };
     /* simulated reading: plate, valid until, insurer, reference, each with a "% sure"; a person ticks what is right */
     function readPaper(c, dataUrl) {
       var R = rng(parseInt(strHash(dataUrl).slice(0, 6), 36) || 9), p = cur();
@@ -646,11 +646,11 @@ var Maint = (function () {
       };
     }
     $('#mrok', sh).onclick = function () {
-      var err = $('#mrerr', sh), fail = function (t) { err.textContent = t; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); };
-      var c = f.car && car(f.car); if (!c) return fail('Choose the car.');
-      var until = $('#mruntil', sh).value; if (!until && f.type !== 'Grant') return fail('Pick the date it is valid until.');
-      var p = cur(); if (until && p && p.until && until <= p.until) return fail('The new paper must end after the current one (' + M7.ymd(p.until) + ').');
-      var ce = $('#mrcost', sh), cost = ce && ce.value.trim() ? parseMoney(ce.value) : null; if (cost != null && isNaN(cost)) return fail('Type the cost as an amount, for example 90 or 90.50.');
+      var err = $('#mrerr', sh), fail = function (t, at) { clearFieldErrs(sh); if (at && $(at, sh)) { fieldErr($(at, sh), t); return; } err.textContent = t; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); };
+      var c = f.car && car(f.car); if (!c) return fail('Choose the car.', '#mrcar');
+      var until = $('#mruntil', sh).value; if (!until && f.type !== 'Grant') return fail('Pick the date it is valid until.', '#mruntil');
+      var p = cur(); if (until && p && p.until && until <= p.until) return fail('The new paper must end after the current one (' + M7.ymd(p.until) + ').', '#mruntil');
+      var ce = $('#mrcost', sh), cost = ce && ce.value.trim() ? parseMoney(ce.value) : null; if (cost != null && isNaN(cost)) return fail('Type the cost as an amount, for example 90 or 90.50.', '#mrcost');
       var warn = +digits($('#mrwarn', sh).value) || 30;
       S.papers = (S.papers || []).concat({ id: uid(), car: c.id, type: f.type, until: until || null, insurer: f.type === 'Insurance' ? $('#mrins', sh).value.trim() : '', cost: cost, ref: $('#mrref', sh).value.trim(), warnDays: warn, photo: f.photo, at: new Date().toISOString(), by: S.me });
       if (S.prefs && S.prefs.mtHide) { delete S.prefs.mtHide['p:' + c.id + ':' + f.type]; }

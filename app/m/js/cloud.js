@@ -201,6 +201,7 @@ var FMS_CLOUD = (function () {
       savePush();
       if (pendingCount()) setTimeout(flush, 1500);
       window.addEventListener('online', function () { retryMs = 0; flush(); });
+      if (window.FmsUpload) FmsUpload.onRetry(function () { retryMs = 0; flush(); });
       if (window.FMSNative && FMSNative.onSignedIn) FMSNative.onSignedIn(); /* the phone app (app/s/native/bridge.js) */
       if (MIRROR && !(MIRROR.writable || []).length) setTimeout(function () { say(mirrorText()); }, 800);
       syncProblems((res[1].filter(function (b) { return b.key === 'syncProblems'; })[0] || { data: {} }).data.v);
@@ -414,6 +415,7 @@ var FMS_CLOUD = (function () {
       retryMs = Math.min(retryMs ? retryMs * 2 : 5000, 60000);
       retryT = setTimeout(flush, retryMs);
     } else {
+      if (window.FmsUpload) FmsUpload.clear();
       if (retryMs) say('Back online. Everything is saved.');
       retryMs = 0;
     }
@@ -471,7 +473,7 @@ var FMS_CLOUD = (function () {
           jobs.push(dataToBlob(v).then(function (b) {
             return sha256(b).then(function (h) {
               var ext = (b.type.split('/')[1] || 'bin').replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 5), path = 'app/' + coll + '/' + h.slice(0, 40) + '.' + ext;
-              return sb.storage.from('company-files').upload(ws.id + '/' + path, b, { contentType: b.type, upsert: true }).then(function (r) {
+              return (window.FmsUpload ? FmsUpload.put(sb, cfg, ws.id + '/' + path, b) : sb.storage.from('company-files').upload(ws.id + '/' + path, b, { contentType: b.type, upsert: true })).then(function (r) {
                 if (r.error && !/exists/i.test(r.error.message)) throw r.error;
                 urls[path] = { u: v, t: Date.now() + 864e5 }; o[k] = 'file:' + path;
               });

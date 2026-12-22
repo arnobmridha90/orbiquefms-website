@@ -187,7 +187,7 @@ function smsAdd(prefill, onClosed) {
   var v = Object.assign({ authority: 'PDRM', fee: smsFee() }, prefill || {}), err = {};
   var dl = UI.dialog({ title: 'Add a summons', width: 'lg', onClose: function () { if (onClosed) onClosed(); }, body: function (el) { el.innerHTML = '<p class="b2 sms-lead">We look for the booking that had the car at that time and tie it for you.</p>' + smsFormHtml(v, { err: err }); smsMountCar(el, v); }, buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Add summons', icon: 'plus', onClick: function (dlg) {
     v = smsReadForm(dlg.body); err = smsCheckForm(v, true);
-    if (Object.keys(err).length) { dlg.refresh(); UI.toast('Check the fields marked in red.', { tone: 'warn' }); return false; }
+    if (Object.keys(err).length) { dlg.refresh(); return UI.toFirstErr(dlg.body); }
     var s = Object.assign(v, { id: 'sum-' + Date.now().toString(36), car: null, asked: 0, booking: null, candidates: [], chosenByHand: false, fromPicture: false, reviewed: true, picture: null, check: [], status: '', paidOn: null, receipt: null, reason: '', addedAt: NOW(), addedBy: DB.actor(), chargedAt: null, payment: null });
     Object.assign(s, smsMatchPatch(s, true)); s.status = smsRestatus(s);
     DB.add('summons', s, { first: true, text: DB.actor() + ' added summons ' + smsTitle(s) + ' (' + s.plate + ')' });
@@ -203,7 +203,7 @@ function smsCharge(s, after) {
   UI.dialog({ title: s.status === 'Charged' ? 'Change the amount' : 'Charge the customer', width: 'md',
     body: '<div class="col gap12"><p class="b2" style="margin:0">Choose how much to ask ' + esc(x.cust.name) + ' for. It starts as the fine plus your admin fee, and you can change it. Then WhatsApp opens with the message ready.</p>' + UI.input({ key: 'amt', label: 'Amount to ask for (RM)', type: 'number', min: 0, step: '0.01', prefix: 'RM', value: start.toFixed(2), help: 'Fine ' + UI.fmt.money(s.fine) + ' + admin fee ' + UI.fmt.money(s.fee || 0) }) + '</div>',
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Charge and open WhatsApp', icon: 'brand-whatsapp', onClick: function (dlg) {
-      var a = Math.round((+UI.form(dlg.body).amt || 0) * 100) / 100; if (!(a > 0)) { UI.toast('Type the amount to ask for.', { tone: 'warn' }); return false; }
+      var a = Math.round((+UI.form(dlg.body).amt || 0) * 100) / 100; if (!(a > 0)) return UI.fieldErr(dlg.body, 'amt', 'Type the amount to ask for.');
       var was = s.status;
       DB.update('summons', s, { asked: a, status: 'Charged', chargedAt: s.chargedAt && was === 'Charged' ? s.chargedAt : NOW() }, { action: was === 'Charged' ? 'Changed' : 'Charged', text: DB.actor() + (was === 'Charged' ? ' changed the amount asked for summons ' : ' charged ') + (was === 'Charged' ? smsTitle(s) + ' to ' + UI.fmt.money(a) : x.cust.name + ' ' + UI.fmt.money(a) + ' for summons ' + smsTitle(s)) });
       smsSend(s, true);
@@ -226,7 +226,7 @@ function smsPaid(s, after) {
       UI.dropzone(el.querySelector('.sms-slip'), { accept: 'image/*,.pdf', label: slip ? slip.name : 'Add the slip (optional)', hint: slip ? 'Added. Drop another to change it.' : 'A picture or PDF of the transfer slip.', icon: slip ? 'circle-check' : 'receipt', onFiles: function (fs) { UI.readImage(fs[0], { max: 1400 }).then(function (r) { slip = { name: r.name, size: r.size, dataUrl: r.dataUrl, at: NOW() }; var f = UI.form(el); dl.refresh(); el.querySelector('[data-key="amt"]').value = f.amt; el.querySelector('[data-key="ref"]').value = f.ref || ''; if (f.when) UI.setDateField(el.querySelector('[data-key="when"]'), UI.parseDate(f.when), true); }); } }); },
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Record payment', icon: 'check', onClick: function (dlg) {
       var f = UI.form(dlg.body), a = Math.round((+f.amt || 0) * 100) / 100, when = f.when ? UI.parseDate(f.when) : NOW();
-      if (!(a > 0)) { UI.toast('Type the amount received.', { tone: 'warn' }); return false; }
+      if (!(a > 0)) return UI.fieldErr(dlg.body, 'amt', 'Type the amount received.');
       var d = D(), no = smsNextReceipt(d), pid = 'pay-' + Date.now().toString(36);
       var p = DB.add('payments', { id: pid, booking: x.code, kind: 'Other payment', amount: a, method: f.method || 'Cash', at: when, by: DB.actor(), depositedTo: f.method === 'Card' ? 'Stripe' : f.method === 'Online Transfer' ? 'Bank' : 'Cash to ' + DB.actor(), heldBy: f.method === 'Cash' ? DB.actor() : null, afterCharge: null, ref: f.ref || '', note: 'Summons ' + smsTitle(s), receipt: no, void: null, banked: null, slips: slip ? [slip] : [], summons: s.id }, { text: DB.actor() + ' recorded ' + UI.fmt.money(a) + ' for summons ' + smsTitle(s) + ' on ' + x.code });
       DB.add('receipts', { no: no, id: no, payment: p.id, booking: x.code, issued: NOW(), amount: a, kind: 'Other payment', method: p.method, status: 'Issued', voidReason: '', sent: [] }, { text: DB.actor() + ' issued receipt ' + no });
@@ -319,7 +319,7 @@ function smsDrawer(id, onClosed) {
   function saveDetails(extra) {
     var v = smsReadForm(dr.body.querySelector('.sms-details'));
     if (s.status === 'Paid') { DB.update('summons', s, { note: v.note }); UI.toast('Note saved'); return true; }
-    ferr = smsCheckForm(v, s.id); if (Object.keys(ferr).length) { dr.refresh(); UI.toast('Check the fields marked in red.', { tone: 'warn' }); return false; }
+    ferr = smsCheckForm(v, s.id); if (Object.keys(ferr).length) { dr.refresh(); return UI.toFirstErr(dr.body); }
     var moved = smsPlateKey(v.plate) !== smsPlateKey(s.plate) || +(v.at || 0) !== +(s.at || 0);
     var patch = Object.assign({}, v, extra || {});
     var probe = Object.assign({}, s, patch);
@@ -368,7 +368,7 @@ function smsDrawer(id, onClosed) {
     else if (a === 'unbook') { DB.update('summons', s, { booking: null, chosenByHand: false, candidates: [], status: s.status === 'Disputed' ? 'Disputed' : 'Needs a booking' }, { text: DB.actor() + ' untied summons ' + smsTitle(s) + ' from its booking' }); }
     else if (a === 'use') useBooking(v);
     else if (a === 'usetyped') {
-      var t = String(typed || '').trim().toUpperCase(); if (!t) { UI.toast('Type a Booking ID.', { tone: 'warn' }); return; }
+      var t = String(typed || '').trim().toUpperCase(); if (!t) { UI.fieldErr(dr.body, 'sms-typed', 'Type a Booking ID.'); return; }
       var m = /(\d{1,12})$/.exec(t), code = findBooking(t) ? t : m ? B().code + '-' + String(+m[1]).padStart(5, '0') : t;
       useBooking(code);
     }

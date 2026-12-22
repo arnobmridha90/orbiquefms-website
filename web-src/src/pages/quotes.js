@@ -172,7 +172,15 @@ function qtForm(id, o) {
     },
     foot: [{ label: 'Cancel', kind: 'g' }, { label: old ? 'Save' : 'Make the quotation', icon: 'file-text', onClick: function (x) {
       tried = true; var p = probs();
-      if (p.length) { UI.toast('Still needed: ' + p.join(', ') + '.', { tone: 'warn' }); return false; }
+      if (p.length) {
+        /* every missing field gets its own message; the first one is shown last, so the page ends up there */
+        UI.clearFieldErrs(x.body);
+        if (p.indexOf('daily rate') >= 0) UI.fieldErr(x.body, 'daily', 'Type the daily rate');
+        if (p.indexOf('vehicle') >= 0) UI.fieldErr(x.body, 'vehicle', 'Pick a car or type the vehicle');
+        if (p.indexOf('dates') >= 0) UI.fieldErr(x.body, 'end', 'The return must be after the pick-up');
+        if (p.indexOf('customer name') >= 0) UI.fieldErr(x.body, 'name', 'Type the customer’s name');
+        return false;
+      }
       st.extras = st.extras.filter(function (e) { return String(e.text || '').trim() && +e.qty > 0 && e.rate !== ''; });
       ['name', 'company', 'phone', 'vehicle', 'notes'].forEach(function (k) { st[k] = String(st[k] || '').trim(); });
       var q;
@@ -214,7 +222,7 @@ function qtSetUp() {
       UI.alert('Logo, company name, address and bank account come from Settings > Company details.', 'info') + '</div>',
     foot: [{ label: 'Cancel', kind: 'g' }, { label: 'Save', icon: 'check', onClick: function (x) {
       var f = UI.form(x.body), pre = String(f.pre || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (!pre) { UI.toast('Type what the numbers start with.', { tone: 'warn' }); return false; }
+      if (!pre) return UI.fieldErr(x.body, 'pre', 'Type what the numbers start with.');
       co.quotePrefix = pre; co.quoteNotes = String(f.notes || '').trim(); DB.log('Changed', 'Settings', 'quotes', DB.actor() + ' changed the quotation set-up'); UI.toast('Saved.'); if (CUR && CUR.ctx) render();
     } }] });
 }

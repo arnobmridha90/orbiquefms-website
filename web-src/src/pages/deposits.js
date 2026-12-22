@@ -107,7 +107,7 @@ function depSend(z) {
     body: function () { var ok = invPhoneOk(st.phone); return '<p class="ui-ctext">This opens WhatsApp with your message and a link to the statement PDF. You press send there.</p>' + UI.input({ key: 'phone', label: 'Customer phone', value: st.phone, help: ok ? 'WhatsApp number: ' + invWaNumber(st.phone) : '', error: ok ? '' : 'This does not look like a phone number.' }) + UI.textarea({ key: 'msg', label: 'Message', rows: 3, value: st.msg, help: '{url} is replaced with the link to the statement (it works for 14 days).' }) + (z.statementSent ? '<p class="b2">Last sent ' + esc(invDT(z.statementSent.at)) + ' by ' + esc(z.statementSent.by) + '.</p>' : ''); },
     buttons: [{ label: 'Close', kind: 'g' }, { label: 'Open WhatsApp', icon: 'brand-whatsapp', onClick: function (d) {
       var f = UI.form(d.body); st.phone = f.phone; st.msg = f.msg;
-      if (!invPhoneOk(st.phone)) { UI.toast('Check the phone number first', { tone: 'warn' }); d.refresh(); return false; }
+      if (!invPhoneOk(st.phone)) { d.refresh(); return UI.fieldErr(d.body, 'phone', 'Check the phone number first'); }
       var text = st.msg.replace('{url}', invLink('DEP-' + x.code));
       try { window.open('https://wa.me/' + invWaNumber(st.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) { /* blocked by the viewer */ }
       DB.update('deposits', z, { statementSent: { at: NOW(), by: me().name, to: invWaNumber(st.phone) } }, { action: 'Sent', where: 'Deposit refund', text: me().name + ' sent the deposit statement DEP-' + x.code + ' on WhatsApp to ' + invWaNumber(st.phone) });
@@ -167,16 +167,16 @@ function depRecordRefund(z, after) {
   var save = function (d) {
     keep(d.body);
     var due = dueNow(), amt = depR2(String(st.amount).replace(/,/g, '')), bank = st.method === 'Bank transfer';
-    if (typed && !(basis() > 0)) { UI.toast('Type the deposit the customer gave', { tone: 'warn' }); return false; }
-    if (amt < 0 || amt > due + .005) { UI.toast('The amount must be between RM 0.00 and ' + UI.fmt.money(due), { tone: 'warn' }); return false; }
+    if (typed && !(basis() > 0)) return UI.fieldErr(d.body, 'depGiven', 'Type the deposit the customer gave');
+    if (amt < 0 || amt > due + .005) return UI.fieldErr(d.body, 'amount', 'The amount must be between RM 0.00 and ' + UI.fmt.money(due));
     if (st.reading) { UI.toast('Wait for the slip to be read', { tone: 'warn' }); return false; }
-    if (bank && !st.slip) { UI.toast('Add the transfer slip', { tone: 'warn' }); return false; }
-    if (bank && !st.ref.trim()) { UI.toast('Type the reference from the slip', { tone: 'warn' }); return false; }
+    if (bank && !st.slip) return UI.fieldErr(d.body, d.body.querySelector('.dep-slipfirst'), 'Add the transfer slip');
+    if (bank && !st.ref.trim()) return UI.fieldErr(d.body, 'ref', 'Type the reference from the slip');
     st.refUsed = invRefUsed(st.ref, { refundOf: z.booking }); st.slipUsed = st.slip ? invSlipUsed(st.slip.hash, { refundOf: z.booking }) : null;
     if (st.refUsed || st.slipUsed) { d.refresh(); d.setFoot(foot()); return false; }
-    if (st.mm && !st.okMismatch) { UI.toast('Tick that it is the refund for ' + x.code, { tone: 'warn' }); return false; }
-    if (st.method === 'Cash') { var u = userByName(st.by); if (u && amt > cashHeldBy(u.id) + .005) { UI.toast(st.by + ' holds only ' + UI.fmt.money(cashHeldBy(u.id)) + ' in cash. Choose who really handed it back.', { tone: 'warn' }); return false; } }
-    if (!st.at || st.at > new Date(NOW().getTime() + 6e4)) { UI.toast('The date cannot be in the future', { tone: 'warn' }); return false; }
+    if (st.mm && !st.okMismatch) return UI.fieldErr(d.body, 'okMismatch', 'Tick that it is the refund for ' + x.code);
+    if (st.method === 'Cash') { var u = userByName(st.by); if (u && amt > cashHeldBy(u.id) + .005) return UI.fieldErr(d.body, 'by', st.by + ' holds only ' + UI.fmt.money(cashHeldBy(u.id)) + ' in cash. Choose who really handed it back.'); }
+    if (!st.at || st.at > new Date(NOW().getTime() + 6e4)) return UI.fieldErr(d.body, 'at', st.at ? 'The date cannot be in the future' : 'Pick when the money went back');
     var ded = z.deductions.slice();
     if (amt < due - .005) ded.push({ kind: st.keptKind, amount: depR2(due - amt), note: st.keptNote });
     var refund = { method: st.method, amount: amt, by: st.method === 'Cash' ? st.by : me().name, recordedBy: me().name, at: st.at, ref: st.ref.trim(), slip: st.slip ? { name: st.slip.name, size: st.slip.size, type: st.slip.type, dataUrl: st.slip.dataUrl, hash: st.slip.hash } : null, toBank: st.toBank, toAcct: st.toAcct, toName: st.toName, slipStatus: st.slipStatus };
@@ -295,7 +295,8 @@ function depOpen(code) {
     if ((b = t.closest('[data-rm-ded]'))) { keep(dr.body); draft.deductions.splice(+b.getAttribute('data-rm-ded'), 1); redraw(); return; }
     if (t.closest('[data-save]')) {
       keep(dr.body);
-      if (draft.deductions.some(function (k) { return !(Number(String(k.amount).replace(/,/g, '')) > 0); })) { UI.toast('Type the amount of each deduction', { tone: 'warn' }); return; }
+      var badK = -1; draft.deductions.forEach(function (k, n) { if (badK < 0 && !(Number(String(k.amount).replace(/,/g, '')) > 0)) badK = n; });
+      if (badK >= 0) { UI.fieldErr(dr.body, dr.body.querySelector('[data-ded="' + badK + '"] input[data-key="amount"]'), 'Type the amount of this deduction'); return; }
       var clean = draft.deductions.map(function (k) { return { kind: k.kind, amount: depR2(String(k.amount).replace(/,/g, '')), note: (k.note || '').trim() }; });
       /* the "Used for a payment" lines are the system's: they stay exactly as they are */
       DB.update('deposits', z, { deductions: clean.concat(z.deductions.filter(depIsUsed)), message: draft.message, saved: true }, { action: 'Changed', where: 'Deposit refund', text: me().name + ' saved the deductions on the deposit of ' + code + ': ' + (clean.length ? clean.map(function (k) { return k.kind + ' ' + UI.fmt.money(k.amount); }).join(', ') : 'nothing kept') });

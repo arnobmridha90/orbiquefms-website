@@ -1456,6 +1456,12 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .ui-srow-a.l{left:0}.ui-srow-a.r{right:0}
 .ui-srow.l .ui-srow-a.l,.ui-srow.r .ui-srow-a.r{display:grid}
 @media (hover:none){.ui-srow-a{display:none!important}}
+/* an error under the field it is about (UI.fieldErr) */
+.ui-ferr{display:flex;align-items:center;gap:5px;margin-top:5px;font-weight:600;font-size:12.5px;animation:ui-ferr-in .18s ease-out}
+.ui-ferr i{font-size:15px;flex:none}
+.ui-ferr-on input,.ui-ferr-on select,.ui-ferr-on textarea,.ui-ferr-on .ui-cbx-btn,.ui-ferr-on .ui-dtf-show{box-shadow:0 0 0 3px rgb(var(--error-rgb) / .14)}
+@keyframes ui-ferr-in{from{opacity:0;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.ui-ferr{animation:none}}
 
 /* ---- ../../app/m/css/dtpick.css ---- */
 /* ---- date and time picker (js/dtpick.js), shared by the phone app and the computer app ---- */
@@ -2100,6 +2106,35 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .bkx-whor { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 2px solid #B8BEC9; border-radius: 50%; position: relative; }
 .bkx-whoo.on .bkx-whor { border-color: var(--primary, #1E6BFF); }
 .bkx-whoo.on .bkx-whor::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--primary, #1E6BFF); }
+/* new booking: free cars for the chosen dates, one tap to pick */
+.bkx-free{margin-top:-4px}
+.bkx-free-h{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2);margin-bottom:8px}
+.bkx-free-h b{color:var(--text)}
+.bkx-free-h svg,.bkx-free-h i{width:16px;height:16px;color:rgb(var(--success-rgb))}
+.bkx-free-l{display:flex;flex-wrap:wrap;gap:8px}
+.bkx-free-c{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:118px;padding:8px 12px;border:1px solid var(--divider);border-radius:12px;background:#fff;cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s,transform .15s}
+.bkx-free-c:hover{border-color:rgb(var(--success-rgb));box-shadow:0 4px 14px -6px rgba(16,185,129,.45);transform:translateY(-1px)}
+.bkx-free-c b{font-size:13.5px}
+.bkx-free-c small{font-size:11.5px;color:var(--text2)}
+.bkx-free-c.papers em{color:var(--error-text);background:rgb(var(--error-rgb) / .1)}
+.bkx-free-c em{font-style:normal;font-size:10.5px;font-weight:600;color:rgb(var(--warning-rgb));background:rgb(var(--warning-rgb) / .14);border-radius:6px;padding:0 6px;margin-top:3px}
+.bkx-free-c.on{border-color:rgb(var(--success-rgb));background:rgba(16,185,129,.08);box-shadow:inset 0 0 0 1px rgb(var(--success-rgb))}
+.bkx-free-c.more{justify-content:center;align-items:center;color:var(--primary-text);font-weight:600;font-size:13px}
+@media (prefers-reduced-motion:reduce){.bkx-free-c{transition:none}.bkx-free-c:hover{transform:none}}
+/* Compact rows on the computer bookings list: at most two or three short lines a row, no car photo, and Record payment as
+   an icon. Paid and due stay on every row. */
+.pg-bookings .bkx-dens.on{color:var(--primary-text);background:rgb(var(--primary-rgb) / .1)}
+.pg-bookings.bkx-dense .bkx-list .ui-t td{padding-top:4px;padding-bottom:4px;line-height:1.3}
+.pg-bookings.bkx-dense .bkx-carph,.pg-bookings.bkx-dense .bkx-amt .bkx-bar{display:none}
+.pg-bookings.bkx-dense .bkx-car,.pg-bookings.bkx-dense .bkx-car > *,.pg-bookings.bkx-dense .bkx-per{white-space:nowrap;flex-wrap:nowrap}
+.pg-bookings.bkx-dense .bkx-car > div{max-width:210px;overflow:hidden;text-overflow:ellipsis}
+.pg-bookings.bkx-dense .bkx-sts2{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;gap:2px 6px}
+.pg-bookings.bkx-dense .bkx-sts2 .bkx-stb{grid-column:1;justify-self:start}
+.pg-bookings.bkx-dense .bkx-sts2 .bkx-pay{grid-column:2;grid-row:1 / span 2;margin:0}
+.pg-bookings.bkx-dense .bkx-sts2 .bkx-pay .btn{width:32px;height:32px;min-width:0;min-height:0;padding:0;justify-content:center}
+.pg-bookings.bkx-dense .bkx-sts2 .bkx-pay .btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pg-bookings.bkx-dense .bkx-amt-m{gap:0}
+.pg-bookings.bkx-dense .bkx-ho .bkx-ag{white-space:nowrap}
 
 /* ---- pages/brand.css ---- */
 .pg-brand{display:flex;flex-direction:column;gap:24px}
@@ -10772,6 +10807,32 @@ var UI = (function () {
      Rows: plate in bold, then model and colour, then a badge: Free / Booked KLT-x until 21 Oct / In workshop / Not in use / Sold.
      With dates, free cars come first. Matching ignores spaces and dashes in the plate ('vkp4418' finds VKP 4418).
      ctrl.setDates(start, end, exceptId) re-checks the badges. */
+  /* An error under the field it is about (22 Dec 2026, design audit fix 5), instead of a toast that goes away.
+     UI.fieldErr(scope, key or element, message): marks the field red, writes the message under it, scrolls to it and
+     focuses it; it goes away as soon as the field changes. Answers false, so a dialog's onClick can return it. A key
+     that is not found falls back to a toast. UI.clearFieldErrs(scope) removes them all. */
+  U.fieldErr = function (scope, k, msg) {
+    scope = scope || document;
+    var el = typeof k === 'string' ? scope.querySelector('[data-key="' + k + '"]') || scope.querySelector('#' + k) : k;
+    var box = el ? el.closest('.inp') || el.closest('label') || (el.matches('input,select,textarea,button') ? el.parentElement : el) : null;
+    if (!box) { U.toast(msg, { tone: 'warn' }); return false; }
+    var old = box.querySelector(':scope > .ui-err.ui-ferr'); if (old) old.remove();
+    /* car, customer and date fields keep their value in a hidden input: the part people see is the button or box next to it */
+    var hid = el.type === 'hidden', see = hid ? box.querySelector('button,input:not([type="hidden"])') : el.matches('input,select,textarea,button') ? el : el.querySelector('input:not([type="hidden"]),select,textarea,button');
+    var m = document.createElement('span'); m.className = 'ui-err ui-ferr'; m.setAttribute('role', 'alert'); m.innerHTML = i('alert-circle'); m.appendChild(document.createTextNode(msg));
+    if (!box.querySelector(':scope > .ui-err')) box.appendChild(m);   /* the field may already say what is wrong */
+    box.classList.add('bad', 'ui-ferr-on');
+    var done = function () { m.remove(); box.classList.remove('bad', 'ui-ferr-on'); box.removeEventListener('input', done, true); box.removeEventListener('change', done, true); box.removeEventListener('click', done, true); };
+    box.addEventListener('input', done, true); box.addEventListener('change', done, true);
+    if (hid || !el.matches('input,select,textarea')) box.addEventListener('click', done, true);
+    try { box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch (x) {}
+    if (see) { try { see.focus({ preventScroll: true }); } catch (x) {} }
+    return false;
+  };
+  /* for forms that draw their own errors: go to the first field that is marked */
+  U.toFirstErr = function (scope) { var b = scope && scope.querySelector('.inp.bad'), f = b && b.querySelector('button,input:not([type="hidden"]),select,textarea'); if (b) b.scrollIntoView({ block: 'center' }); if (f) { try { f.focus({ preventScroll: true }); } catch (x) {} } return false; };
+  U.clearFieldErrs = function (scope) { (scope || document).querySelectorAll('.ui-ferr').forEach(function (m) { var b = m.parentElement; m.remove(); if (b) b.classList.remove('bad', 'ui-ferr-on'); }); };
+
   U.carPicker = function (el, o) {
     var a = mountArgs(el, o); el = a[0]; o = a[1];
     var opts = Object.assign({ key: 'car', label: 'Car', placeholder: 'Choose a car', title: 'Choose a car', searchPlaceholder: 'Plate, model or colour', recentKey: 'car-' + B().id, emptyText: 'No cars yet. Add one on the Cars page.', noMatchHelp: 'Try the numbers of the plate, or the model.' }, o);
@@ -13412,6 +13473,114 @@ if (typeof module !== 'undefined') module.exports = BillDoc;
   w.RecPatch = { diff: diff, stable: stable };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* ---- ../../app/m/js/uptray.js ---- */
+/* Photo and file uploads with a real progress bar (22 Dec 2026, design audit fix 4).
+   FmsUpload.put(sb, cfg, path, blob) sends one file to the company's private files ('company-files' bucket) with
+   XMLHttpRequest, so the bytes sent are known: a small tray at the bottom shows "Sending 3 photos · 64%". When a file
+   cannot be sent the tray says so with a Try again button, which runs the function given to FmsUpload.onRetry (the
+   phone and computer apps pass their own "send what is waiting" step). Answers {error} like supabase-js storage.
+   Used by app/m/js/cloud.js (phone) and web-src/real/cloud-web.js (computer). Works without the tray too (no DOM). */
+(function () {
+  var jobs = {}, seq = 0, bad = {}, retryFn = null, hideT = null, showT = null, el = null;
+  var isNet = function (m) { return navigator.onLine === false || /failed to fetch|timed out|\(5\d\d\)/i.test(m || ''); };
+
+  function tray() {
+    if (el && document.body.contains(el)) return el;
+    if (!document.body) return null;
+    if (!document.getElementById('fmsUpCss')) {
+      var st = document.createElement('style'); st.id = 'fmsUpCss';
+      st.textContent = '.fms-up{position:fixed;left:50%;bottom:calc(136px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);z-index:9000;display:flex;align-items:center;gap:10px;min-width:240px;max-width:calc(100vw - 32px);padding:10px 14px;border-radius:14px;background:#0f172a;color:#fff;font:600 13.5px/1.3 Inter,system-ui,sans-serif;box-shadow:0 12px 32px -10px rgba(15,23,42,.55);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}' +
+        '.fms-up.show{opacity:1;transform:translate(-50%,0)}' +
+        '.fms-up-t{flex:1;min-width:0}.fms-up-t small{display:block;font-weight:500;opacity:.7;font-size:12px}' +
+        '.fms-up-b{height:4px;border-radius:2px;background:rgba(255,255,255,.18);margin-top:6px;overflow:hidden}.fms-up-b i{display:block;height:100%;width:0;background:#34d399;border-radius:2px;transition:width .25s}' +
+        '.fms-up.bad{background:#7f1d1d}.fms-up.bad .fms-up-b{display:none}' +
+        '.fms-up button{pointer-events:auto;flex:none;min-height:36px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:#7f1d1d;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}' +
+        '.fms-up.done{background:#065f46}.fms-up.done .fms-up-b{display:none}' +
+        '@media (min-width:900px){.fms-up{left:auto;right:24px;bottom:96px;transform:translateY(16px)}.fms-up.show{transform:none}}' +
+        '@media (prefers-reduced-motion:reduce){.fms-up,.fms-up-b i{transition:none}}';
+      document.head.appendChild(st);
+    }
+    el = document.createElement('div'); el.className = 'fms-up'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+    return el;
+  }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function noun(list) { var img = list.every(function (j) { return /^image\//.test(j.type); }); return img ? 'photo' : 'file'; }
+  function draw() {
+    var t = tray(); if (!t) return;
+    var list = Object.keys(jobs).map(function (k) { return jobs[k]; }), failed = Object.keys(bad);
+    clearTimeout(hideT);
+    if (list.length) {
+      /* a small file is gone in a moment: the tray only comes up when sending takes longer than that */
+      if (!t.classList.contains('show') && list.every(function (j) { return Date.now() - j.t0 < 400; })) { clearTimeout(showT); showT = setTimeout(draw, 420); return; }
+      var tot = 0, sent = 0; list.forEach(function (j) { tot += j.size; sent += j.sent; });
+      var pct = tot ? Math.min(99, Math.floor(sent / tot * 100)) : 0;
+      t.className = 'fms-up show';
+      t.innerHTML = '<div class="fms-up-t">Sending ' + plural(list.length, noun(list)) + ' · ' + pct + '%<small>' + mb(sent) + ' of ' + mb(tot) + '. Keep the app open.</small><div class="fms-up-b"><i style="width:' + pct + '%"></i></div></div>';
+      return;
+    }
+    if (failed.length) {
+      var net = failed.some(function (k) { return isNet(bad[k]); });
+      t.className = 'fms-up show bad';
+      t.innerHTML = '<div class="fms-up-t">' + plural(failed.length, 'file') + ' not sent<small>' + (net ? 'Kept here. It is sent by itself when the signal is back.' : 'The server did not take it. Tap to try again.') + '</small></div>' + (retryFn ? '<button type="button">Try again</button>' : '');
+      var b = t.querySelector('button'); if (b) b.onclick = function () { bad = {}; t.className = 'fms-up'; try { retryFn(); } catch (e) {} };
+      return;
+    }
+    if (t.classList.contains('show') && !t.classList.contains('bad')) {
+      t.className = 'fms-up show done'; t.innerHTML = '<div class="fms-up-t">Sent</div>';
+      hideT = setTimeout(function () { t.className = 'fms-up'; }, 1600);
+    } else t.className = 'fms-up';
+  }
+  function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+
+  function viaXhr(url, headers, blob, job) {
+    return new Promise(function (res) {
+      /* no fixed time limit, because a big photo on a weak signal can take minutes: it only stops after a minute in
+         which nothing at all was sent */
+      var x = new XMLHttpRequest(), idle = null, stalled = false;
+      var alive = function () { clearTimeout(idle); idle = setTimeout(function () { stalled = true; x.abort(); }, 60000); };
+      x.open('POST', url, true);
+      Object.keys(headers).forEach(function (h) { x.setRequestHeader(h, headers[h]); });
+      x.upload.onprogress = function (e) { alive(); if (e.lengthComputable) { job.sent = e.loaded; job.size = e.total || job.size; draw(); } };
+      x.onload = function () {
+        clearTimeout(idle);
+        if (x.status >= 200 && x.status < 300) return res({ error: null });
+        var msg = 'Upload failed (' + x.status + ')';
+        try { var j = JSON.parse(x.responseText); msg = j.message || j.error ? (j.message || j.error) + (x.status >= 500 ? ' (' + x.status + ')' : '') : msg; } catch (e) {}
+        res({ error: { message: msg, status: x.status } });
+      };
+      x.onerror = function () { clearTimeout(idle); res({ error: { message: 'Failed to fetch' } }); };
+      x.onabort = function () { clearTimeout(idle); res({ error: { message: stalled ? 'Timed out' : 'Failed to fetch' } }); };
+      alive(); x.send(blob);
+    });
+  }
+
+  window.FmsUpload = {
+    put: function (sb, cfg, path, blob) {
+      var id = ++seq, job = jobs[id] = { size: blob.size || 1, sent: 0, type: blob.type || '', t0: Date.now() };
+      draw();
+      var go = (typeof XMLHttpRequest !== 'undefined' && cfg && cfg.url && cfg.key && sb && sb.auth) ? sb.auth.getSession().then(function (r) {
+        var tok = r && r.data && r.data.session ? r.data.session.access_token : '';
+        if (!tok) return sb.storage.from('company-files').upload(path, blob, { contentType: blob.type, upsert: true });
+        var url = cfg.url.replace(/\/$/, '') + '/storage/v1/object/company-files/' + path.split('/').map(encodeURIComponent).join('/');
+        return viaXhr(url, { Authorization: 'Bearer ' + tok, apikey: cfg.key, 'x-upsert': 'true', 'Content-Type': blob.type || 'application/octet-stream', 'cache-control': 'max-age=3600' }, blob, job).then(function (r) {
+          /* the server refused it this way: let supabase-js try before calling it failed (no percentage then) */
+          return r.error && !isNet(r.error.message) && !/exists/i.test(r.error.message) ? sb.storage.from('company-files').upload(path, blob, { contentType: blob.type, upsert: true }) : r;
+        });
+      }) : sb.storage.from('company-files').upload(path, blob, { contentType: blob.type, upsert: true });
+      return go.then(function (r) {
+        delete jobs[id];
+        if (r && r.error && !/exists/i.test(r.error.message || '')) bad[path] = r.error.message || 'Upload failed';
+        else delete bad[path];
+        draw(); return r;
+      }, function (e) { delete jobs[id]; bad[path] = String(e && e.message || e); draw(); throw e; });
+    },
+    onRetry: function (fn) { retryFn = fn; },
+    /* the save step ran again and everything went through */
+    clear: function () { if (Object.keys(bad).length) { bad = {}; draw(); } }
+  };
+})();
+
 /* ---- pages/activity.js ---- */
 /* ===================================================================
    Page: Activity log (#page=activity)   Owner: builder 5
@@ -14291,7 +14460,7 @@ function bkOpenBooking(code, prefill) {
       UI.dateTimeField({ key: 'start', label: 'Rental start', value: v.start, required: true, style: 'grid-column:span 2', disabled: ro }) +
       UI.dateTimeField({ key: 'end', label: 'Rental end', value: v.end, required: true, style: 'grid-column:span 2', chips: false, disabled: ro }) +
       (ro ? '' : '<div class="full bkx-lens" role="group" aria-label="Rental length"><span class="b2">Length</span>' + BK_LENS.map(function (l) { return '<button type="button" class="ui-fchip" data-bkx-len="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '<span class="bkx-durtx" id="bkx-durtx"></span></div>') +
-      '<div class="full" id="bkx-carpick"></div><div class="full" id="bkx-carnote" hidden></div>' +
+      '<div class="full" id="bkx-carpick"></div>' + (isNew ? '<div class="full bkx-free" id="bkx-free" hidden></div>' : '') + '<div class="full" id="bkx-carnote" hidden></div>' +
       '<div class="full" id="bkx-alerts"></div></div>', { id: 'bkx-s-car',
         /* Arnob 21 Dec 2026: the booking form link is copied from the top card, not only from Links further down */
         act: x && x.status !== 'Cancelled' ? UI.btn('Copy booking form link', { kind: 'o', size: 'sm', icon: 'copy', attrs: { 'data-bs': 'copy' } }) : '' });
@@ -14431,6 +14600,27 @@ function bkOpenBooking(code, prefill) {
   });
   BK_DR = dr;
   if (onPage) CUR.ctx.setParams(isNew ? { action: 'add' } : { booking: x.code, action: '' });
+  /* new booking: the cars that are free for the chosen dates, as one row of buttons under the car box, so staff see
+     what they can rent without opening the list. Cars inside the gap between rentals come after the free ones, marked Check, and
+     cars whose road tax or insurance runs out before the return come last, marked Papers. */
+  var freeKey = '';
+  function drawFree(r, f) {
+    var box = dr.body && dr.body.querySelector('#bkx-free'); if (!box || ro) return;
+    var ok = r.s && r.e && r.e > r.s, k = ok ? +r.s + '|' + +r.e + '|' + (f.car || '') : '';
+    if (k === freeKey) return; freeKey = k;
+    if (!ok) { box.hidden = true; box.innerHTML = ''; return; }
+    var list = d.cars.filter(function (c) { return c.fleet === 'Active'; }).map(function (c) { return { c: c, b: busy(c, r.s, r.e), pp: carPaperIssues(c, r.s, r.e) }; })
+      .filter(function (z) { return z.b.free; })
+      .sort(function (p, q) { var w = function (z) { return (z.pp.length ? 2 : 0) + (z.b.soon ? 1 : 0); }; return w(p) - w(q) || p.c.serial - q.c.serial; });
+    var max = 12, more = list.length - max;
+    box.hidden = false;
+    box.innerHTML = '<div class="bkx-free-h">' + i('car') + (list.length ? '<b>' + plural(list.length, 'car') + ' free</b> for these dates. Click one to pick it.' : '<b>No car is free</b> for these dates. Try other dates.') + '</div>' +
+      (list.length ? '<div class="bkx-free-l">' + list.slice(0, max).map(function (z) {
+        return '<button type="button" class="bkx-free-c' + (z.c.id === f.car ? ' on' : '') + (z.pp.length ? ' papers' : z.b.soon ? ' soon' : '') + '" data-free="' + esc(z.c.id) + '" title="' + esc(z.pp.map(function (y) { return y.text; }).concat(z.b.soon || []).join('. ') || 'Free') + '"><b class="ui-plate">' + esc(z.c.plate) + '</b><small>' + esc(carName(z.c)) + '</small>' + (z.pp.length ? '<em>Papers</em>' : z.b.soon ? '<em>Check</em>' : '') + '</button>';
+      }).join('') + (more > 0 ? '<button type="button" class="bkx-free-c more" data-free-more>+' + more + ' more</button>' : '') + '</div>' : '');
+    box.querySelectorAll('[data-free]').forEach(function (bt) { bt.onclick = function () { if (carCtl) carCtl.set(bt.getAttribute('data-free')); }; });
+    var mo = box.querySelector('[data-free-more]'); if (mo) mo.onclick = function () { var t = dr.body.querySelector('#bkx-carpick button, #bkx-carpick [tabindex]'); if (t) t.click(); };
+  }
   /* the booking's history: rows from the cloud (who, when, field before and after) and its older log lines */
   function mountHist() {
     var el = dr.body && dr.body.querySelector('#bkx-hist'); if (!el || !x || !window.BkHist) return;
@@ -14599,6 +14789,7 @@ function bkOpenBooking(code, prefill) {
       else if (!ro && outNow && f.car !== x.car.id) al.push('<div class="bkx-ok">' + i('circle-check') + esc((carById(f.car) || {}).plate || 'The new car') + ' is free from now until the return. Saving swaps ' + esc(x.car.plate) + ' for it for the rest of the rental.</div>');
       else if (!ro) al.push('<div class="bkx-ok">' + i('circle-check') + 'The car is free for these dates.</div>');
     } else if (r.s && r.e && carCtl) { var k3 = '|' + +r.s + '|' + +r.e; if (avail.key !== k3) { avail.key = k3; carCtl.setDates(r.s, r.e, x ? x.code : undefined); } } }
+    drawFree(r, f);
     /* road tax and insurance must cover the rental */
     var stA = f.status || (x ? x.status : 'Pending'), live = stA !== 'Completed' && stA !== 'Cancelled';
     var pp = live && f.car && r.s && r.e && r.e > r.s ? carPaperIssues(f.car, r.s, r.e) : [];
@@ -15061,11 +15252,15 @@ PAGES['bookings'] = {
     function exportOff() { return st.f.status === 'Pending' || st.f.status === 'Cancelled'; }
     function drawActs() {
       var nf = exportOff();
-      acts.innerHTML = (can2('bookings.create') ? UI.btn('New Booking', { icon: 'plus', attrs: { 'data-act': 'new' } }) : '') +
+      var dense = bkDense();
+      root.classList.toggle('bkx-dense', dense);
+      acts.innerHTML = '<span class="bkx-wide">' + UI.iconBtn(dense ? 'list-details' : 'list', dense ? 'Roomy rows: bigger rows with car photos' : 'Compact rows: more bookings on the screen', { cls: 'bkx-dens' + (dense ? ' on' : ''), attrs: { 'data-act': 'dense', 'aria-pressed': dense ? 'true' : 'false' } }) + '</span>' + (can2('bookings.create') ? UI.btn('New Booking', { icon: 'plus', attrs: { 'data-act': 'new' } }) : '') +
         (can2('reports.export_excel') ? '<span class="bkx-wide">' + UI.btn('Export to Excel', { kind: 'o', icon: 'file-spreadsheet', disabled: nf, title: nf ? 'Pending and cancelled bookings are not income, so they are not in the Excel file. Pick another status.' : 'Download the bookings as an Excel file', attrs: { 'data-act': 'export' } }) + '</span>' +
           '<span class="bkx-narrow">' + UI.iconBtn('dots-vertical', 'More', { attrs: { 'data-act': 'more' } }) + '</span>' : '');
     }
 
+    /* Compact rows (one tap, remembered on this computer): smaller rows without car photos, so more bookings fit */
+    function bkDense() { try { return localStorage.getItem('fms.bkDense') === '1'; } catch (e3) { return false; } }
     var stChip = function (x, kind) {
       var html = kind === 'pay' ? UI.status('payment', x.pay || 'None', null, { sm: true }) : UI.status('booking', x.status, null, { sm: true });
       return can2('bookings.change_status') ? '<button type="button" class="bkx-stb" data-bk="' + kind + '" title="Change the ' + (kind === 'pay' ? 'payment' : 'booking') + ' status">' + html + '</button>' : html;
@@ -15179,6 +15374,7 @@ PAGES['bookings'] = {
       else if (a === 'edit' && sel.length === 1) bkOpenBooking(sel[0]);
       else if (a === 'delete' && sel.length) bkDelete(sel, function (gone) { gone.forEach(function (c) { delete st.sel[c]; }); t.refresh(); });
       else if (a === 'export') doExport(el);
+      else if (a === 'dense') { try { localStorage.setItem('fms.bkDense', bkDense() ? '0' : '1'); } catch (e3) {} drawActs(); }
       else if (a === 'more') UI.menu(el, [{ label: 'Export to Excel', icon: 'file-spreadsheet', disabled: exportOff(), hint: exportOff() ? 'Not for Pending or Cancelled' : '', onClick: function () { doExport(el); } }], { width: 240 });
     });
     var pr = ctx.params;
@@ -17554,7 +17750,7 @@ function depSend(z) {
     body: function () { var ok = invPhoneOk(st.phone); return '<p class="ui-ctext">This opens WhatsApp with your message and a link to the statement PDF. You press send there.</p>' + UI.input({ key: 'phone', label: 'Customer phone', value: st.phone, help: ok ? 'WhatsApp number: ' + invWaNumber(st.phone) : '', error: ok ? '' : 'This does not look like a phone number.' }) + UI.textarea({ key: 'msg', label: 'Message', rows: 3, value: st.msg, help: '{url} is replaced with the link to the statement (it works for 14 days).' }) + (z.statementSent ? '<p class="b2">Last sent ' + esc(invDT(z.statementSent.at)) + ' by ' + esc(z.statementSent.by) + '.</p>' : ''); },
     buttons: [{ label: 'Close', kind: 'g' }, { label: 'Open WhatsApp', icon: 'brand-whatsapp', onClick: function (d) {
       var f = UI.form(d.body); st.phone = f.phone; st.msg = f.msg;
-      if (!invPhoneOk(st.phone)) { UI.toast('Check the phone number first', { tone: 'warn' }); d.refresh(); return false; }
+      if (!invPhoneOk(st.phone)) { d.refresh(); return UI.fieldErr(d.body, 'phone', 'Check the phone number first'); }
       var text = st.msg.replace('{url}', invLink('DEP-' + x.code));
       try { window.open('https://wa.me/' + invWaNumber(st.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) { /* blocked by the viewer */ }
       DB.update('deposits', z, { statementSent: { at: NOW(), by: me().name, to: invWaNumber(st.phone) } }, { action: 'Sent', where: 'Deposit refund', text: me().name + ' sent the deposit statement DEP-' + x.code + ' on WhatsApp to ' + invWaNumber(st.phone) });
@@ -17614,16 +17810,16 @@ function depRecordRefund(z, after) {
   var save = function (d) {
     keep(d.body);
     var due = dueNow(), amt = depR2(String(st.amount).replace(/,/g, '')), bank = st.method === 'Bank transfer';
-    if (typed && !(basis() > 0)) { UI.toast('Type the deposit the customer gave', { tone: 'warn' }); return false; }
-    if (amt < 0 || amt > due + .005) { UI.toast('The amount must be between RM 0.00 and ' + UI.fmt.money(due), { tone: 'warn' }); return false; }
+    if (typed && !(basis() > 0)) return UI.fieldErr(d.body, 'depGiven', 'Type the deposit the customer gave');
+    if (amt < 0 || amt > due + .005) return UI.fieldErr(d.body, 'amount', 'The amount must be between RM 0.00 and ' + UI.fmt.money(due));
     if (st.reading) { UI.toast('Wait for the slip to be read', { tone: 'warn' }); return false; }
-    if (bank && !st.slip) { UI.toast('Add the transfer slip', { tone: 'warn' }); return false; }
-    if (bank && !st.ref.trim()) { UI.toast('Type the reference from the slip', { tone: 'warn' }); return false; }
+    if (bank && !st.slip) return UI.fieldErr(d.body, d.body.querySelector('.dep-slipfirst'), 'Add the transfer slip');
+    if (bank && !st.ref.trim()) return UI.fieldErr(d.body, 'ref', 'Type the reference from the slip');
     st.refUsed = invRefUsed(st.ref, { refundOf: z.booking }); st.slipUsed = st.slip ? invSlipUsed(st.slip.hash, { refundOf: z.booking }) : null;
     if (st.refUsed || st.slipUsed) { d.refresh(); d.setFoot(foot()); return false; }
-    if (st.mm && !st.okMismatch) { UI.toast('Tick that it is the refund for ' + x.code, { tone: 'warn' }); return false; }
-    if (st.method === 'Cash') { var u = userByName(st.by); if (u && amt > cashHeldBy(u.id) + .005) { UI.toast(st.by + ' holds only ' + UI.fmt.money(cashHeldBy(u.id)) + ' in cash. Choose who really handed it back.', { tone: 'warn' }); return false; } }
-    if (!st.at || st.at > new Date(NOW().getTime() + 6e4)) { UI.toast('The date cannot be in the future', { tone: 'warn' }); return false; }
+    if (st.mm && !st.okMismatch) return UI.fieldErr(d.body, 'okMismatch', 'Tick that it is the refund for ' + x.code);
+    if (st.method === 'Cash') { var u = userByName(st.by); if (u && amt > cashHeldBy(u.id) + .005) return UI.fieldErr(d.body, 'by', st.by + ' holds only ' + UI.fmt.money(cashHeldBy(u.id)) + ' in cash. Choose who really handed it back.'); }
+    if (!st.at || st.at > new Date(NOW().getTime() + 6e4)) return UI.fieldErr(d.body, 'at', st.at ? 'The date cannot be in the future' : 'Pick when the money went back');
     var ded = z.deductions.slice();
     if (amt < due - .005) ded.push({ kind: st.keptKind, amount: depR2(due - amt), note: st.keptNote });
     var refund = { method: st.method, amount: amt, by: st.method === 'Cash' ? st.by : me().name, recordedBy: me().name, at: st.at, ref: st.ref.trim(), slip: st.slip ? { name: st.slip.name, size: st.slip.size, type: st.slip.type, dataUrl: st.slip.dataUrl, hash: st.slip.hash } : null, toBank: st.toBank, toAcct: st.toAcct, toName: st.toName, slipStatus: st.slipStatus };
@@ -17742,7 +17938,8 @@ function depOpen(code) {
     if ((b = t.closest('[data-rm-ded]'))) { keep(dr.body); draft.deductions.splice(+b.getAttribute('data-rm-ded'), 1); redraw(); return; }
     if (t.closest('[data-save]')) {
       keep(dr.body);
-      if (draft.deductions.some(function (k) { return !(Number(String(k.amount).replace(/,/g, '')) > 0); })) { UI.toast('Type the amount of each deduction', { tone: 'warn' }); return; }
+      var badK = -1; draft.deductions.forEach(function (k, n) { if (badK < 0 && !(Number(String(k.amount).replace(/,/g, '')) > 0)) badK = n; });
+      if (badK >= 0) { UI.fieldErr(dr.body, dr.body.querySelector('[data-ded="' + badK + '"] input[data-key="amount"]'), 'Type the amount of this deduction'); return; }
       var clean = draft.deductions.map(function (k) { return { kind: k.kind, amount: depR2(String(k.amount).replace(/,/g, '')), note: (k.note || '').trim() }; });
       /* the "Used for a payment" lines are the system's: they stay exactly as they are */
       DB.update('deposits', z, { deductions: clean.concat(z.deductions.filter(depIsUsed)), message: draft.message, saved: true }, { action: 'Changed', where: 'Deposit refund', text: me().name + ' saved the deductions on the deposit of ' + code + ': ' + (clean.length ? clean.map(function (k) { return k.kind + ' ' + UI.fmt.money(k.amount); }).join(', ') : 'nothing kept') });
@@ -19254,8 +19451,8 @@ function invSend(no, opts) {
     /* there is no public link to the PDF yet: the PDF is saved here and attached in WhatsApp or the email */
     var text = (st.msg || msg).replace(/:?\s*\{url\}/, '.').replace(/\.\.$/, '.');
     if (st.ch === 'download') { invDocPdf(invModel(x.no)); invLogSent(x, 'Download', ''); return; }
-    if (st.ch === 'email') { if (!/^\S+@\S+\.\S+$/.test(st.email || '')) { UI.toast('Type the customer email', { tone: 'warn' }); return false; } invLogSent(x, 'Email', st.email); UI.toast('Email with ' + x.no + '.pdf sent to ' + st.email + ' (sample: no real email leaves this page)'); return; }
-    if (!invPhoneOk(st.phone)) { UI.toast('Check the phone number first', { tone: 'warn' }); return false; }
+    if (st.ch === 'email') { if (!/^\S+@\S+\.\S+$/.test(st.email || '')) return UI.fieldErr(d.body, 'email', 'Type the customer email, like name@example.com'); invLogSent(x, 'Email', st.email); UI.toast('Email with ' + x.no + '.pdf sent to ' + st.email + ' (sample: no real email leaves this page)'); return; }
+    if (!invPhoneOk(st.phone)) return UI.fieldErr(d.body, 'phone', 'Check the phone number first');
     if (st.ch === 'open') { invDocPdf(invModel(x.no)); text += '\n\n(The PDF is attached.)'; try { window.open('https://wa.me/' + invWaNumber(st.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) { /* blocked by the viewer */ } invLogSent(x, 'Open in WhatsApp', invWaNumber(st.phone)); UI.toast('The PDF is saved and WhatsApp is open with the message. Attach the PDF and press send there.'); return; }
     invLogSent(x, 'WhatsApp', invWaNumber(st.phone)); UI.toast(x.no + ' sent on WhatsApp to ' + invWaNumber(st.phone) + ' from the business number (sample)');
   };
@@ -19979,7 +20176,7 @@ function invAddSlip(p) {
   };
   var foot = function () { return [{ label: 'Cancel', kind: 'g' }, { label: 'Add slip', icon: 'paperclip', disabled: !!st.used, onClick: function (d) {
     var f = UI.form(d.body); st.note = f.note || '';
-    if (!st.file) { UI.toast('Choose the slip first', { tone: 'warn' }); return false; }
+    if (!st.file) return UI.fieldErr(d.body, d.body.querySelector('[data-dz]'), 'Choose the slip first');
     st.used = invSlipUsed(st.file.hash, { exceptPayment: null }); if (st.used) { d.refresh(); d.setFoot(foot()); return false; }
     var s = Object.assign(invFileSlip(st.file), { at: NOW(), by: me().name, note: st.note });
     DB.update('payments', p, { slips: (p.slips || []).concat([s]) }, { where: 'Payment', text: me().name + ' added a payment slip to the payment of ' + UI.fmt.money(p.amount) + ' on ' + p.booking });
@@ -21372,7 +21569,7 @@ function mtVendorDrawer(id, onAdded) {
   var dr = UI.drawer({ title: v ? v.name : 'Add a workshop', subtitle: v ? v.kind : 'A place that services or repairs your cars', width: 560, body: body,
     dirty: function () { return JSON.stringify(f) !== start; },
     foot: (v && ok ? [{ label: 'Delete', kind: 'err', icon: 'trash', close: false, onClick: function (dw) { UI.confirm({ title: 'Delete ' + v.name + '?', text: js.length ? 'Its ' + plural(js.length, 'job') + ' stay in the log with no workshop.' : 'This cannot be undone.', ok: 'Delete', danger: true }).then(function (y) { if (y) { js.forEach(function (j) { j.vendor = ''; }); DB.remove('vendors', v); dw.close(true); UI.toast('Workshop deleted'); } }); return false; } }, { spacer: true }] : []).concat([{ label: 'Cancel', kind: 'g' }, ok ? { label: v ? 'Save changes' : 'Add workshop', icon: 'check', onClick: function () {
-      if (!f.name.trim()) { UI.toast('Type the workshop name', { tone: 'warn' }); return false; }
+      if (!f.name.trim()) return UI.fieldErr(dr.body, 'name', 'Type the workshop name');
       if (v) { DB.update('vendors', v, f); UI.toast('Workshop saved'); }
       else { var nv = DB.add('vendors', Object.assign({}, f)); UI.toast('Workshop added'); if (onAdded) onAdded(nv); }
     } } : null]).filter(Boolean) });
@@ -21514,9 +21711,9 @@ function mtJobForm(o) {
     else if (a === 'vendor') mtVendorDrawer(null, function (nv) { f.vendor = nv.id; paint(); });
   });
   function save() {
-    if (!f.car) { UI.toast('Pick the car', { tone: 'warn' }); return false; }
-    if (!f.type) { UI.toast('Pick what was done', { tone: 'warn' }); return false; }
-    if (!f.date) { UI.toast('Pick the date', { tone: 'warn' }); return false; }
+    if (!f.car) return UI.fieldErr(box, 'car', 'Pick the car');
+    if (!f.type) return UI.fieldErr(box, box.querySelector('.mt-chips'), 'Pick what was done');
+    if (!f.date) return UI.fieldErr(box, 'date', 'Pick the date');
     if (f.when === 'in' && f.block && clashes().length && !f.force) { UI.toast(can('maintenance.manage_downtime') ? 'Some rentals clash with this workshop time. Move them first, or press "Put the car in the workshop anyway".' : 'Some rentals clash with this workshop time. Move them to another car first.', { tone: 'warn', ms: 6000 }); return false; }
     var c = carById(f.car), date = mtDate(f.date), status = f.when === 'done' ? 'Done' : f.when === 'plan' ? 'Planned' : 'In the workshop';
     var lines = f.lines.filter(function (l) { return l.what || l.price; }).map(function (l) { return { what: l.what || l.type, type: l.type, qty: Number(l.qty) || 1, price: Number(l.price) || 0, partNo: l.partNo || '' }; });
@@ -21680,8 +21877,8 @@ function mtOdometerDialog(carId) {
   var c = carById(carId), f = { km: null, at: mtIso(mtToday()) };
   UI.dialog({ title: 'Update odometer', text: c.plate + ' · ' + carName(c), width: 'sm', body: UI.input({ key: 'km', label: 'Km on the odometer now', type: 'number', min: 0, required: true, placeholder: String(c.odo + 120) }) + UI.dateField({ key: 'at', label: 'Read on', value: f.at, max: f.at }) + '<p class="b2">Last reading: ' + mtKm(c.odo) + ' on ' + UI.fmt.date(c.odoAt) + '</p>',
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Save', icon: 'check', onClick: function (dl) {
-      var v = UI.form(dl.body); if (!v.km || v.km <= 0) { UI.toast('Type the km on the odometer', { tone: 'warn' }); return false; }
-      if (v.km < c.odo) { UI.toast('That is less than the last reading (' + mtKm(c.odo) + '). Check the number.', { tone: 'warn' }); return false; }
+      var v = UI.form(dl.body); if (!v.km || v.km <= 0) return UI.fieldErr(dl.body, 'km', 'Type the km on the odometer');
+      if (v.km < c.odo) return UI.fieldErr(dl.body, 'km', 'That is less than the last reading (' + mtKm(c.odo) + '). Check the number.');
       var at = mtDate(v.at) || mtToday();
       DB.update('cars', c, { odo: v.km, odoAt: at }, { text: DB.actor() + ' updated the odometer of ' + c.plate + ' to ' + mtKm(v.km), where: 'Car' });
       D().odometer.push({ car: c.id, km: v.km, at: at, by: DB.actor(), source: 'manual' }); UI.toast('Odometer saved: ' + mtKm(v.km));
@@ -21711,18 +21908,18 @@ function mtRemindersDialog(carId) {
     if (a === 'edit') { editing = r.id; dl.refresh(); }
     else if (a === 'cancel') { editing = null; dl.refresh(); }
     else if (a === 'save') {
-      var v = UI.form(dl.body.querySelector('.mt-rem.on')); if (!v.ekm && !v.edays) { UI.toast('Type the km or the days', { tone: 'warn' }); return; }
+      var v = UI.form(dl.body.querySelector('.mt-rem.on')); if (!v.ekm && !v.edays) { UI.fieldErr(dl.body.querySelector('.mt-rem.on'), 'ekm', 'Type the km or the days'); return; }
       var L0 = mtRemLast(r), ch = { km: v.ekm || 0, days: v.edays || 0 }, nAt = v.elat ? mtDate(v.elat) : null;
-      if (v.elkm && c.odo && v.elkm > c.odo) { UI.toast('The last service km is more than the car shows now (' + mtKm(c.odo) + ')', { tone: 'warn' }); return; }
+      if (v.elkm && c.odo && v.elkm > c.odo) { UI.fieldErr(dl.body.querySelector('.mt-rem.on'), 'elkm', 'The last service km is more than the car shows now (' + mtKm(c.odo) + ')'); return; }
       if ((v.elkm || null) !== (L0.km == null ? null : L0.km)) ch.lastKm = v.elkm || null;
       if ((nAt ? UI.isoDate(nAt) : '') !== (L0.at ? UI.isoDate(L0.at) : '')) ch.lastAt = nAt;
       editing = null; DB.update('reminders', r, ch, { text: DB.actor() + ' changed the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); UI.toast('Reminder saved'); }
     else if (a === 'delete') UI.confirm({ title: 'Delete the ' + r.service + ' reminder?', ok: 'Delete', danger: true }).then(function (y) { if (y) DB.remove('reminders', r, { text: DB.actor() + ' deleted the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); });
     else if (a === 'add') {
       var v2 = UI.form(dl.body.querySelector('.mt-addrem'));
-      if (!v2.nsvc) { UI.toast('Choose the service', { tone: 'warn' }); return; }
-      if (!v2.nkm && !v2.ndays) { UI.toast('Type every how many km or days', { tone: 'warn' }); return; }
-      if (v2.nlkm && c.odo && v2.nlkm > c.odo) { UI.toast('The last service km is more than the car shows now (' + mtKm(c.odo) + ')', { tone: 'warn' }); return; }
+      if (!v2.nsvc) { UI.fieldErr(dl.body.querySelector('.mt-addrem'), 'nsvc', 'Choose the service'); return; }
+      if (!v2.nkm && !v2.ndays) { UI.fieldErr(dl.body.querySelector('.mt-addrem'), 'nkm', 'Type every how many km or days'); return; }
+      if (v2.nlkm && c.odo && v2.nlkm > c.odo) { UI.fieldErr(dl.body.querySelector('.mt-addrem'), 'nlkm', 'The last service km is more than the car shows now (' + mtKm(c.odo) + ')'); return; }
       DB.add('reminders', { id: 'svc:' + carId + ':' + v2.nsvc, car: carId, service: v2.nsvc, km: v2.nkm || 0, days: v2.ndays || 0, lastAt: v2.nlat ? mtDate(v2.nlat) : null, lastKm: v2.nlkm || null, on: true, snoozedUntil: null }, { text: DB.actor() + ' added a reminder for ' + v2.nsvc + ' of ' + c.plate, where: 'Maintenance record' });
       UI.toast('Reminder added');
     }
@@ -21759,9 +21956,9 @@ function mtPaperForm(o) {
   mtBind(box, f, function (k, ev) { if (ev.type === 'change' && k === 'kind') paint(); });
   box.addEventListener('click', function (ev) { if (ev.target.closest('[data-pf="rmfile"]')) { f.file = null; paint(); } });
   function save() {
-    if (!f.car) { UI.toast('Choose the car', { tone: 'warn' }); return false; }
-    if (f.kind === 'Other' && !f.name.trim()) { UI.toast('Type what the paper is', { tone: 'warn' }); return false; }
-    if (f.kind !== 'Car grant' && !f.until) { UI.toast('Pick the date it is valid until', { tone: 'warn' }); return false; }
+    if (!f.car) return UI.fieldErr(box, 'car', 'Choose the car');
+    if (f.kind === 'Other' && !f.name.trim()) return UI.fieldErr(box, 'name', 'Type what the paper is');
+    if (f.kind !== 'Car grant' && !f.until) return UI.fieldErr(box, 'until', 'Pick the date it is valid until');
     var c = carById(f.car), rec = { car: f.car, kind: f.kind, name: f.kind === 'Other' ? f.name : f.kind, until: mtDate(f.until), issued: mtDate(f.issued), provider: f.provider, cost: Number(f.cost) || 0, ref: f.ref, warnDays: Number(f.warnDays) || 30, note: f.note, file: f.file };
     if (edit) DB.update('papers', old, rec, { text: DB.actor() + ' changed ' + f.kind + ' of ' + c.plate, where: 'Maintenance record' });
     else DB.add('papers', rec, { text: DB.actor() + (old ? ' renewed ' : ' added ') + f.kind + ' of ' + c.plate + (rec.until ? ' until ' + UI.fmt.date(rec.until) : ''), where: 'Maintenance record' });
@@ -21782,9 +21979,9 @@ function mtBlockDialog(o) {
   var dl = UI.dialog({ title: 'Block a car for the workshop', width: 'md', body: '<p class="ui-ctext">While a car is blocked it cannot be booked and does not show as free in the Availability Checker or the calendar.</p><div class="mt-form"><div class="mt-carpk full"></div>' +
     UI.choice({ key: 'reason', label: 'Why?', value: 'Service', options: LISTS.downtimeReasons, full: true }) + UI.dateField({ key: 'from', label: 'Goes in', required: true, value: f.from }) + UI.dateField({ key: 'to', label: 'Expected back (optional)', value: '', min: f.from }) + UI.textarea({ key: 'note', label: 'Note', rows: 2 }) + '</div><div class="mt-clashbox mt8"></div>',
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Block the car', icon: 'lock', onClick: function () {
-      if (!f.car) { UI.toast('Choose the car', { tone: 'warn' }); return false; }
-      if (!f.from) { UI.toast('Pick when it goes in', { tone: 'warn' }); return false; }
-      if (f.to && f.to < f.from) { UI.toast('Expected back must be after it goes in', { tone: 'warn' }); return false; }
+      if (!f.car) return UI.fieldErr(dl.body, 'car', 'Choose the car');
+      if (!f.from) return UI.fieldErr(dl.body, 'from', 'Pick when it goes in');
+      if (f.to && f.to < f.from) return UI.fieldErr(dl.body, 'to', 'Expected back must be after it goes in');
       var cl = clashes();
       if (cl.length && !f.force) { UI.toast('Some rentals clash with these dates. Move them first, or press "Put the car in the workshop anyway".', { tone: 'warn', ms: 6000 }); return false; }
       var c = carById(f.car);
@@ -21978,7 +22175,15 @@ function qtForm(id, o) {
     },
     foot: [{ label: 'Cancel', kind: 'g' }, { label: old ? 'Save' : 'Make the quotation', icon: 'file-text', onClick: function (x) {
       tried = true; var p = probs();
-      if (p.length) { UI.toast('Still needed: ' + p.join(', ') + '.', { tone: 'warn' }); return false; }
+      if (p.length) {
+        /* every missing field gets its own message; the first one is shown last, so the page ends up there */
+        UI.clearFieldErrs(x.body);
+        if (p.indexOf('daily rate') >= 0) UI.fieldErr(x.body, 'daily', 'Type the daily rate');
+        if (p.indexOf('vehicle') >= 0) UI.fieldErr(x.body, 'vehicle', 'Pick a car or type the vehicle');
+        if (p.indexOf('dates') >= 0) UI.fieldErr(x.body, 'end', 'The return must be after the pick-up');
+        if (p.indexOf('customer name') >= 0) UI.fieldErr(x.body, 'name', 'Type the customer’s name');
+        return false;
+      }
       st.extras = st.extras.filter(function (e) { return String(e.text || '').trim() && +e.qty > 0 && e.rate !== ''; });
       ['name', 'company', 'phone', 'vehicle', 'notes'].forEach(function (k) { st[k] = String(st[k] || '').trim(); });
       var q;
@@ -22020,7 +22225,7 @@ function qtSetUp() {
       UI.alert('Logo, company name, address and bank account come from Settings > Company details.', 'info') + '</div>',
     foot: [{ label: 'Cancel', kind: 'g' }, { label: 'Save', icon: 'check', onClick: function (x) {
       var f = UI.form(x.body), pre = String(f.pre || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (!pre) { UI.toast('Type what the numbers start with.', { tone: 'warn' }); return false; }
+      if (!pre) return UI.fieldErr(x.body, 'pre', 'Type what the numbers start with.');
       co.quotePrefix = pre; co.quoteNotes = String(f.notes || '').trim(); DB.log('Changed', 'Settings', 'quotes', DB.actor() + ' changed the quotation set-up'); UI.toast('Saved.'); if (CUR && CUR.ctx) render();
     } }] });
 }
@@ -24856,7 +25061,7 @@ function smsAdd(prefill, onClosed) {
   var v = Object.assign({ authority: 'PDRM', fee: smsFee() }, prefill || {}), err = {};
   var dl = UI.dialog({ title: 'Add a summons', width: 'lg', onClose: function () { if (onClosed) onClosed(); }, body: function (el) { el.innerHTML = '<p class="b2 sms-lead">We look for the booking that had the car at that time and tie it for you.</p>' + smsFormHtml(v, { err: err }); smsMountCar(el, v); }, buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Add summons', icon: 'plus', onClick: function (dlg) {
     v = smsReadForm(dlg.body); err = smsCheckForm(v, true);
-    if (Object.keys(err).length) { dlg.refresh(); UI.toast('Check the fields marked in red.', { tone: 'warn' }); return false; }
+    if (Object.keys(err).length) { dlg.refresh(); return UI.toFirstErr(dlg.body); }
     var s = Object.assign(v, { id: 'sum-' + Date.now().toString(36), car: null, asked: 0, booking: null, candidates: [], chosenByHand: false, fromPicture: false, reviewed: true, picture: null, check: [], status: '', paidOn: null, receipt: null, reason: '', addedAt: NOW(), addedBy: DB.actor(), chargedAt: null, payment: null });
     Object.assign(s, smsMatchPatch(s, true)); s.status = smsRestatus(s);
     DB.add('summons', s, { first: true, text: DB.actor() + ' added summons ' + smsTitle(s) + ' (' + s.plate + ')' });
@@ -24872,7 +25077,7 @@ function smsCharge(s, after) {
   UI.dialog({ title: s.status === 'Charged' ? 'Change the amount' : 'Charge the customer', width: 'md',
     body: '<div class="col gap12"><p class="b2" style="margin:0">Choose how much to ask ' + esc(x.cust.name) + ' for. It starts as the fine plus your admin fee, and you can change it. Then WhatsApp opens with the message ready.</p>' + UI.input({ key: 'amt', label: 'Amount to ask for (RM)', type: 'number', min: 0, step: '0.01', prefix: 'RM', value: start.toFixed(2), help: 'Fine ' + UI.fmt.money(s.fine) + ' + admin fee ' + UI.fmt.money(s.fee || 0) }) + '</div>',
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Charge and open WhatsApp', icon: 'brand-whatsapp', onClick: function (dlg) {
-      var a = Math.round((+UI.form(dlg.body).amt || 0) * 100) / 100; if (!(a > 0)) { UI.toast('Type the amount to ask for.', { tone: 'warn' }); return false; }
+      var a = Math.round((+UI.form(dlg.body).amt || 0) * 100) / 100; if (!(a > 0)) return UI.fieldErr(dlg.body, 'amt', 'Type the amount to ask for.');
       var was = s.status;
       DB.update('summons', s, { asked: a, status: 'Charged', chargedAt: s.chargedAt && was === 'Charged' ? s.chargedAt : NOW() }, { action: was === 'Charged' ? 'Changed' : 'Charged', text: DB.actor() + (was === 'Charged' ? ' changed the amount asked for summons ' : ' charged ') + (was === 'Charged' ? smsTitle(s) + ' to ' + UI.fmt.money(a) : x.cust.name + ' ' + UI.fmt.money(a) + ' for summons ' + smsTitle(s)) });
       smsSend(s, true);
@@ -24895,7 +25100,7 @@ function smsPaid(s, after) {
       UI.dropzone(el.querySelector('.sms-slip'), { accept: 'image/*,.pdf', label: slip ? slip.name : 'Add the slip (optional)', hint: slip ? 'Added. Drop another to change it.' : 'A picture or PDF of the transfer slip.', icon: slip ? 'circle-check' : 'receipt', onFiles: function (fs) { UI.readImage(fs[0], { max: 1400 }).then(function (r) { slip = { name: r.name, size: r.size, dataUrl: r.dataUrl, at: NOW() }; var f = UI.form(el); dl.refresh(); el.querySelector('[data-key="amt"]').value = f.amt; el.querySelector('[data-key="ref"]').value = f.ref || ''; if (f.when) UI.setDateField(el.querySelector('[data-key="when"]'), UI.parseDate(f.when), true); }); } }); },
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Record payment', icon: 'check', onClick: function (dlg) {
       var f = UI.form(dlg.body), a = Math.round((+f.amt || 0) * 100) / 100, when = f.when ? UI.parseDate(f.when) : NOW();
-      if (!(a > 0)) { UI.toast('Type the amount received.', { tone: 'warn' }); return false; }
+      if (!(a > 0)) return UI.fieldErr(dlg.body, 'amt', 'Type the amount received.');
       var d = D(), no = smsNextReceipt(d), pid = 'pay-' + Date.now().toString(36);
       var p = DB.add('payments', { id: pid, booking: x.code, kind: 'Other payment', amount: a, method: f.method || 'Cash', at: when, by: DB.actor(), depositedTo: f.method === 'Card' ? 'Stripe' : f.method === 'Online Transfer' ? 'Bank' : 'Cash to ' + DB.actor(), heldBy: f.method === 'Cash' ? DB.actor() : null, afterCharge: null, ref: f.ref || '', note: 'Summons ' + smsTitle(s), receipt: no, void: null, banked: null, slips: slip ? [slip] : [], summons: s.id }, { text: DB.actor() + ' recorded ' + UI.fmt.money(a) + ' for summons ' + smsTitle(s) + ' on ' + x.code });
       DB.add('receipts', { no: no, id: no, payment: p.id, booking: x.code, issued: NOW(), amount: a, kind: 'Other payment', method: p.method, status: 'Issued', voidReason: '', sent: [] }, { text: DB.actor() + ' issued receipt ' + no });
@@ -24988,7 +25193,7 @@ function smsDrawer(id, onClosed) {
   function saveDetails(extra) {
     var v = smsReadForm(dr.body.querySelector('.sms-details'));
     if (s.status === 'Paid') { DB.update('summons', s, { note: v.note }); UI.toast('Note saved'); return true; }
-    ferr = smsCheckForm(v, s.id); if (Object.keys(ferr).length) { dr.refresh(); UI.toast('Check the fields marked in red.', { tone: 'warn' }); return false; }
+    ferr = smsCheckForm(v, s.id); if (Object.keys(ferr).length) { dr.refresh(); return UI.toFirstErr(dr.body); }
     var moved = smsPlateKey(v.plate) !== smsPlateKey(s.plate) || +(v.at || 0) !== +(s.at || 0);
     var patch = Object.assign({}, v, extra || {});
     var probe = Object.assign({}, s, patch);
@@ -25037,7 +25242,7 @@ function smsDrawer(id, onClosed) {
     else if (a === 'unbook') { DB.update('summons', s, { booking: null, chosenByHand: false, candidates: [], status: s.status === 'Disputed' ? 'Disputed' : 'Needs a booking' }, { text: DB.actor() + ' untied summons ' + smsTitle(s) + ' from its booking' }); }
     else if (a === 'use') useBooking(v);
     else if (a === 'usetyped') {
-      var t = String(typed || '').trim().toUpperCase(); if (!t) { UI.toast('Type a Booking ID.', { tone: 'warn' }); return; }
+      var t = String(typed || '').trim().toUpperCase(); if (!t) { UI.fieldErr(dr.body, 'sms-typed', 'Type a Booking ID.'); return; }
       var m = /(\d{1,12})$/.exec(t), code = findBooking(t) ? t : m ? B().code + '-' + String(+m[1]).padStart(5, '0') : t;
       useBooking(code);
     }
@@ -28108,7 +28313,9 @@ if (!window.FMS_REAL) fmsMain();
       if (!ups.length) { busy = false; return; }
       /* customers first, so a new booking's customer is there before it */
       ups.sort(function (a, b) { return (a.coll === 'customers' ? 0 : 1) - (b.coll === 'customers' ? 0 : 1); });
+      if (window.FmsUpload) FmsUpload.onRetry(function () { clearTimeout(netT); flush(); });
       ups.reduce(function (pr, u) { return pr.then(function () { return save(u); }); }, Promise.resolve())
+        .then(function () { if (window.FmsUpload) FmsUpload.clear(); })
         .catch(function (e) {
           console.error('FMS save', e);
           /* no connection: keep the change on this screen and try again by itself (every 10 s, and when back online) */
@@ -28198,7 +28405,7 @@ if (!window.FMS_REAL) fmsMain();
               return b.arrayBuffer().then(function (buf) { return crypto.subtle.digest('SHA-256', buf); }).then(function (h) {
                 var hex = Array.prototype.map.call(new Uint8Array(h), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
                 var ext = (b.type.split('/')[1] || 'bin').replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 5), path = 'app/' + coll + '/' + hex.slice(0, 40) + '.' + ext;
-                return sb.storage.from('company-files').upload(org.id + '/' + path, b, { contentType: b.type, upsert: true }).then(function (res) {
+                return (window.FmsUpload ? FmsUpload.put(sb, cfg, org.id + '/' + path, b) : sb.storage.from('company-files').upload(org.id + '/' + path, b, { contentType: b.type, upsert: true })).then(function (res) {
                   if (res.error && !/exists/i.test(res.error.message)) throw res.error;
                   urlCache[path] = v; o[k] = 'file:' + path;
                 });

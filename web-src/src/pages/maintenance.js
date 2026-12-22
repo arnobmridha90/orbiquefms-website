@@ -478,7 +478,7 @@ function mtVendorDrawer(id, onAdded) {
   var dr = UI.drawer({ title: v ? v.name : 'Add a workshop', subtitle: v ? v.kind : 'A place that services or repairs your cars', width: 560, body: body,
     dirty: function () { return JSON.stringify(f) !== start; },
     foot: (v && ok ? [{ label: 'Delete', kind: 'err', icon: 'trash', close: false, onClick: function (dw) { UI.confirm({ title: 'Delete ' + v.name + '?', text: js.length ? 'Its ' + plural(js.length, 'job') + ' stay in the log with no workshop.' : 'This cannot be undone.', ok: 'Delete', danger: true }).then(function (y) { if (y) { js.forEach(function (j) { j.vendor = ''; }); DB.remove('vendors', v); dw.close(true); UI.toast('Workshop deleted'); } }); return false; } }, { spacer: true }] : []).concat([{ label: 'Cancel', kind: 'g' }, ok ? { label: v ? 'Save changes' : 'Add workshop', icon: 'check', onClick: function () {
-      if (!f.name.trim()) { UI.toast('Type the workshop name', { tone: 'warn' }); return false; }
+      if (!f.name.trim()) return UI.fieldErr(dr.body, 'name', 'Type the workshop name');
       if (v) { DB.update('vendors', v, f); UI.toast('Workshop saved'); }
       else { var nv = DB.add('vendors', Object.assign({}, f)); UI.toast('Workshop added'); if (onAdded) onAdded(nv); }
     } } : null]).filter(Boolean) });
@@ -620,9 +620,9 @@ function mtJobForm(o) {
     else if (a === 'vendor') mtVendorDrawer(null, function (nv) { f.vendor = nv.id; paint(); });
   });
   function save() {
-    if (!f.car) { UI.toast('Pick the car', { tone: 'warn' }); return false; }
-    if (!f.type) { UI.toast('Pick what was done', { tone: 'warn' }); return false; }
-    if (!f.date) { UI.toast('Pick the date', { tone: 'warn' }); return false; }
+    if (!f.car) return UI.fieldErr(box, 'car', 'Pick the car');
+    if (!f.type) return UI.fieldErr(box, box.querySelector('.mt-chips'), 'Pick what was done');
+    if (!f.date) return UI.fieldErr(box, 'date', 'Pick the date');
     if (f.when === 'in' && f.block && clashes().length && !f.force) { UI.toast(can('maintenance.manage_downtime') ? 'Some rentals clash with this workshop time. Move them first, or press "Put the car in the workshop anyway".' : 'Some rentals clash with this workshop time. Move them to another car first.', { tone: 'warn', ms: 6000 }); return false; }
     var c = carById(f.car), date = mtDate(f.date), status = f.when === 'done' ? 'Done' : f.when === 'plan' ? 'Planned' : 'In the workshop';
     var lines = f.lines.filter(function (l) { return l.what || l.price; }).map(function (l) { return { what: l.what || l.type, type: l.type, qty: Number(l.qty) || 1, price: Number(l.price) || 0, partNo: l.partNo || '' }; });
@@ -786,8 +786,8 @@ function mtOdometerDialog(carId) {
   var c = carById(carId), f = { km: null, at: mtIso(mtToday()) };
   UI.dialog({ title: 'Update odometer', text: c.plate + ' · ' + carName(c), width: 'sm', body: UI.input({ key: 'km', label: 'Km on the odometer now', type: 'number', min: 0, required: true, placeholder: String(c.odo + 120) }) + UI.dateField({ key: 'at', label: 'Read on', value: f.at, max: f.at }) + '<p class="b2">Last reading: ' + mtKm(c.odo) + ' on ' + UI.fmt.date(c.odoAt) + '</p>',
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Save', icon: 'check', onClick: function (dl) {
-      var v = UI.form(dl.body); if (!v.km || v.km <= 0) { UI.toast('Type the km on the odometer', { tone: 'warn' }); return false; }
-      if (v.km < c.odo) { UI.toast('That is less than the last reading (' + mtKm(c.odo) + '). Check the number.', { tone: 'warn' }); return false; }
+      var v = UI.form(dl.body); if (!v.km || v.km <= 0) return UI.fieldErr(dl.body, 'km', 'Type the km on the odometer');
+      if (v.km < c.odo) return UI.fieldErr(dl.body, 'km', 'That is less than the last reading (' + mtKm(c.odo) + '). Check the number.');
       var at = mtDate(v.at) || mtToday();
       DB.update('cars', c, { odo: v.km, odoAt: at }, { text: DB.actor() + ' updated the odometer of ' + c.plate + ' to ' + mtKm(v.km), where: 'Car' });
       D().odometer.push({ car: c.id, km: v.km, at: at, by: DB.actor(), source: 'manual' }); UI.toast('Odometer saved: ' + mtKm(v.km));
@@ -817,18 +817,18 @@ function mtRemindersDialog(carId) {
     if (a === 'edit') { editing = r.id; dl.refresh(); }
     else if (a === 'cancel') { editing = null; dl.refresh(); }
     else if (a === 'save') {
-      var v = UI.form(dl.body.querySelector('.mt-rem.on')); if (!v.ekm && !v.edays) { UI.toast('Type the km or the days', { tone: 'warn' }); return; }
+      var v = UI.form(dl.body.querySelector('.mt-rem.on')); if (!v.ekm && !v.edays) { UI.fieldErr(dl.body.querySelector('.mt-rem.on'), 'ekm', 'Type the km or the days'); return; }
       var L0 = mtRemLast(r), ch = { km: v.ekm || 0, days: v.edays || 0 }, nAt = v.elat ? mtDate(v.elat) : null;
-      if (v.elkm && c.odo && v.elkm > c.odo) { UI.toast('The last service km is more than the car shows now (' + mtKm(c.odo) + ')', { tone: 'warn' }); return; }
+      if (v.elkm && c.odo && v.elkm > c.odo) { UI.fieldErr(dl.body.querySelector('.mt-rem.on'), 'elkm', 'The last service km is more than the car shows now (' + mtKm(c.odo) + ')'); return; }
       if ((v.elkm || null) !== (L0.km == null ? null : L0.km)) ch.lastKm = v.elkm || null;
       if ((nAt ? UI.isoDate(nAt) : '') !== (L0.at ? UI.isoDate(L0.at) : '')) ch.lastAt = nAt;
       editing = null; DB.update('reminders', r, ch, { text: DB.actor() + ' changed the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); UI.toast('Reminder saved'); }
     else if (a === 'delete') UI.confirm({ title: 'Delete the ' + r.service + ' reminder?', ok: 'Delete', danger: true }).then(function (y) { if (y) DB.remove('reminders', r, { text: DB.actor() + ' deleted the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); });
     else if (a === 'add') {
       var v2 = UI.form(dl.body.querySelector('.mt-addrem'));
-      if (!v2.nsvc) { UI.toast('Choose the service', { tone: 'warn' }); return; }
-      if (!v2.nkm && !v2.ndays) { UI.toast('Type every how many km or days', { tone: 'warn' }); return; }
-      if (v2.nlkm && c.odo && v2.nlkm > c.odo) { UI.toast('The last service km is more than the car shows now (' + mtKm(c.odo) + ')', { tone: 'warn' }); return; }
+      if (!v2.nsvc) { UI.fieldErr(dl.body.querySelector('.mt-addrem'), 'nsvc', 'Choose the service'); return; }
+      if (!v2.nkm && !v2.ndays) { UI.fieldErr(dl.body.querySelector('.mt-addrem'), 'nkm', 'Type every how many km or days'); return; }
+      if (v2.nlkm && c.odo && v2.nlkm > c.odo) { UI.fieldErr(dl.body.querySelector('.mt-addrem'), 'nlkm', 'The last service km is more than the car shows now (' + mtKm(c.odo) + ')'); return; }
       DB.add('reminders', { id: 'svc:' + carId + ':' + v2.nsvc, car: carId, service: v2.nsvc, km: v2.nkm || 0, days: v2.ndays || 0, lastAt: v2.nlat ? mtDate(v2.nlat) : null, lastKm: v2.nlkm || null, on: true, snoozedUntil: null }, { text: DB.actor() + ' added a reminder for ' + v2.nsvc + ' of ' + c.plate, where: 'Maintenance record' });
       UI.toast('Reminder added');
     }
@@ -865,9 +865,9 @@ function mtPaperForm(o) {
   mtBind(box, f, function (k, ev) { if (ev.type === 'change' && k === 'kind') paint(); });
   box.addEventListener('click', function (ev) { if (ev.target.closest('[data-pf="rmfile"]')) { f.file = null; paint(); } });
   function save() {
-    if (!f.car) { UI.toast('Choose the car', { tone: 'warn' }); return false; }
-    if (f.kind === 'Other' && !f.name.trim()) { UI.toast('Type what the paper is', { tone: 'warn' }); return false; }
-    if (f.kind !== 'Car grant' && !f.until) { UI.toast('Pick the date it is valid until', { tone: 'warn' }); return false; }
+    if (!f.car) return UI.fieldErr(box, 'car', 'Choose the car');
+    if (f.kind === 'Other' && !f.name.trim()) return UI.fieldErr(box, 'name', 'Type what the paper is');
+    if (f.kind !== 'Car grant' && !f.until) return UI.fieldErr(box, 'until', 'Pick the date it is valid until');
     var c = carById(f.car), rec = { car: f.car, kind: f.kind, name: f.kind === 'Other' ? f.name : f.kind, until: mtDate(f.until), issued: mtDate(f.issued), provider: f.provider, cost: Number(f.cost) || 0, ref: f.ref, warnDays: Number(f.warnDays) || 30, note: f.note, file: f.file };
     if (edit) DB.update('papers', old, rec, { text: DB.actor() + ' changed ' + f.kind + ' of ' + c.plate, where: 'Maintenance record' });
     else DB.add('papers', rec, { text: DB.actor() + (old ? ' renewed ' : ' added ') + f.kind + ' of ' + c.plate + (rec.until ? ' until ' + UI.fmt.date(rec.until) : ''), where: 'Maintenance record' });
@@ -888,9 +888,9 @@ function mtBlockDialog(o) {
   var dl = UI.dialog({ title: 'Block a car for the workshop', width: 'md', body: '<p class="ui-ctext">While a car is blocked it cannot be booked and does not show as free in the Availability Checker or the calendar.</p><div class="mt-form"><div class="mt-carpk full"></div>' +
     UI.choice({ key: 'reason', label: 'Why?', value: 'Service', options: LISTS.downtimeReasons, full: true }) + UI.dateField({ key: 'from', label: 'Goes in', required: true, value: f.from }) + UI.dateField({ key: 'to', label: 'Expected back (optional)', value: '', min: f.from }) + UI.textarea({ key: 'note', label: 'Note', rows: 2 }) + '</div><div class="mt-clashbox mt8"></div>',
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Block the car', icon: 'lock', onClick: function () {
-      if (!f.car) { UI.toast('Choose the car', { tone: 'warn' }); return false; }
-      if (!f.from) { UI.toast('Pick when it goes in', { tone: 'warn' }); return false; }
-      if (f.to && f.to < f.from) { UI.toast('Expected back must be after it goes in', { tone: 'warn' }); return false; }
+      if (!f.car) return UI.fieldErr(dl.body, 'car', 'Choose the car');
+      if (!f.from) return UI.fieldErr(dl.body, 'from', 'Pick when it goes in');
+      if (f.to && f.to < f.from) return UI.fieldErr(dl.body, 'to', 'Expected back must be after it goes in');
       var cl = clashes();
       if (cl.length && !f.force) { UI.toast('Some rentals clash with these dates. Move them first, or press "Put the car in the workshop anyway".', { tone: 'warn', ms: 6000 }); return false; }
       var c = carById(f.car);
