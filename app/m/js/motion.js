@@ -31,6 +31,9 @@
     var tiles = Array.prototype.slice.call(document.querySelectorAll('.hm-quick .gtile:not(.hm-cash)'));
     if (!tiles.length) return false;
     menu = document.createElement('div'); menu.className = 'pm-menu'; menu.setAttribute('role', 'menu');
+    /* the most used first, nearest the thumb: New booking, then Upload slip, Add expense, the rest */
+    var rank = function (t) { var x = t.textContent.toLowerCase(); return /new booking/.test(x) ? 0 : /slip/.test(x) ? 1 : /expense/.test(x) ? 2 : /availab/.test(x) ? 3 : 4; };
+    tiles.sort(function (a, b) { return rank(a) - rank(b); });
     tiles.slice(0, 4).reverse().forEach(function (t) {
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem');
       var ic = t.querySelector('.gi'); if (ic) b.innerHTML = ic.innerHTML;
