@@ -5133,6 +5133,52 @@ body{font-feature-settings:'cv11','ss01';letter-spacing:-.006em}
 .vd-now-alert[data-tone="error"] b{background:var(--error);color:#fff}
 .dsh-quick .btn.tonal{background:transparent;box-shadow:inset 0 0 0 1px rgb(var(--primary-rgb) / .25)}
 
+/* ---- motion.css ---- */
+/* =====================================================================
+   Small animations for the computer (22 Dec 2026, from the micro-interactions reel). Behaviour in motion.js.
+   All of them stop under reduced motion.
+   ===================================================================== */
+@property --tr{syntax:'<angle>';inherits:false;initial-value:0deg}
+/* letter roll: the page's main button rolls its letters on hover */
+.lroll{display:inline-flex;white-space:pre}
+.lroll .l{display:inline-block;position:relative;overflow:hidden;line-height:1.25}
+.lroll .l i{display:block;font-style:normal;transition:transform .42s cubic-bezier(.22,1.2,.36,1);transition-delay:calc(var(--i)*18ms)}
+.lroll .l i+i{position:absolute;inset:0;transform:translateY(110%)}
+.btn:hover .lroll .l i:first-child,.btn:focus-visible .lroll .l i:first-child{transform:translateY(-110%)}
+.btn:hover .lroll .l i+i,.btn:focus-visible .lroll .l i+i{transform:translateY(0)}
+/* square fill: outline buttons fill with the company colour from where the mouse came in */
+.btn.o{position:relative;overflow:hidden;isolation:isolate;transition:color .3s,border-color .3s}
+.btn.o::before{content:'';position:absolute;z-index:-1;left:var(--fx,50%);top:var(--fy,50%);width:0;height:0;border-radius:4px;background:var(--primary);transform:translate(-50%,-50%) rotate(45deg);transition:width .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1)}
+.btn.o:hover::before{width:300%;height:700%}
+.btn.o:hover{color:var(--on-primary,#fff);border-color:var(--primary)}
+.btn.o:hover i,.btn.o:hover [class^="tabler-"]{color:inherit}
+/* tracing outline: a line draws itself around a field when it gets the cursor */
+@keyframes trace{to{--tr:360deg}}
+.inp input:focus,.inp textarea:focus,input.field:focus,textarea.field:focus{border-color:transparent!important;box-shadow:none!important;outline:0;background:linear-gradient(var(--paper,#fff),var(--paper,#fff)) padding-box,conic-gradient(from 200deg,var(--primary) var(--tr),var(--line,#D9DCE2) var(--tr)) border-box!important;animation:trace .55s cubic-bezier(.2,.8,.2,1) forwards}
+/* lift and tilt: cards lean toward the mouse */
+.tilt-on{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px);box-shadow:0 0 0 1px rgb(17 20 28 / .04),0 18px 34px -18px rgb(17 20 28 / .35)!important;transition:transform .35s cubic-bezier(.22,1.2,.36,1),box-shadow .35s}
+.tilt-off{transition:transform .45s cubic-bezier(.22,1.2,.36,1),box-shadow .45s}
+/* arrow relay: Needs you rows get an arrow that slides along */
+@keyframes relay{0%{transform:none;opacity:1}45%{transform:translateX(110%);opacity:0}46%{transform:translateX(-110%);opacity:0}100%{transform:none;opacity:1}}
+.vd-now-alert{position:relative}
+.vd-now-alert::after{content:'';width:16px;height:16px;flex:none;margin-left:6px;background:currentColor;opacity:.55;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
+.vd-now-alert:hover::after,.vd-now-alert:focus-visible::after{animation:relay .5s cubic-bezier(.2,.8,.2,1);opacity:.9}
+/* selection hop: the picked quick filter morphs across */
+.ui-fchip[aria-pressed="true"]{view-transition-name:ui-fchip-on}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-group(ui-fchip-on){animation-duration:.42s;animation-timing-function:cubic-bezier(.22,1.2,.36,1)}
+/* "done": a button turns green with a tick; ok messages pop their tick */
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.1);opacity:1}100%{transform:none}}
+.btn.sent{background:#15803D!important;border-color:#15803D!important;color:#fff!important;box-shadow:0 8px 18px -10px #15803D!important}
+.btn.sent i{animation:pop .45s cubic-bezier(.22,1.2,.36,1) both}
+.ui-toast.ok>i:first-child{animation:pop .5s cubic-bezier(.22,1.2,.36,1) both}
+@media (prefers-reduced-motion:reduce){
+  .lroll .l i,.btn.o,.btn.o::before,.tilt-on,.tilt-off{transition:none!important}
+  .inp input:focus,.inp textarea:focus,input.field:focus,textarea.field:focus{animation:none!important;--tr:360deg}
+  .vd-now-alert::after,.btn.sent i,.ui-toast.ok>i:first-child{animation:none!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
+
 .tabler-activity{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 12h4l3 8l4-16l3 8h4'/%3E%3C/svg%3E");}
 .tabler-adjustments{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M4 10a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-6v4m0 4v8m4-4a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-12v10m0 4v2m4-13a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-3v1m0 4v11'/%3E%3C/svg%3E");}
 .tabler-adjustments-horizontal{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M12 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 6h8m4 0h4M6 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0m-2 0h2m4 0h10m-5 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 18h11m4 0h1'/%3E%3C/svg%3E");}
@@ -26909,6 +26955,88 @@ function fmsMain() {
   window.addEventListener('resize', function () { if (UI.placeToasts) UI.placeToasts(); });
 }
 if (!window.FMS_REAL) fmsMain();
+
+/* ---- motion.js ---- */
+/* ---------------- SMALL ANIMATIONS for the computer (22 Dec 2026, from the micro-interactions reel). Looks in motion.css. ----------------
+   letter roll on each page's main button, square fill from the mouse's side, lift and tilt on cards,
+   selection hop on quick filters, and a green "Saved"/"Sent" tick on the button that did it.
+   Everything is skipped when the computer asks for reduced motion. */
+(function () {
+  var still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var fine = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : { matches: true };
+
+  /* letter roll: split the label of each page header's main button into rolling letters (text only; icons stay) */
+  function roll(root) {
+    (root.querySelectorAll ? root : document).querySelectorAll('.pg-h .btn.c:not([data-roll])').forEach(function (b) {
+      b.setAttribute('data-roll', '1');
+      var t = Array.prototype.filter.call(b.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim(); })[0];
+      var lab = b.querySelector('span:not([class])'); var node = t || lab; if (!node) return;
+      var txt = (node.nodeValue != null ? node.nodeValue : node.textContent);
+      var w = document.createElement('span'); w.className = 'lroll';
+      if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', txt.trim());
+      w.setAttribute('aria-hidden', 'true');
+      txt.split('').forEach(function (ch, i) {
+        var s = document.createElement('span'); s.className = 'l'; s.style.setProperty('--i', i);
+        var a = document.createElement('i'), c = document.createElement('i'); a.textContent = c.textContent = ch;
+        s.appendChild(a); s.appendChild(c); w.appendChild(s);
+      });
+      node.parentNode.replaceChild(w, node);
+    });
+  }
+  var mo = new MutationObserver(function () { if (!still.matches && fine.matches) roll(document); });
+  function boot() { if (!document.body) return setTimeout(boot, 50); mo.observe(document.body, { childList: true, subtree: true }); if (!still.matches && fine.matches) roll(document); }
+  boot();
+
+  /* square fill starts from where the mouse came in */
+  document.addEventListener('mouseover', function (e) {
+    var b = e.target.closest && e.target.closest('.btn.o'); if (!b || b.contains(e.relatedTarget)) return;
+    var r = b.getBoundingClientRect(); b.style.setProperty('--fx', (e.clientX - r.left) + 'px'); b.style.setProperty('--fy', (e.clientY - r.top) + 'px');
+  });
+
+  /* lift and tilt on dashboard figures and cards you can click */
+  var TILT = '.vd-kpi, .card.stat, .vd-now-alert';
+  var cur = null;
+  document.addEventListener('pointermove', function (e) {
+    if (still.matches || e.pointerType !== 'mouse') return;
+    var c = e.target.closest && e.target.closest(TILT);
+    if (c !== cur && cur) { cur.classList.remove('tilt-on'); cur.classList.add('tilt-off'); cur.style.removeProperty('--rx'); cur.style.removeProperty('--ry'); cur = null; }
+    if (!c) return;
+    cur = c; c.classList.remove('tilt-off'); c.classList.add('tilt-on');
+    var r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    var k = r.width > 400 ? 3 : 6;
+    c.style.setProperty('--ry', (x * k).toFixed(2) + 'deg'); c.style.setProperty('--rx', (-y * k).toFixed(2) + 'deg');
+  }, { passive: true });
+  document.addEventListener('pointerleave', function () { if (cur) { cur.classList.remove('tilt-on'); cur = null; } });
+
+  /* selection hop: replay the click on a quick filter inside a view transition */
+  var replay = false;
+  document.addEventListener('click', function (e) {
+    if (replay || still.matches || !document.startViewTransition) return;
+    var el = e.target.closest && e.target.closest('.ui-fchip[aria-pressed="false"]');
+    if (!el || !el.parentNode.querySelector('.ui-fchip[aria-pressed="true"]')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    document.startViewTransition(function () { replay = true; try { el.click(); } finally { replay = false; } });
+  }, true);
+
+  /* "Sent" / "Saved": when a button's click ends in such a message and the button is still on screen, it turns green with a tick */
+  var lastBtn = null, lastAt = 0;
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.btn'); if (b && !b.classList.contains('sent')) { lastBtn = b; lastAt = Date.now(); } }, true);
+  function hook() {
+    if (!window.UI || !UI.toast || UI.toast._m) return setTimeout(hook, 100);
+    var t0 = UI.toast;
+    UI.toast = function (msg, o) {
+      var r = t0.apply(this, arguments), m = /\b(sent|copied|saved|recorded)\b/i.exec(String(msg || ''));
+      if (m && (!o || !o.tone || o.tone === 'ok') && lastBtn && Date.now() - lastAt < 1500 && lastBtn.isConnected && lastBtn.offsetParent && !still.matches) {
+        var b = lastBtn, was = b.innerHTML, w = m[1].toLowerCase(); lastBtn = null;
+        b.classList.add('sent'); b.innerHTML = '<i class="tabler-check"></i>' + w.charAt(0).toUpperCase() + w.slice(1);
+        setTimeout(function () { if (b.isConnected) { b.classList.remove('sent'); b.innerHTML = was; } }, 1600);
+      }
+      return r;
+    };
+    UI.toast._m = 1;
+  }
+  hook();
+})();
 
 </script>
 <script>

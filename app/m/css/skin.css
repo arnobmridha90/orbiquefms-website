@@ -155,3 +155,49 @@ main { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 40px); }
 .sc-card.late { box-shadow: var(--ring), inset 4px 0 0 var(--t-red); border: 0; }
 
 @media (prefers-reduced-motion: reduce) { .hx, .bk.bx, .bk-parts, .nav a.on::before { animation: none !important; } }
+
+/* =====================================================================
+   Small animations (22 Dec 2026, from the micro-interactions reel). All of them stop under reduced motion.
+   ===================================================================== */
+@property --tr { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+/* arrow relay: a row's arrow slides out and a fresh one slides in */
+@keyframes relay { 0% { transform: none; opacity: 1; } 45% { transform: translateX(110%); opacity: 0; } 46% { transform: translateX(-110%); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.row:hover .chev, .row:active .chev, .row:focus-visible .chev { animation: relay .5s cubic-bezier(.2, .8, .2, 1); }
+/* tracing outline: a brand line draws itself around a field when it gets the cursor */
+@keyframes trace { to { --tr: 360deg; } }
+.inp:focus, textarea:focus, input[type=text]:focus, input[type=tel]:focus, input[type=email]:focus, input[type=number]:focus, input[type=date]:focus, input[type=time]:focus, input[type=datetime-local]:focus {
+  border-color: transparent; outline: 0;
+  background: linear-gradient(#fff, #fff) padding-box, conic-gradient(from 200deg, var(--brand) var(--tr), #D9DCE2 var(--tr)) border-box;
+  animation: trace .55s cubic-bezier(.2, .8, .2, 1) forwards; }
+select.inp:focus { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%23697080' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center / 16px; border-color: var(--brand); animation: none; }
+.search input:focus { background: transparent; animation: none; }
+.search:focus-within { box-shadow: 0 0 0 2px var(--brand); transition: box-shadow .3s; }
+/* selection hop: the dark chip springs across to the one picked (browsers with view transitions) */
+.fchip.on { view-transition-name: fchip-on; }
+.seg button.on, .seg button[aria-pressed=true] { view-transition-name: seg-on; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-group(fchip-on), ::view-transition-group(seg-on) { animation-duration: .42s; animation-timing-function: cubic-bezier(.22, 1.2, .36, 1); }
+/* plus to cross, with a short menu on Home */
+.nav .plus svg { transition: transform .45s var(--spring); }
+.nav.pm-open .plus svg { transform: rotate(135deg); }
+.pm-menu { position: fixed; left: 50%; bottom: calc(var(--nav-h, 64px) + 28px + var(--safe-b, 0px)); z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 8px; transform: translateX(-50%); pointer-events: none; }
+.pm-menu button { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 14px; background: #fff; color: var(--text); font: inherit; font-size: 15px; font-weight: 650; box-shadow: 0 0 0 1px rgba(17,20,28,.05), 0 12px 28px -12px rgba(17,20,28,.35);
+  opacity: 0; transform: translateY(14px) scale(.96); transition: transform .38s var(--spring), opacity .2s; }
+.pm-menu button svg { width: 18px; height: 18px; color: var(--brand); }
+.pm-menu.open button { opacity: 1; transform: none; }
+.pm-menu.open button:nth-last-child(1) { transition-delay: 0s; } .pm-menu.open button:nth-last-child(2) { transition-delay: .04s; } .pm-menu.open button:nth-last-child(3) { transition-delay: .08s; } .pm-menu.open button:nth-last-child(4) { transition-delay: .12s; }
+.pm-dim { position: fixed; inset: 0; z-index: 55; background: rgba(12, 14, 20, .18); opacity: 0; transition: opacity .25s; pointer-events: none; }
+.pm-dim.open { opacity: 1; pointer-events: auto; }
+/* "done" moments: the tick pops and draws itself */
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: none; } }
+@keyframes draw { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
+.pay-done-ic { animation: pop .5s var(--spring) both; }
+.pay-done-ic svg path, .pay-done-ic svg polyline { stroke-dasharray: 30; animation: draw .45s .18s cubic-bezier(.2, .8, .2, 1) both; }
+.btn.sent { background: #15803D !important; color: #fff !important; box-shadow: 0 8px 18px -10px #15803D !important; transition: background .3s; }
+.btn.sent svg { animation: pop .45s var(--spring) both; }
+@media (prefers-reduced-motion: reduce) {
+  .row .chev, .inp:focus, textarea:focus, input:focus, .pay-done-ic, .pay-done-ic svg *, .btn.sent svg { animation: none !important; }
+  .inp:focus, textarea:focus, input[type=text]:focus, input[type=tel]:focus, input[type=email]:focus, input[type=number]:focus { --tr: 360deg; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .nav .plus svg, .pm-menu button, .pm-dim { transition: none !important; }
+}
