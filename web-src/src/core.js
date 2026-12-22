@@ -59,8 +59,8 @@ function carName(c) { return c.make + ' ' + c.model; }
 function carModel(c) { return c.make + ' ' + c.model.split(' ')[0]; }
 
 /* status colours: the template system's own */
-var BOOKING_COLORS = { 'Pending': '#94a3b8', 'Confirmed': '#0891b2', 'Agreement Sent': '#ef4444', 'Agreement Signed': '#6366f1', 'Car Delivered': '#22c55e', 'Car Returned': '#3b82f6', 'Completed': '#6b7280', 'Cancelled': '#9ca3af' };
-var PAY_COLORS = { 'Deposit due': '#ef4444', 'Deposit Received': '#eab308', 'Full Payment Received': '#10b981', 'Extension due': '#ef4444', 'Extension paid': '#22c55e', 'Refund Pending': '#3b82f6', 'Deposit Refunded': '#f97316' };
+var BOOKING_COLORS = { 'Pending': '#C27803', 'Confirmed': '#6B7280', 'Agreement Sent': '#C27803', 'Agreement Signed': '#15803D', 'Car Delivered': '#2563EB', 'Car Returned': '#2563EB', 'Completed': '#6B7280', 'Cancelled': '#9CA3AF' };
+var PAY_COLORS = { 'Deposit due': '#C27803', 'Deposit Received': '#15803D', 'Full Payment Received': '#15803D', 'Extension due': '#DC2626', 'Extension paid': '#15803D', 'Refund Pending': '#C27803', 'Deposit Refunded': '#6B7280' };
 function schip(label, color) { return '<span class="schip" style="color:' + color + ';border-color:' + color + '4d;background:' + color + '26">' + esc(label) + '</span>'; }
 function bchip(b) { return schip(b.status, BOOKING_COLORS[b.status] || '#94a3b8'); }
 function pchip(b) { return schip(b.pay || 'None', PAY_COLORS[b.pay] || '#94a3b8'); }

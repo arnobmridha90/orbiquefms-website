@@ -340,18 +340,24 @@ function bkStatusList(cur) { return returnedStepOn() ? BK_STATUSES : BK_STATUSES
 var PAY_STATUSES = ['Deposit Due', 'Deposit Received', 'Full Payment Received', 'Extension Due', 'Extension Paid', 'Refund Pending', 'Deposit Refunded'];
 var EXPORT_STATUS = { 'Agreement Sent': 'Aggreement Sent', 'Agreement Signed': 'Aggreement Signed' };
 /* fixed chip colours, never the brand colour */
-var BK_TONE = { 'Pending': 'amber', 'Confirmed': 'grey', 'Agreement Sent': 'red', 'Agreement Signed': 'orange', 'Car Delivered': 'green', 'Car Returned': 'blue', 'Completed': 'grey', 'Cancelled': 'grey' };
-var PAY_TONE = { 'Deposit Due': 'red', 'Deposit Received': 'amber', 'Full Payment Received': 'emerald', 'Extension Due': 'red', 'Extension Paid': 'green', 'Refund Pending': 'blue', 'Deposit Refunded': 'orange' };
+/* one meaning per colour (22 Dec 2026 design audit): green = done, amber = waiting on the customer or on us, red = act now,
+   blue = car on the road, grey = closed or neutral. Each status also has its own small icon, so colour is never the only signal. */
+var BK_TONE = { 'Pending': 'amber', 'Confirmed': 'grey', 'Agreement Sent': 'amber', 'Agreement Signed': 'green', 'Car Delivered': 'blue', 'Car Returned': 'blue', 'Completed': 'grey', 'Cancelled': 'grey' };
+var PAY_TONE = { 'Deposit Due': 'amber', 'Deposit Received': 'green', 'Full Payment Received': 'green', 'Extension Due': 'red', 'Extension Paid': 'green', 'Refund Pending': 'amber', 'Deposit Refunded': 'grey' };
+var ST_ICON = { 'Pending': 'clock', 'Confirmed': 'check', 'Agreement Sent': 'send', 'Agreement Signed': 'check', 'Car Delivered': 'car', 'Car Returned': 'in', 'Completed': 'check', 'Cancelled': 'x',
+  'Deposit Due': 'clock', 'Deposit Received': 'check', 'Full Payment Received': 'check', 'Extension Due': 'warn', 'Extension Paid': 'check', 'Refund Pending': 'clock', 'Deposit Refunded': 'reset', 'Late return': 'warn' };
 var EARLY = ['Pending', 'Confirmed', 'Agreement Sent'];
 var UPCOMING = ['Pending', 'Confirmed', 'Agreement Sent', 'Agreement Signed'];
 function isLate(b) { return b.bookingStatus === 'Car Delivered' && new Date(b.end) < new Date(); }
 function isMissedPickup(b) { return (b.bookingStatus === 'Confirmed' || b.bookingStatus === 'Agreement Signed' || b.bookingStatus === 'Agreement Sent') && new Date(b.start) < new Date(); }
 function chip(text, tone, extra) { return '<span class="chip tone-' + (tone || 'grey') + '"' + (extra || '') + '>' + esc(text) + '</span>'; }
+/* a status chip: its colour and its icon */
+function stChip(text, tone) { return '<span class="chip st tone-' + (tone || 'grey') + '">' + (ST_ICON[text] ? I(ST_ICON[text], 2.4) : '') + esc(text) + '</span>'; }
 function statusChip(b) {
-  if (isLate(b)) return chip('Late return', 'red');
-  return chip(b.bookingStatus, BK_TONE[b.bookingStatus]);
+  if (isLate(b)) return stChip('Late return', 'red');
+  return stChip(b.bookingStatus, BK_TONE[b.bookingStatus]);
 }
-function payChip(b) { return b.paymentStatus ? chip(b.paymentStatus, PAY_TONE[b.paymentStatus]) : ''; }
+function payChip(b) { return b.paymentStatus ? stChip(b.paymentStatus, PAY_TONE[b.paymentStatus]) : ''; }
 function liveStatus(b) { return isLate(b) ? 'Late return' : b.bookingStatus; }
 
 /* ---------------- money for one booking (the company pricing rule) ---------------- */
@@ -412,11 +418,18 @@ function partsChips(b) {
 }
 /* the amounts of a booking on the list pages (Bookings, Schedule), so nobody has to open it (Arnob, 2026-12-16):
    each part with what is still due, then total, paid and due. Staff without the amounts permission see paid and due only. */
+/* 22 Dec 2026 design audit: the money shows once, as one line (what is still due, or paid in full);
+   tapping it opens each part (deposit, rental, ...) for staff who may see amounts */
 function amountsBlock(b) {
   if (b.bookingStatus === 'Cancelled') return '';
-  var see = can('bookings.see_amounts') || can('bookings.edit_amounts'), m = calcBooking(b);
-  return '<div class="bk-amts">' + (see ? partsChips(b) : '') +
-    '<div class="bk-money">' + (see ? '<span class="bal pd-tot">Total <b class="money">' + rm(m.payable) + '</b></span><span class="pd-dot">·</span>' : '') + paidDueLine(b) + '</div></div>';
+  var see = can('bookings.see_amounts') || can('bookings.edit_amounts'), m = calcBooking(b), paid = m.received + m.extra;
+  var state = m.overpaid ? '<span class="ms-state extra">' + I('info', 2.2) + '<b class="num">' + rm(m.overpaid) + '</b> extra</span>'
+    : m.due ? '<span class="ms-state due"><b class="num">' + rm(m.due) + '</b> due</span>'
+    : '<span class="ms-state paid">' + I('check', 2.6) + 'Paid in full</span>';
+  var of = m.due ? '<span class="ms-of num">' + (paid > 0.004 ? rm(paid) + ' paid' + (see ? ' of ' + rm(m.payable) : '') : 'Nothing paid yet') + '</span>'
+    : see ? '<span class="ms-of num">' + rm(m.payable) + '</span>' : '';
+  return '<div class="bk-amts">' + (see ? '<span class="ms" role="button" tabindex="0" aria-label="Show each part" onclick="bkPartsToggle(event,this,\'' + esc(b.id) + '\')">' + state + of + I('down', 2.2) + '</span>'
+    : '<span class="ms">' + state + of + '</span>') + '</div>';
 }
 function moneyLine(b) { /* 'RM 680.00 due' / 'Paid' / 'RM 20.00 extra' as a small coloured span */
   if (b.bookingStatus === 'Cancelled') return '';
