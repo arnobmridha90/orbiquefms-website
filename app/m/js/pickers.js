@@ -3,7 +3,7 @@
    Pickers.car({start, end, exceptId, selected, onPick, showBusy, title, all})
    Pickers.booking({filter, onPick, title, selected, first(b), firstLabel, sub(b)})  first: rank these on top; sub: html for the right side instead of status and due
    Pickers.customer({onPick, title, allowNew})
-   Pickers.staff({multi, preferIds, selected, onPick, title, includeOff})
+   Pickers.staff({multi, preferIds, selected, onPick, title, includeOff, only: function (person) -> true to list})
    onPick gets the picked object (car / booking / customer / staff, or an array of staff when multi). */
 var Pickers = (function () {
   function shell(title, sub, extra) {
@@ -168,7 +168,7 @@ var Pickers = (function () {
     var q;
     var draw = function () {
       var term = q.value.trim();
-      var list = S.staff.filter(function (p) { return (o.includeOff || p.active !== false) && (!term || (tidySearch(term) ? phoneMatch(term, p.phone) : wordsMatch(term, p.name + ' ' + p.username + ' ' + roleName(p.role)))); });
+      var list = S.staff.filter(function (p) { return (o.includeOff || p.active !== false) && (!o.only || o.only(p)) && (!term || (tidySearch(term) ? phoneMatch(term, p.phone) : wordsMatch(term, p.name + ' ' + p.username + ' ' + roleName(p.role)))); });
       var rank = function (p) { return prefer.indexOf(p.id) >= 0 ? 0 : up.indexOf(p.id) >= 0 ? 1 : 2; };
       list.sort(function (a, b) { return rank(a) - rank(b) || a.name.localeCompare(b.name); });
       $('#pklist', sh).innerHTML = list.map(function (p) {

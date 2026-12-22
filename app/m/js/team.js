@@ -16,7 +16,7 @@ SEEDERS.push({ key: 'm9Team', fn: function (d, x) {
 } });
 
 var AREA_LABEL = { bookings: 'Bookings', billing: 'Invoices and payments', deposits: 'Deposits', customers: 'Customers', customer_notes: 'Customer notes', cars: 'Cars', maintenance: 'Maintenance',
-  summons: 'Summons', reviews: 'Google reviews', expenses: 'Expenses', reports: 'Reports', tasks: 'Tasks', users: 'Team and settings', employees: 'Field agents', leads: 'Leads' };
+  summons: 'Summons', reviews: 'Google reviews', expenses: 'Expenses', reports: 'Reports', tasks: 'Tasks', users: 'Team and settings', employees: 'Field agents', leads: 'Leads', todos: 'To-do list' };
 function tmAreas() { var out = {}; Object.keys(CODES).forEach(function (c) { var a = c.split('.')[0]; (out[a] = out[a] || []).push(c); }); return out; }
 function tmOff(p) { return (p.hasLogin && !p.loginActive) || (p.isAgent && p.active === false) || (!p.hasLogin && !p.isAgent); }
 function tmSeen(p) {

@@ -2091,6 +2091,15 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .bkx-slot > .bkx-card-a:first-child{padding-top:0}
 .bkx-slot .bkx-mon{max-width:560px}
 .bkx-sec-h .btn{text-transform:none;letter-spacing:0}
+/* New booking, Customer page: who fills in the customer details */
+.bkx-whos { display: flex; flex-direction: column; gap: 8px; }
+.bkx-whoo { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--line, #D9DCE2); border-radius: 10px; background: #fff; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.bkx-whoo b { display: block; font-size: 14px; }
+.bkx-whoo small { display: block; font-size: 12.5px; color: var(--muted, #697080); margin-top: 2px; }
+.bkx-whoo.on { border-color: var(--primary, #1E6BFF); background: rgb(var(--primary-rgb, 30 107 255) / .06); }
+.bkx-whor { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 2px solid #B8BEC9; border-radius: 50%; position: relative; }
+.bkx-whoo.on .bkx-whor { border-color: var(--primary, #1E6BFF); }
+.bkx-whoo.on .bkx-whor::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--primary, #1E6BFF); }
 
 /* ---- pages/brand.css ---- */
 .pg-brand{display:flex;flex-direction:column;gap:24px}
@@ -4682,6 +4691,68 @@ button.dsh-legi:hover{background:var(--hover)}
 .tm-emw .alert{margin:0}
 .tm-emw{grid-column:1/-1}
 .tm-gwarn{color:var(--warning,#b26a00)}
+
+/* ---- pages/todos.css ---- */
+/* ============================================================ To-do list (22 Dec 2026) */
+.td-card{overflow:hidden}
+.td-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--divider)}
+.td-tabs{display:flex;gap:4px;background:rgb(var(--main-rgb) / .05);padding:4px;border-radius:12px}
+.td-tab{border:0;background:transparent;padding:7px 14px;border-radius:9px;font:inherit;font-weight:600;color:var(--text2);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.td-tab.on{background:var(--paper);color:var(--text);box-shadow:var(--sh-sm)}
+.td-cnt{font-size:12px;background:rgb(var(--primary-rgb) / .12);color:var(--primary-text,var(--primary));border-radius:10px;padding:1px 7px}
+.td-q{display:flex;align-items:center;gap:8px;border:1px solid var(--divider);border-radius:10px;padding:0 10px;min-width:240px;background:var(--paper)}
+.td-q input{border:0;outline:0;background:transparent;font:inherit;padding:8px 0;color:var(--text);width:100%}
+.td-q i{color:var(--text3)}
+.td-body{padding:6px 16px 16px}
+.td-sec{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text3);margin:16px 2px 8px}
+.td-sec span{margin-left:auto;text-transform:none;letter-spacing:0}
+.td-sec.bad,.td-body .bad,.td-alitem .bad,.td-allist .bad,.td-pcard .bad{color:var(--error-text,#C8242F)}
+.td-row{display:flex;align-items:stretch;border:1px solid var(--divider);border-radius:12px;margin-bottom:8px;background:var(--paper);overflow:hidden}
+.td-row.late{border-color:rgb(var(--error-rgb) / .35);box-shadow:inset 3px 0 0 rgb(var(--error-rgb))}
+.td-row.alerted{border-color:rgb(var(--error-rgb));box-shadow:0 0 0 3px rgb(var(--error-rgb) / .12),inset 3px 0 0 rgb(var(--error-rgb))}
+.td-row.done .td-t{text-decoration:line-through;color:var(--text3)}
+.td-tick{flex:none;width:48px;border:0;background:transparent;display:flex;justify-content:center;align-items:flex-start;padding-top:12px;cursor:pointer}
+.td-tick .td-c{width:24px;height:24px;border-radius:50%;border:2px solid rgb(var(--main-rgb) / .3);display:flex;align-items:center;justify-content:center;font-size:15px;color:transparent;transition:.15s}
+.td-tick:hover .td-c{border-color:rgb(var(--success-rgb))}
+.td-tick[aria-pressed="true"] .td-c{background:rgb(var(--success-rgb));border-color:rgb(var(--success-rgb));color:#fff}
+.td-tick[disabled]{opacity:.4;cursor:default}
+.td-main{flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:11px 8px 11px 0;font:inherit;color:var(--text);cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.td-t{font-weight:600;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.td-imp{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:rgb(var(--error-rgb));color:#fff;font-size:11px;font-weight:800;margin-right:6px;vertical-align:1px}
+.td-n{font-size:13px;color:var(--text2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.td-m{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--text3);font-weight:500;margin-top:2px}
+.td-m > span{display:inline-flex;align-items:center;gap:4px}
+.td-who .av{width:20px;height:20px;font-size:9px;margin-right:-5px;border:2px solid var(--paper)}
+.td-who .av:last-of-type{margin-right:3px}
+.td-al{display:flex;gap:6px;align-items:flex-start;margin-top:6px;padding:6px 9px;border-radius:8px;background:rgb(var(--main-rgb) / .05);font-size:12.5px;color:var(--text2);line-height:1.4}
+.td-al.bad{background:rgb(var(--error-rgb) / .1);color:var(--error-text,#C8242F)}
+.td-bell{flex:none;width:46px;border-left:1px solid var(--divider);border-radius:0;color:var(--primary-text,var(--primary))}
+.td-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;margin-top:12px;align-items:start}
+.td-pcard{padding:12px 12px 4px;box-shadow:none;border:1px solid var(--divider)}
+.td-ph{display:flex;align-items:center;gap:10px;margin:0 2px 10px}
+.td-ph b{display:block}
+.td-ph small{color:var(--text3);font-size:12.5px}
+.td-foot{text-align:center;margin-top:12px}
+.td-allist{background:rgb(var(--main-rgb) / .04);border-radius:10px;padding:8px 12px;font-size:13.5px}
+.td-allist div{display:flex;gap:6px;align-items:center;padding:3px 0}
+.td-qm{cursor:pointer;border:1px solid var(--divider);background:var(--paper)}
+.td-qm:hover{border-color:var(--primary)}
+.td-alhist div{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--divider);font-size:13.5px}
+.td-alhist i{color:var(--error-text,#C8242F);margin-top:2px}
+.td-alert p{margin:0 0 12px;color:var(--text2)}
+.td-ring{width:52px;height:52px;border-radius:50%;background:rgb(var(--error-rgb) / .12);color:var(--error-text,#C8242F);display:flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:10px;animation:tdRing 1.2s ease-in-out 2}
+.td-alitem{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--divider);border-radius:12px;margin-bottom:8px}
+.td-alitem b{display:block}
+.td-alitem.ok{background:rgb(var(--success-rgb) / .1);border-color:transparent}
+.td-almsg{font-size:13.5px;margin-top:2px;color:var(--text2)}
+.td-alitem small{display:block;margin-top:3px;font-size:12.5px}
+.d-item .d-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:rgb(255 255 255 / .2);color:inherit;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.d-item .d-badge.hot{background:#E5484D;color:#fff}
+.d-shell.rail .d-nav:not(:hover) .d-badge{position:absolute;top:2px;right:2px;margin:0;min-width:16px;height:16px;font-size:10px;padding:0 4px}
+.d-item{position:relative}
+@keyframes tdRing{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-4deg)}}
+@media (prefers-reduced-motion:reduce){.td-ring{animation:none}}
+@media (max-width:640px){.td-q{min-width:0;flex:1}.td-grid{grid-template-columns:minmax(0,1fr)}.td-body{padding:4px 10px 12px}}
 
 /* ---- pages/transactions.css ---- */
 /* Transactions page styles (prefix every rule with .pg-transactions) */
@@ -7772,6 +7843,20 @@ var PERM_SECTIONS = [
 ]
 },
 {
+"id": "todos",
+"name": "To-do list",
+"menu": "/todos",
+"desc": "Everyone has their own to-do list. This lets a person give to-dos to anyone and send alerts about unfinished ones.",
+"codes": [
+[
+"todos.manage",
+"Give to-dos and send alerts",
+"See everyone's to-dos, give a to-do to anyone, and send an alert about an unfinished one.",
+0
+]
+]
+},
+{
 "id": "maintenance",
 "name": "Maintenance",
 "menu": "/maintenance",
@@ -9263,7 +9348,7 @@ function extendData(B, d, seed) {
 var DEFAULT_MENU = [
   /* Transactions and Documents open a page of choices (Arnob, 16 Dec 2026); the pages under them stay listed so older saved menus keep working */
   { label: 'Bookings', items: ['bookings', 'customers', 'leads', 'signatures', 'damage-packages', 'transactions', 'documents', 'quotes', 'reports', 'invoices', 'staff-reports', 'expenses', 'income', 'summons', 'deposits'] },
-  { label: 'Operations', items: ['tasks', 'calendar'] },
+  { label: 'Operations', items: ['tasks', 'todos', 'calendar'] },
   { label: 'Fleet Management', items: ['cars', 'availability', 'maintenance', 'schedules', 'instalments'] },
   { label: 'System Settings', items: ['brand', 'faqs', 'reviews', 'home-settings'] },
   { label: 'Team & access', items: ['team', 'activity'] }
@@ -9654,7 +9739,7 @@ function on(evt, fn) { (BUS[evt] = BUS[evt] || []).push(fn); return function () 
 function off(evt, fn) { BUS[evt] = (BUS[evt] || []).filter(function (f) { return f !== fn; }); }
 function emit(evt, payload) { (BUS[evt] || []).slice().forEach(function (f) { try { f(payload); } catch (e) { console.warn(e); } }); }
 
-var NOUNS = { bankIns: 'bank-in', agentFeeRates: 'handover fee rate', leads: 'lead', people: 'customer', customers: 'customer', bookings: 'booking', payments: 'payment', invoices: 'invoice', receipts: 'receipt', cars: 'car', expenses: 'expense', expenseCats: 'expense category', summons: 'summons', deposits: 'deposit refund', instalments: 'instalment', users: 'team member', employees: 'employee', jobs: 'maintenance record', papers: 'car paper', reminders: 'service reminder', tasks: 'task', faqs: 'FAQ', reviews: 'review', damagePackages: 'damage package', signatures: 'signature', vendors: 'workshop', trackers: 'tracker', roles: 'role', downtime: 'downtime' };
+var NOUNS = { bankIns: 'bank-in', agentFeeRates: 'handover fee rate', leads: 'lead', people: 'customer', customers: 'customer', bookings: 'booking', payments: 'payment', invoices: 'invoice', receipts: 'receipt', cars: 'car', expenses: 'expense', expenseCats: 'expense category', summons: 'summons', deposits: 'deposit refund', instalments: 'instalment', users: 'team member', employees: 'employee', jobs: 'maintenance record', papers: 'car paper', todos: 'to-do', reminders: 'service reminder', tasks: 'task', faqs: 'FAQ', reviews: 'review', damagePackages: 'damage package', signatures: 'signature', vendors: 'workshop', trackers: 'tracker', roles: 'role', downtime: 'downtime' };
 function noun(coll) { return NOUNS[coll] || coll.replace(/s$/, ''); }
 var DB = {
   /* who is doing it: the person signed in (see me() in core.js) */
@@ -10973,6 +11058,7 @@ var PAGE_META = {
   'summons': ['Summons', 'gavel', 'summons.view'],
   'deposits': ['Deposit refunds', 'cash-banknote', 'deposits.view'],
   'tasks': ['Tasks', 'checklist', 'tasks.view'],
+  'todos': ['To-do list', 'list-check', null],
   'calendar': ['Calendar', 'calendar', 'calendar.view'],
   'cars': ['Cars', 'car', 'cars.view'],
   'availability': ['Availability Checker', 'calendar-search', 'calendar.view'],
@@ -11200,6 +11286,8 @@ function menuBase() {
   if (!has('quotes')) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k, 0, 'quotes'); });
   if (!has('transactions')) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k + 1, 0, 'transactions'); });
   if (!has('transactions')) groups[0].items.push('transactions');
+  /* To-do list (22 Dec 2026) goes under Tasks in a menu saved before it existed */
+  if (!has('todos')) { var tput = false; groups.forEach(function (g) { var k = g.items.indexOf('tasks'); if (k >= 0 && !tput) { g.items.splice(k + 1, 0, 'todos'); tput = true; } }); if (!tput) groups[0].items.unshift('todos'); }
   /* Documents (Arnob, 16 Dec 2026): Quotations, Reports and Invoices sit under it; it takes the place of the first of them */
   if (!has('documents')) {
     var put = false;
@@ -11280,7 +11368,10 @@ function navItem(id) {
     var hb = HUBS[id], here = S.page === hb.page || hubOf(S.page, S.params) === id;
     return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + hb.page + '"' + (here ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + i('chevron-right', 'chev') + '</button>';
   }
-  return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + id + '"' + (cur ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span></button>';
+  /* To-do list: how many of mine are open, red when one is late or carries an alert I have not answered */
+  var badge = '';
+  if (id === 'todos' && typeof todoMyOpen === 'function') { var tn = todoMyOpen(), hot = todoList().some(function (t) { return !t.done && todoMine(t) && (todoUnseen(t).length || todoLate(t)); }); if (tn) badge = '<span class="d-badge' + (hot ? ' hot' : '') + '">' + (tn > 99 ? '99+' : tn) + '</span>'; }
+  return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + id + '"' + (cur ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + badge + '</button>';
 }
 function unreadCount() { return D().notifications.filter(function (n) { return !n.read; }).length; }
 function dashShell() {
@@ -14210,7 +14301,7 @@ function bkOpenBooking(code, prefill) {
         (can('inspections.view') ? sect('Inspection', 'clipboard-check', slot('ins'), { id: 'bkx-s-ins' }) : '') +
         sect('Staff', 'users', slot('team'), { id: 'bkx-s-team' }) + hAdm + hHist;
     }
-    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hCust + hId + hChk + hFiles) + pg(3, hPrice) + pg(4, hHand + hAgent) + pg(5, '<div id="bkx-summary"></div>' + hPay + hAdm) : bkOrder();
+    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, (pre ? '' : bkWhoHtml(false)) + '<div class="bkx-staffcust">' + hCust + hId + hChk + hFiles + '</div>') + pg(3, hPrice) + pg(4, hHand + hAgent) + pg(5, '<div id="bkx-summary"></div>' + hPay + hAdm) : bkOrder();
     return h + '</div>';
   }
   /* handover fees recorded on this booking (from expenses): who recorded which fee */
@@ -14313,12 +14404,13 @@ function bkOpenBooking(code, prefill) {
 
   function form() { return UI.form(dr.body.querySelector('.bkx-form')); }
   /* ---- the five pages of a new booking: Next checks only the page being left; Submit opens the page with the first mistake ---- */
-  var page = 1, agents = [];
+  var page = 1, agents = [], blankMode = false;   /* blankMode: the customer fills in their details on the booking form */
   function stepFoot(n) {
     return [{ label: 'Cancel', kind: 'o' }, { spacer: true }].concat(n > 1 ? [{ label: 'Back', kind: 'o', icon: 'chevron-left', onClick: function () { goPage(page - 1); return false; } }] : [])
       /* page 1: the customer can fill in the rest themselves (a blank booking form) */
       .concat(n === 1 && !pre ? [{ label: 'Send blank form', kind: 'o', icon: 'send', title: 'Save with only the car and the dates; the customer fills in their details, adds their papers and signs', onClick: function () { return save(false, { blank: true }); } }] : [])
-      .concat(n < 5 ? [{ label: 'Next: ' + BK_STEPS[n][1], kind: 'c', icon: 'chevron-right', onClick: function () { nextPage(); return false; } }] : [{ label: 'Submit booking', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
+      .concat(n < 5 ? [{ label: 'Next: ' + BK_STEPS[n][1], kind: 'c', icon: 'chevron-right', onClick: function () { nextPage(); return false; } }]
+        : blankMode ? [{ label: 'Save and send blank form', kind: 'c', icon: 'send', onClick: function () { return save(false, { blank: true }); } }] : [{ label: 'Submit booking', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
   }
   /* page 5: everything on one card per page, each with Change */
   function drawSummary() {
@@ -14329,7 +14421,7 @@ function bkOpenBooking(code, prefill) {
     var nd = Object.keys(docs).filter(function (k) { return docs[k]; }).length, money = function (n) { return '<span class="num">' + UI.fmt.money(n || 0) + '</span>'; };
     var ag = agents.map(function (a) { var e = byId(D().employees, a) || byId(D().users, a); return e ? e.name : a; });
     box.innerHTML = card(1, 'Date, time and car', row('Car', car ? esc(car.plate + ' · ' + carModel(car)) : '<span class="ui-err">No car yet</span>') + row('Pick-up', r.s ? UI.fmt.dateTime(r.s) : '') + row('Return', r.e ? UI.fmt.dateTime(r.e) : '')) +
-      card(2, 'Customer', row('Name', esc(f.name || '')) + row('Phone', esc(f.phone || '')) + row('IC / Passport', esc(f.ic || '')) + row('Nationality', esc(f.nat || '')) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + UI.fmt.date(UI.parseDate(f.licenceExp)) : ''].filter(Boolean).join(', '))) + row('Papers', nd ? plural(nd, 'file') : 'None yet')) +
+      (blankMode ? card(2, 'Customer', row('Customer', 'Fills in the booking form') + '<p class="b2">They type their details, add their IC or passport and licence photos, and sign.</p>') : card(2, 'Customer', row('Name', esc(f.name || '')) + row('Phone', esc(f.phone || '')) + row('IC / Passport', esc(f.ic || '')) + row('Nationality', esc(f.nat || '')) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + UI.fmt.date(UI.parseDate(f.licenceExp)) : ''].filter(Boolean).join(', '))) + row('Papers', nd ? plural(nd, 'file') : 'None yet'))) +
       card(3, 'Price', (seeAmt ? row('Rent', money(c.rent)) + row('Damage cover', money(c.cover)) + (+f.disc ? row('Discount', '-' + money(+f.disc)) : '') + row('Deposit', money(+f.dep)) : '')) +
       card(4, 'Pick-up and drop-off', row('Agent', ag.length ? esc(ag.join(', ')) : 'Auto-assign') + row('Pick-up', esc(opt('startOpt')) + (f.delNote ? '<small>' + esc(f.delNote) + '</small>' : '')) + row('Return', esc(opt('endOpt')) + (f.retNote ? '<small>' + esc(f.retNote) + '</small>' : '')) + (seeAmt && (+f.deliv || +f.ret) ? row('Delivery and return fees', money((+f.deliv || 0) + (+f.ret || 0))) : '')) +
       (seeAmt && c.payable != null ? '<section class="bkx-sec bkx-sumtot"><div class="bkx-sec-b bkx-sr"><span>Total payable</span><b>' + money(c.payable) + '</b></div></section>' : '');
@@ -14376,7 +14468,7 @@ function bkOpenBooking(code, prefill) {
     if (n === 5) { recalc(); drawSummary(); }
   }
   function nextPage() {
-    var r = calcNow(), miss = validate(r).filter(function (m) { return pageOf(wrapOf(m[0])) === page; });
+    var r = calcNow(), miss = validate(r).filter(function (m) { return pageOf(wrapOf(m[0])) === page && !(blankMode && (m[0] === 'name' || m[0] === 'phone')); });
     if (page === 1 && !miss.length && r.s && r.e && !recalc()) miss = [[r.e <= r.s ? 'end' : 'car', r.e <= r.s ? 'Rental end cannot be before rental start' : 'Not free for these dates']];
     if (miss.length) { UI.toast(miss.length === 1 ? miss[0][1] + '.' : 'Fill in the fields marked in red.', { tone: 'warn' }); showErrors(miss); return; }
     goPage(page + 1);
@@ -14680,6 +14772,13 @@ function bkOpenBooking(code, prefill) {
   dr.el.addEventListener('click', function (ev) {
     var t = ev.target, b2;
     if ((b2 = t.closest('[data-bkx-tog]'))) { b2.parentNode.classList.toggle('shut'); return; }
+    if ((b2 = t.closest('[data-bkx-who]'))) {
+      blankMode = b2.getAttribute('data-bkx-who') === 'blank';
+      var wb = dr.body.querySelector('.bkx-who'); if (wb) wb.outerHTML = bkWhoHtml(blankMode);
+      var sc2 = dr.body.querySelector('.bkx-staffcust'); if (sc2) sc2.hidden = blankMode;
+      if (blankMode) { clearErr('name'); clearErr('phone'); }
+      return;
+    }
     if ((b2 = t.closest('[data-bkx-step]'))) { var to = +b2.getAttribute('data-bkx-step'); if (to < page) goPage(to); else while (page < to) { var was = page; nextPage(); if (page === was) break; } return; }
     if ((b2 = t.closest('[data-bkx-cdet]'))) { var cs0 = dr.body.querySelector('#bkx-s-cust'); setFold(!(cs0 && cs0.classList.contains('bkx-cfold'))); return; }
     if ((b2 = t.closest('[data-bkx-cp]'))) { var cn = carNote, nb2 = dr.body.querySelector('#bkx-carnote'); carNote = null; if (nb2) { nb2.hidden = true; nb2.innerHTML = ''; } if (cn && b2.getAttribute('data-bkx-cp') === 'use') { fillCarPrices(cn); dirty = true; recalc(); UI.toast('Prices set to ' + cn.plate + '\'s: ' + UI.fmt.money(cn.rate) + '/day, deposit ' + UI.fmt.money(cn.deposit) + '.', { ms: 3000 }); } return; }
@@ -14795,6 +14894,12 @@ function bkAsk(o) {
 
 /* ---------------- send the booking form (WhatsApp message, made-up send) ---------------- */
 /* after New booking: like a bank app's receipt, with Share (the computer's or phone's share list), WhatsApp and Copy link */
+/* New booking, Customer page: staff type the customer, or the customer fills in the booking form (a blank form) */
+function bkWhoHtml(blank) {
+  var opt = function (v, t, sub) { var on = (v === 'blank') === !!blank; return '<button type="button" class="bkx-whoo' + (on ? ' on' : '') + '" data-bkx-who="' + v + '" aria-pressed="' + on + '"><span class="bkx-whor"></span><span class="grow"><b>' + t + '</b><small>' + sub + '</small></span></button>'; };
+  return '<section class="bkx-sec bkx-who"><div class="bkx-sec-h"><span class="grow">Who fills in the customer details?</span></div><div class="bkx-sec-b bkx-whos">' + opt('staff', 'I type them now', 'Find the customer or add a new one') +
+    opt('blank', 'The customer, on the booking form', 'You set the price, pick-up and agent. They type their details, add their papers and sign.') + '</div></section>';
+}
 /* a booking sent as a blank form: its customer record waits for the customer to fill in the form */
 var BK_WAITING = 'Waiting for customer';
 function bkWaiting(p) { return !!p && (p.formPending === true || String(p.name || '').indexOf(BK_WAITING + ' (') === 0); }
@@ -26363,6 +26468,232 @@ function teamAddMenu(el) {
 }
 API.openPerson = function (id) { if (S.page !== 'team') go('team', { person: id }); else teamOpenPerson(id); };
 
+/* ---- pages/todos.js ---- */
+/* ===================================================================
+   Page: To-do list (#page=todos, &tab=mine|all|done, &todo=<id>, &action=add)   22 Dec 2026, every company
+   Each person's to-do list, and for people with todos.manage (the owner always, managers by default) everyone's list,
+   giving to-dos to anyone and sending an alert about unfinished ones to any member of staff. The records are the phone
+   app's own (coll todos, see app/m/js/todos.js for the shape): ids are staff record ids and times are ISO strings.
+   Someone who gets an alert sees a dialog until they answer it (todoAlertCheck below); the phone gets a notification.
+   =================================================================== */
+var TODO_MSGS = ['Please finish this today', 'This is late. Please do it now', 'Please update me on this', 'Call me about this'];
+function todoList() { var d = D(); return d.todos = d.todos || []; }
+function todoMe() { var u = me(); return u ? u.id : null; }
+function todoBoss() { return can('todos.manage'); }
+function todoMine(t) { return (t.staff || []).indexOf(todoMe()) >= 0; }
+function todoLate(t) { return !t.done && t.due && new Date(t.due) < NOW(); }
+function todoCanEdit(t) { return todoBoss() || t.by === todoMe(); }
+function todoCanTick(t) { return todoBoss() || todoMine(t) || t.by === todoMe(); }
+function todoName(id) { var u = byId(D().users, id) || byId(D().employees, id); return u ? u.name : 'Someone'; }
+function todoFirst(id) { return id === todoMe() ? 'Me' : String(todoName(id)).split(' ')[0]; }
+function todoNames(ids) { return (ids || []).map(todoFirst).join(', '); }
+function todoUnseen(t) { var m = todoMe(); return (t.alerts || []).filter(function (a) { return (a.to || []).indexOf(m) >= 0 && a.by !== m && !(a.seen && a.seen[m]); }); }
+function todoMyOpen() { return todoList().filter(function (t) { return !t.done && todoMine(t); }).length; }
+function todoAgo(iso) { var s = (NOW() - new Date(iso)) / 1000; if (s < 50) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return UI.fmt.date(new Date(iso)); }
+function todoDue(t) {
+  if (!t.due) return '';
+  var d = new Date(t.due), mins = Math.round((NOW() - d) / 60000);
+  if (todoLate(t)) return mins < 60 ? 'Late by ' + mins + ' min' : mins < 1440 ? 'Late by ' + Math.round(mins / 60) + ' h' : 'Late since ' + UI.fmt.date(d);
+  return 'Due ' + UI.fmt.dateTime(d);
+}
+function todoSort(a, b) {
+  var ua = todoUnseen(a).length ? 0 : 1, ub = todoUnseen(b).length ? 0 : 1; if (ua !== ub) return ua - ub;
+  var la = todoLate(a) ? 0 : 1, lb = todoLate(b) ? 0 : 1; if (la !== lb) return la - lb;
+  if (!!a.important !== !!b.important) return a.important ? -1 : 1;
+  var da = a.due ? new Date(a.due).getTime() : Infinity, db = b.due ? new Date(b.due).getTime() : Infinity;
+  return da - db || new Date(b.created || 0) - new Date(a.created || 0);
+}
+function todoUid() { return Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3); }
+/* the people a to-do can go to: everyone who signs in */
+function todoPeople() { return D().users.filter(function (u) { return u.active; }); }
+function todoLog(text) { DB.log('Changed', 'To-do', '', text); }
+function todoSave(t, isNew, text) {
+  if (isNew) DB.add('todos', t, { first: true, text: text, label: 'to-do' });
+  else DB.update('todos', t, {}, { text: text, label: 'to-do' });
+}
+
+/* ---------- one row ---------- */
+function todoRow(t, showWho) {
+  var late = todoLate(t), un = !t.done && todoMine(t) ? todoUnseen(t) : [], last = (t.alerts || []).slice(-1)[0], boss = todoBoss(), m = todoMe(), al = '';
+  if (un.length) { var a = un[un.length - 1]; al = '<div class="td-al bad">' + i('bell-ringing') + '<span><b>' + esc(a.auto ? 'Past its due time' : 'Alert from ' + todoName(a.by).split(' ')[0]) + '</b>' + (a.msg ? ': ' + esc(a.msg) : '') + '</span></div>'; }
+  else if (last && !t.done && (boss || last.by === m)) {
+    var seen = (last.to || []).filter(function (s) { return last.seen && last.seen[s]; }), not = (last.to || []).filter(function (s) { return seen.indexOf(s) < 0; });
+    al = '<div class="td-al">' + i('bell') + '<span>' + esc(last.auto ? 'Alerted when it went past due' : 'Alert sent ' + todoAgo(last.at)) + ' · ' + (not.length ? (seen.length ? 'Seen by ' + esc(todoNames(seen)) + ', not yet ' + esc(todoNames(not)) : 'Not seen yet') : 'Seen by ' + esc(todoNames(seen))) + '</span></div>';
+  }
+  var who = showWho ? '<span class="td-who">' + (t.staff || []).slice(0, 3).map(function (s) { return UI.avatar(todoName(s)); }).join('') + esc(todoNames(t.staff) || 'Nobody') + '</span>' : '';
+  return '<div class="td-row' + (late ? ' late' : '') + (t.done ? ' done' : '') + (un.length ? ' alerted' : '') + '">' +
+    '<button type="button" class="td-tick" data-td="tick" data-v="' + esc(t.id) + '" aria-pressed="' + !!t.done + '" aria-label="' + (t.done ? 'Mark as not done' : 'Mark as done') + '"' + (todoCanTick(t) ? '' : ' disabled') + '><span class="td-c">' + i('check') + '</span></button>' +
+    '<button type="button" class="td-main" data-td="open" data-v="' + esc(t.id) + '"><span class="td-t">' + (t.important ? '<span class="td-imp" title="Important">!</span>' : '') + esc(t.title) + '</span>' + (t.note ? '<span class="td-n">' + esc(t.note) + '</span>' : '') +
+    '<span class="td-m">' + (t.done ? '<span>' + i('check') + 'Done ' + esc(t.doneAt ? todoAgo(t.doneAt) : '') + (t.doneBy && t.doneBy !== m ? ' by ' + esc(todoFirst(t.doneBy)) : '') + '</span>' : t.due ? '<span class="' + (late ? 'bad' : '') + '">' + i('clock') + esc(todoDue(t)) + '</span>' : '') + who +
+    (t.by && t.by !== m && !showWho ? '<span>From ' + esc(todoFirst(t.by)) + '</span>' : '') + '</span>' + al + '</button>' +
+    (boss && !t.done && (t.staff || []).length ? UI.iconBtn('bell', 'Send an alert', { cls: 'td-bell', attrs: { 'data-td': 'alert', 'data-v': t.id } }) : '') + '</div>';
+}
+
+/* ---------- add or change ---------- */
+function todoForm(o, pre) {
+  if (o && !todoCanEdit(o)) return todoView(o);
+  var boss = todoBoss(), isNew = !o, m = todoMe();
+  var t = o ? JSON.parse(JSON.stringify(o)) : Object.assign({ id: 'td-' + todoUid(), title: '', note: '', staff: [m], due: null, important: false, done: false, alerts: [], by: m, created: NOW().toISOString() }, pre || {});
+  var picker = null;
+  var dr = UI.drawer({ title: isNew ? 'New to-do' : 'Change to-do', subtitle: isNew ? 'It goes on their list, and they get a notification' : (t.by ? 'Added by ' + todoName(t.by) : ''), width: 520,
+    dirty: function (x) { var v = UI.form(x.body); return v.title !== (o ? o.title : '') || v.note !== (o ? o.note || '' : ''); },
+    body: function (el) {
+      var due = t.due ? new Date(t.due) : null;
+      el.innerHTML = '<div class="col gap16">' + UI.input({ key: 'title', label: 'What needs doing', required: true, value: t.title, maxlength: 200, placeholder: 'For example: Wash the Myvi before 3 PM' }) +
+        UI.textarea({ key: 'note', label: 'Details', value: t.note || '', rows: 3, maxlength: 1000, placeholder: 'Anything that helps (optional)' }) +
+        (boss ? '<div class="td-pick"></div>' : '') +
+        UI.dateTimeField({ key: 'due', label: 'Due (optional)', value: due, step: 15, chips: [{ label: 'Today 6 PM', run: function () { var x = NOW(); x.setHours(18, 0, 0, 0); return x; } }, { label: 'Tomorrow 10 AM', run: function () { var x = new Date(NOW().getTime() + DAY); x.setHours(10, 0, 0, 0); return x; } }] }) +
+        UI.check({ key: 'important', label: 'Important (shows first, with a red mark)', checked: !!t.important }) + '<p class="ui-err td-err" hidden></p></div>';
+      if (boss) picker = UI.staffPicker(el.querySelector('.td-pick'), { key: 'staff', label: 'Who does it', multi: true, values: (t.staff || []).slice(), source: 'users', onChange: function (v) { t.staff = v; } });
+    },
+    foot: [isNew ? { label: 'Cancel', kind: 'o' } : { label: 'Delete', kind: 't', icon: 'trash', onClick: function () { todoDelete(o); } }, { label: isNew ? 'Add to-do' : 'Save', icon: 'check', onClick: function (x) {
+      var v = UI.form(x.body), er = x.body.querySelector('.td-err');
+      if (!String(v.title || '').trim()) { er.textContent = 'Type what needs doing.'; er.hidden = false; return false; }
+      if (!(t.staff || []).length) t.staff = [m];
+      var due = v.due ? UI.parseDate(v.due) : null;
+      if (due && !/T/.test(v.due)) due.setHours(18, 0, 0, 0);
+      var rec = { title: v.title.trim(), note: String(v.note || '').trim(), staff: t.staff.slice(), due: due ? due.toISOString() : null, important: !!v.important };
+      if (!o || o.due !== rec.due) rec.dueAlerted = false;
+      if (isNew) { Object.assign(t, rec); todoSave(t, true, me().name + ' added the to-do "' + t.title + '" for ' + todoNames(t.staff)); UI.toast(t.staff.length === 1 && t.staff[0] === m ? 'Added to your list.' : 'Added. ' + todoNames(t.staff) + ' will get a notification.'); }
+      else { Object.assign(o, rec); todoSave(o, false, me().name + ' changed the to-do "' + o.title + '"'); UI.toast('Saved.'); }
+    } }],
+    onClose: function () { if (CUR && CUR.ctx && S.page === 'todos') CUR.ctx.setParams({ todo: '', action: '' }); } });
+  return dr;
+}
+function todoView(t) {
+  var d = UI.dialog({ title: t.title, width: 'sm', body: function (el) {
+    el.innerHTML = '<div class="col gap12">' + (t.by ? '<p class="b2">From ' + esc(todoName(t.by)) + '</p>' : '') + (t.note ? '<p style="white-space:pre-wrap">' + esc(t.note) + '</p>' : '') + (t.due ? '<p class="b2' + (todoLate(t) ? ' bad' : '') + '">' + esc(todoDue(t)) + '</p>' : '') +
+      ((t.alerts || []).length ? '<div class="td-alhist">' + t.alerts.slice().reverse().map(function (a) { return '<div>' + i('bell') + '<span><b>' + esc(a.auto ? 'Past its due time' : todoName(a.by)) + '</b> · ' + esc(todoAgo(a.at)) + (a.msg ? '<br>' + esc(a.msg) : '') + '</span></div>'; }).join('') + '</div>' : '') + '</div>';
+  }, foot: [{ label: 'Close', kind: 'o' }].concat(todoCanTick(t) ? [{ label: t.done ? 'Mark as not done' : 'Mark as done', icon: 'check', onClick: function () { todoTick(t); } }] : []) });
+  return d;
+}
+function todoDelete(o) {
+  UI.confirm({ title: 'Delete this to-do?', text: '"' + o.title + '" comes off everyone\'s list.', ok: 'Delete', danger: true }).then(function (y) {
+    if (!y) return; UI.closeAll(); DB.remove('todos', o, { text: me().name + ' deleted the to-do "' + o.title + '"', label: 'to-do' }); UI.toast('To-do deleted.');
+  });
+}
+function todoTick(t) {
+  if (!todoCanTick(t)) return;
+  var m = todoMe(), at = NOW().toISOString(), was = { done: !!t.done, doneAt: t.doneAt || null, doneBy: t.doneBy || null };
+  var patch = { done: !t.done, doneAt: !t.done ? at : null, doneBy: !t.done ? m : null };
+  if (patch.done) todoUnseen(t).forEach(function (a) { a.seen = a.seen || {}; a.seen[m] = at; });
+  DB.update('todos', t, patch, { text: 'To-do "' + t.title + '" ' + (patch.done ? 'done' : 'opened again') + ' by ' + me().name, label: 'to-do' });
+  UI.toast(patch.done ? 'Done.' : 'Opened again.', { action: { label: 'Undo', run: function () { DB.update('todos', t, was, { silent: true }); } } });
+}
+
+/* ---------- send an alert: one or more unfinished to-dos, to anyone ---------- */
+function todoAlert(list, to) {
+  list = (list || []).filter(function (t) { return t && !t.done; }); if (!list.length || !todoBoss()) return;
+  var m = todoMe(), rec = (to || list.reduce(function (a, t) { (t.staff || []).forEach(function (s) { if (a.indexOf(s) < 0) a.push(s); }); return a; }, [])).filter(function (s) { return s !== m; });
+  UI.dialog({ title: 'Send an alert', subtitle: list.length === 1 ? list[0].title : list.length + ' unfinished to-dos', width: 'md', body: function (el) {
+    el.innerHTML = '<div class="col gap16">' + (list.length > 1 ? '<div class="td-allist">' + list.map(function (t) { return '<div>' + i('checkbox') + esc(t.title) + (todoLate(t) ? ' <span class="bad b2">late</span>' : '') + '</div>'; }).join('') + '</div>' : '') +
+      '<div class="td-rec"></div><div><div class="b2" style="margin-bottom:6px">Quick message</div><div class="row wrap gap6">' + TODO_MSGS.map(function (x, k) { return '<button type="button" class="chip td-qm" data-m="' + k + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
+      UI.textarea({ key: 'msg', label: 'Message (optional)', rows: 3, maxlength: 300, placeholder: 'For example: The customer arrives at 3 PM' }) +
+      '<p class="b2">They get a phone notification now, and FMS shows it until they answer. You see when they have seen it.</p><p class="ui-err td-err" hidden></p></div>';
+    UI.staffPicker(el.querySelector('.td-rec'), { key: 'to', label: 'Send to', multi: true, values: rec.slice(), source: 'users', exclude: [m], onChange: function (v) { rec = v; } });
+    el.querySelectorAll('[data-m]').forEach(function (b) { b.addEventListener('click', function () { el.querySelector('[data-key="msg"]').value = TODO_MSGS[+b.getAttribute('data-m')]; }); });
+  }, foot: [{ label: 'Cancel', kind: 'o' }, { label: 'Send alert', icon: 'bell-ringing', onClick: function (x) {
+    var er = x.body.querySelector('.td-err'); if (!rec.length) { er.textContent = 'Choose who gets the alert.'; er.hidden = false; return false; }
+    var msg = String(UI.form(x.body).msg || '').trim(), at = NOW().toISOString();
+    list.forEach(function (t) { DB.update('todos', t, { alerts: (t.alerts || []).concat([{ id: todoUid(), at: at, by: m, to: rec.slice(), msg: msg, seen: {} }]).slice(-20) }, { text: me().name + ' sent an alert about "' + t.title + '" to ' + todoNames(rec), label: 'to-do' }); });
+    UI.toast('Alert sent to ' + todoNames(rec) + '.');
+  } }] });
+}
+
+/* ---------- an alert for me: a dialog until I answer it ---------- */
+var TODO_ALERT_OPEN = false;
+function todoAlertCheck() {
+  if (!window.FMS_REAL && !(S && S.sec === 'dash')) return;
+  if (typeof D !== 'function' || !D() || !me() || TODO_ALERT_OPEN || (UI.top && UI.top())) return;
+  var m = todoMe(), items = todoList().filter(function (t) { return !t.done && todoMine(t) && todoUnseen(t).length; }).map(function (t) { return { t: t, a: todoUnseen(t).slice(-1)[0] }; });
+  if (!items.length) return;
+  TODO_ALERT_OPEN = true;
+  var seenAll = function () { var at = NOW().toISOString(); items.forEach(function (x) { todoUnseen(x.t).forEach(function (a) { a.seen = a.seen || {}; a.seen[m] = at; }); DB.update('todos', x.t, {}, { silent: true }); }); };
+  UI.dialog({ title: items.length === 1 ? (items[0].a.auto ? 'A to-do is past its due time' : 'Alert from ' + todoName(items[0].a.by)) : items.length + ' alerts for you', width: 'md', alert: true,
+    body: function (el) {
+      el.innerHTML = '<div class="td-alert"><div class="td-ring">' + i('bell-ringing') + '</div><p>Please finish ' + (items.length === 1 ? 'it' : 'these') + ' and tick ' + (items.length === 1 ? 'it' : 'them') + ' off.</p>' +
+        items.map(function (x) { return '<div class="td-alitem" data-id="' + esc(x.t.id) + '"><div class="grow"><b>' + esc(x.t.title) + '</b>' + (x.a.msg ? '<div class="td-almsg">"' + esc(x.a.msg) + '"' + (items.length > 1 && !x.a.auto ? ' · ' + esc(todoFirst(x.a.by)) : '') + '</div>' : '') + (x.t.due ? '<small class="' + (todoLate(x.t) ? 'bad' : 'b2') + '">' + esc(todoDue(x.t)) + '</small>' : '') + '</div>' +
+          UI.btn('Done', { size: 'sm', icon: 'check', attrs: { 'data-aldone': x.t.id } }) + '</div>'; }).join('') + '</div>';
+      UI.on(el, 'click', '[data-aldone]', function (ev, b) {
+        var t = byId(todoList(), b.getAttribute('data-aldone')); if (!t) return; var at = NOW().toISOString();
+        todoUnseen(t).forEach(function (a) { a.seen = a.seen || {}; a.seen[m] = at; });
+        DB.update('todos', t, { done: true, doneAt: at, doneBy: m }, { text: 'To-do "' + t.title + '" done by ' + me().name, label: 'to-do' });
+        var row = b.closest('.td-alitem'); row.classList.add('ok'); b.outerHTML = '<span class="chip ok">' + i('check') + 'Done</span>';
+      });
+    },
+    foot: [{ label: 'Open my to-do list', kind: 'o', onClick: function () { seenAll(); setTimeout(function () { go('todos', { tab: 'mine' }); }, 0); } }, { label: 'OK, I have seen it', icon: 'check', onClick: function () { seenAll(); } }],
+    onClose: function () { TODO_ALERT_OPEN = false; } });
+}
+setInterval(function () { try { todoAlertCheck(); } catch (e) { console.warn(e); } }, 6000);
+
+/* ---------- the page ---------- */
+PAGES['todos'] = {
+  title: 'To-do list',
+  search: [{ label: 'New to-do', icon: 'list-check', hint: 'To-do list', run: function () { todoForm(null); } }],
+  render: function (root, ctx) {
+    var st = ctx.state, p = ctx.params || {}, boss = todoBoss(), m = todoMe();
+    var tab = p.tab || st.tab || 'mine'; if (tab === 'all' && !boss) tab = 'mine'; st.tab = tab; st.q = st.q || '';
+    function draw() {
+      var all = todoList(), q = st.q.trim(), match = function (t) { return !q || UI.wordsMatch([t.title, t.note, todoNames(t.staff)].join(' ').toLowerCase(), q.toLowerCase()); };
+      var mineN = todoMyOpen(), allN = all.filter(function (t) { return !t.done; }).length, body = '';
+      var sec = function (title, list, bad, who) { return list.length ? '<div class="td-sec' + (bad ? ' bad' : '') + '">' + esc(title) + '<span>' + list.length + '</span></div>' + list.map(function (t) { return todoRow(t, who); }).join('') : ''; };
+      if (tab === 'mine') {
+        var mine = all.filter(function (t) { return !t.done && todoMine(t) && match(t); }).sort(todoSort), t0 = new Date(NOW()).setHours(0, 0, 0, 0), g = { al: [], late: [], today: [], later: [], none: [] };
+        mine.forEach(function (t) { if (todoUnseen(t).length) g.al.push(t); else if (todoLate(t)) g.late.push(t); else if (!t.due) g.none.push(t); else if (new Date(t.due) < t0 + DAY) g.today.push(t); else g.later.push(t); });
+        body = sec('Alerts for you', g.al, 1) + sec('Late', g.late, 1) + sec('Today', g.today) + sec('Coming up', g.later) + sec('No due time', g.none);
+        if (!mine.length) body = UI.empty({ icon: 'list-check', title: q ? 'Nothing matches' : 'Nothing on your list', text: q ? 'Clear the search.' : 'Add something you need to do.' });
+      } else if (tab === 'all') {
+        var open = all.filter(function (t) { return !t.done && match(t); }), byP = {};
+        open.forEach(function (t) { (t.staff && t.staff.length ? t.staff : ['']).forEach(function (s) { (byP[s] = byP[s] || []).push(t); }); });
+        var ids = Object.keys(byP).sort(function (a, b) { return byP[b].filter(todoLate).length - byP[a].filter(todoLate).length || byP[b].length - byP[a].length; });
+        body = ids.length ? '<div class="td-grid">' + ids.map(function (sid) {
+          var list = byP[sid].sort(todoSort), late = list.filter(todoLate).length;
+          return '<div class="card td-pcard"><div class="td-ph">' + UI.avatar(sid ? todoName(sid) : '?') + '<div class="grow"><b>' + esc(sid ? todoName(sid) + (sid === m ? ' (me)' : '') : 'Nobody given yet') + '</b><small>' + list.length + ' open' + (late ? ' · <span class="bad">' + late + ' late</span>' : '') + '</small></div>' +
+            (sid && sid !== m ? UI.btn('Alert', { kind: 'o', size: 'sm', icon: 'bell-ringing', attrs: { 'data-td': 'alertp', 'data-v': sid } }) : '') + '</div>' + list.map(function (t) { return todoRow(t, (t.staff || []).length > 1); }).join('') + '</div>';
+        }).join('') + '</div>' : UI.empty({ icon: 'list-check', title: 'No open to-dos', text: 'Everything given out is done.' });
+      } else {
+        var since = NOW().getTime() - 30 * DAY, done = all.filter(function (t) { return t.done && (boss || todoMine(t) || t.by === m) && match(t) && new Date(t.doneAt || t.created || 0).getTime() >= since; }).sort(function (a, b) { return new Date(b.doneAt || 0) - new Date(a.doneAt || 0); });
+        body = done.length ? done.map(function (t) { return todoRow(t, boss); }).join('') + '<p class="b2 td-foot">Done in the last 30 days</p>' : UI.empty({ icon: 'check', title: 'Nothing done in the last 30 days' });
+      }
+      root.querySelector('.td-tabs').innerHTML = [['mine', 'My list', mineN], boss ? ['all', 'Everyone', allN] : null, ['done', 'Done', 0]].filter(Boolean).map(function (x) { return '<button type="button" role="tab" aria-selected="' + (tab === x[0]) + '" class="td-tab' + (tab === x[0] ? ' on' : '') + '" data-td="tab" data-v="' + x[0] + '">' + x[1] + (x[2] ? ' <span class="td-cnt">' + x[2] + '</span>' : '') + '</button>'; }).join('');
+      root.querySelector('.td-body').innerHTML = body;
+    }
+    root.innerHTML = '<div class="pg-h"><div><h1>To-do list</h1><p>' + (boss ? 'Your own list, and everyone\'s. Give a to-do to anyone, and send an alert when something is not done.' : 'What you need to do. Tick each one off when it is done.') + '</p></div><div class="acts">' + UI.btn('New to-do', { icon: 'plus', attrs: { 'data-td': 'new' } }) + '</div></div>' +
+      '<div class="card td-card"><div class="td-bar"><div class="td-tabs" role="tablist"></div><label class="td-q">' + i('search') + '<input type="search" placeholder="Search to-dos" aria-label="Search to-dos" value="' + esc(st.q) + '"></label></div><div class="td-body"></div></div>';
+    draw();
+    var qi = root.querySelector('.td-q input'), qt; qi.addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { st.q = qi.value; draw(); }, 150); });
+    UI.on(root, 'click', '[data-td]', function (ev, el) {
+      var a = el.getAttribute('data-td'), v = el.getAttribute('data-v'), t = v ? byId(todoList(), v) : null;
+      if (a === 'tab') { tab = st.tab = v; ctx.setParams({ tab: v }, true); draw(); }
+      else if (a === 'new') todoForm(null, tab === 'all' ? {} : null);
+      else if (a === 'tick' && t) todoTick(t);
+      else if (a === 'open' && t) { todoForm(t); if (todoCanEdit(t)) ctx.setParams({ todo: t.id }, true); }
+      else if (a === 'alert' && t) todoAlert([t]);
+      else if (a === 'alertp') todoAlert(todoList().filter(function (x) { return !x.done && (x.staff || []).indexOf(v) >= 0; }).sort(todoSort), [v]);
+    });
+    ctx.on('data', function () { if (document.contains(root)) draw(); });
+    if (!UI.top()) {
+      if (p.todo && byId(todoList(), p.todo)) setTimeout(function () { todoForm(byId(todoList(), p.todo)); }, 0);
+      else if (p.action === 'add' && !st.added) { st.added = 1; setTimeout(function () { todoForm(null); }, 0); }
+    }
+  },
+  onData: function () {}
+};
+
+/* the sample (not the real app): a few made-up to-dos for each company */
+DATA_INIT.push(function (d) {
+  if (d.todos) return;
+  var us = d.users.filter(function (u) { return u.active; }), own = (us.filter(function (u) { return u.superAdmin; })[0] || us[0] || {}).id, oth = us.filter(function (u) { return u.id !== own; }).map(function (u) { return u.id; });
+  var p = function (k) { return oth[k % Math.max(1, oth.length)] || own; }, now = NOW().getTime(), iso = function (ms) { return new Date(ms).toISOString(); };
+  d.todos = [
+    { id: 'td1', title: 'Wash the Myvi before the 3 PM pick-up', note: 'Inside and out, and fill the tank.', staff: [p(0)], due: iso(now - 50 * 60000), important: true, done: false, by: own, created: iso(now - 5 * 36e5), alerts: [] },
+    { id: 'td2', title: 'Renew road tax for the Axia', note: '', staff: [p(1)], due: iso(now + 26 * 36e5), important: false, done: false, by: own, created: iso(now - DAY), alerts: [{ id: 'tda1', at: iso(now - 2 * 36e5), by: own, to: [p(1)], msg: 'Please update me on this', seen: {} }] },
+    { id: 'td3', title: 'Collect the spare key from the workshop', note: 'Ask for Ah Seng.', staff: [p(2)], due: null, important: false, done: false, by: own, created: iso(now - 3 * 36e5), alerts: [] },
+    { id: 'td4', title: 'Call the insurance about the claim', note: '', staff: [own], due: iso(now + 4 * 36e5), important: false, done: false, by: own, created: iso(now - 36e5), alerts: [] },
+    { id: 'td5', title: 'Top up the office printer paper', note: '', staff: [p(0)], due: null, important: false, done: true, doneAt: iso(now - 3 * 36e5), doneBy: p(0), by: own, created: iso(now - 2 * DAY), alerts: [] }
+  ];
+});
+
 /* ---- pages/transactions.js ---- */
 /* ===================================================================
    Page: Transactions (#page=transactions)
@@ -27097,6 +27428,8 @@ if (!window.FMS_REAL) fmsMain();
       return { id: t.id, name: t.name || '', type: t.type || 'General', at: DT(t.at), status: t.status || 'Pending', agents: (t.staff || []).filter(function (a) { return staffBy[a]; }), wa: wa, waErr: Object.assign({}, t.waErr || {}), booking: codeOf[t.booking] || null,
         note: t.note || '', voice: (t.voice || []).map(function (x) { return fileObj(x); }), photos: (t.photos || []).map(function (p) { return fileObj(p); }), created: DT(t.created), by: nameOf(t.by) };
     });
+    /* to-do list (22 Dec 2026): the phone's own records, used as they are (times stay ISO strings) */
+    d.todos = (colls.todos || []).map(function (t) { return JSON.parse(JSON.stringify(t)); });
     d.autoRules = (colls.autoRules || []).map(function (r) { return { id: r.id, kind: r.kind, car: r.car || null, loc: r.loc || null, on: r.on !== false, staff: r.staff || [] }; });
 
     /* activity log (newest first) */
@@ -27164,7 +27497,7 @@ if (!window.FMS_REAL) fmsMain();
     return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + 'T' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes()) + ':' + p2(t.getUTCSeconds()) + '+08:00';
   }
   var dayMY = function (v) { var s = isoMY(v); return s ? s.slice(0, 10) : null; };
-  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', invoices: 'invoices', receipts: 'receipts', papers: 'papers', summons: 'summons', jobs: 'jobs', instalments: 'instalments', vendors: 'vendors', downtime: 'downtime', users: 'staff', employees: 'staff', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
+  var WEB_TO_RAW = { todos: 'todos', bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', invoices: 'invoices', receipts: 'receipts', papers: 'papers', summons: 'summons', jobs: 'jobs', instalments: 'instalments', vendors: 'vendors', downtime: 'downtime', users: 'staff', employees: 'staff', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
   var QT_WEB = ['at', 'start', 'end', 'by', 'booking', 'sent', 'updatedAt'];
   var fpath = function (f) { return !f ? '' : f.path ? f.path : f.dataUrl ? f.dataUrl.length + ':' + (f.name || '') : f.url || ''; };
   function vCar(c) {
@@ -27261,6 +27594,10 @@ if (!window.FMS_REAL) fmsMain();
     downtime: { v: function (x) { return JSON.stringify([x.car, x.reason, isoMY(x.from), isoMY(x.to), x.job || null, x.note || '', !!x.back]); },
       a: function (x, r) { r.car = x.car; r.reason = x.reason || 'Other'; r.from = isoMY(x.from); r.to = isoMY(x.to); r.job = x.job || null; r.note = x.note || ''; r.back = !!x.back; return r; } }
   };
+  /* to-do list: the web keeps the stored shape, so it is saved field for field (alerts and who has seen them included) */
+  var TODO_KEYS = ['title', 'note', 'staff', 'due', 'important', 'done', 'doneAt', 'doneBy', 'by', 'created', 'alerts', 'dueAlerted'];
+  FL.todos = { v: function (x) { return JSON.stringify(TODO_KEYS.map(function (k) { return x[k] === undefined ? null : x[k]; })); },
+    a: function (x, r, c) { TODO_KEYS.forEach(function (k) { if (x[k] !== undefined) r[k] = x[k]; }); r.by = r.by || c.meId; r.created = r.created || isoMY(new Date()); return r; } };
   var FL_KINDS = Object.keys(FL);
   function vQuote(q) { var o = {}; Object.keys(q).sort().forEach(function (k) { var v = q[k]; o[k] = v instanceof Date ? isoMY(v) : v; }); return JSON.stringify(o); }
 

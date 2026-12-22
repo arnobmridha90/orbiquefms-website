@@ -2,10 +2,11 @@
    Every section as grouped tiles, hidden when the person cannot open it. Badges: Maintenance (overdue now), Deposits (waiting).
    The old Schedule / Cars / Customers / Money screens that lived here now belong to their own modules. */
 function moreBadges() {
-  var out = { maint: 0, dep: 0, tasks: 0 };
+  var out = { maint: 0, dep: 0, tasks: 0, todos: 0 };
   try { if (can('maintenance.view') && typeof Maint !== 'undefined') out.maint = Maint.dueItems().filter(function (i) { return i.level === 'overdue'; }).length; } catch (e) {}
   if (can('deposits.view')) out.dep = S.bookings.filter(function (b) { return b.paymentStatus === 'Refund Pending'; }).length;
   if (can('tasks.view')) out.tasks = openTasksOf(S.me);
+  if (typeof tdMyOpen === 'function') out.todos = tdMyOpen();
   return out;
 }
 /* Transactions (Arnob, 16 Dec 2026): cash and bank-ins, staff money, instalments, expenses and deposits in one place.
@@ -54,6 +55,7 @@ var MORE_GROUPS = function (bd) {
     ['Daily', [
       ['#schedule', 'cal', 'Schedule', can('bookings.view')],
       ['#tasks', 'task', 'Tasks', can('tasks.view'), bd.tasks, 'blue'],
+      ['#todos', 'check', 'To-do list', true, bd.todos, (S.todos || []).some(function (t) { return !t.done && (t.staff || []).indexOf(S.me) >= 0 && (tdUnseen(t).length || tdLate(t)); }) ? 'red' : 'blue'],
       ['#availability', 'search', 'Availability', can('bookings.view')],
       ['#calendar', 'grid', 'Calendar', can('bookings.view')]]],
     ['Money', [

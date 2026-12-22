@@ -84,6 +84,12 @@ function needsYou() {
     if (ins.length) out.push({ key: 'inst', title: 'Instalments due', tone: insOver.length ? 'red' : 'amber', n: ins.length, hint: insHint, more: '#instalments', moreLabel: 'Open Instalments',
       rows: ins.map(function (r) { return '<a class="card2" href="#instalments"><div class="c2-main"><div class="c2-t1">' + esc(r.plate || '') + '</div><div class="c2-t2">' + esc(r.text || dFull(r.due)) + '</div></div><div class="c2-end">' + rm(r.amt) + '</div></a>'; }) });
   }
+  /* my to-dos that are late or carry an alert I have not answered (todos.js): first, everyone has a list */
+  if (typeof tdUnseen === 'function') {
+    var tds = (S.todos || []).filter(function (t) { return !t.done && tdMine(t) && (tdUnseen(t).length || tdLate(t)); }).sort(tdSort);
+    if (tds.length) out.unshift({ key: 'todo', title: 'Your to-dos', tone: 'red', n: tds.length, hint: tds.filter(function (t) { return tdUnseen(t).length; }).length ? 'The owner sent you an alert' : 'Past their due time', more: '#todos', moreLabel: 'Open my to-do list',
+      rows: tds.map(function (t) { var a = tdUnseen(t).slice(-1)[0]; return '<a class="card2" href="#todos"><div class="c2-main"><div class="c2-t1">' + esc(t.title) + '</div><div class="c2-t2">' + esc(a ? (a.auto ? 'Past its due time' : 'Alert from ' + firstName(who(a.by))) + (a.msg ? ': ' + a.msg : '') : tdDueText(t)) + '</div></div><div class="c2-end">' + chip(a ? 'Alert' : 'Late', 'red') + '</div></a>'; }) });
+  }
   return out;
 }
 function hmNeedsOpen(key) {

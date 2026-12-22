@@ -514,6 +514,8 @@
       return { id: t.id, name: t.name || '', type: t.type || 'General', at: DT(t.at), status: t.status || 'Pending', agents: (t.staff || []).filter(function (a) { return staffBy[a]; }), wa: wa, waErr: Object.assign({}, t.waErr || {}), booking: codeOf[t.booking] || null,
         note: t.note || '', voice: (t.voice || []).map(function (x) { return fileObj(x); }), photos: (t.photos || []).map(function (p) { return fileObj(p); }), created: DT(t.created), by: nameOf(t.by) };
     });
+    /* to-do list (22 Dec 2026): the phone's own records, used as they are (times stay ISO strings) */
+    d.todos = (colls.todos || []).map(function (t) { return JSON.parse(JSON.stringify(t)); });
     d.autoRules = (colls.autoRules || []).map(function (r) { return { id: r.id, kind: r.kind, car: r.car || null, loc: r.loc || null, on: r.on !== false, staff: r.staff || [] }; });
 
     /* activity log (newest first) */
@@ -581,7 +583,7 @@
     return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + 'T' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes()) + ':' + p2(t.getUTCSeconds()) + '+08:00';
   }
   var dayMY = function (v) { var s = isoMY(v); return s ? s.slice(0, 10) : null; };
-  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', invoices: 'invoices', receipts: 'receipts', papers: 'papers', summons: 'summons', jobs: 'jobs', instalments: 'instalments', vendors: 'vendors', downtime: 'downtime', users: 'staff', employees: 'staff', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
+  var WEB_TO_RAW = { todos: 'todos', bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', invoices: 'invoices', receipts: 'receipts', papers: 'papers', summons: 'summons', jobs: 'jobs', instalments: 'instalments', vendors: 'vendors', downtime: 'downtime', users: 'staff', employees: 'staff', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
   var QT_WEB = ['at', 'start', 'end', 'by', 'booking', 'sent', 'updatedAt'];
   var fpath = function (f) { return !f ? '' : f.path ? f.path : f.dataUrl ? f.dataUrl.length + ':' + (f.name || '') : f.url || ''; };
   function vCar(c) {
@@ -678,6 +680,10 @@
     downtime: { v: function (x) { return JSON.stringify([x.car, x.reason, isoMY(x.from), isoMY(x.to), x.job || null, x.note || '', !!x.back]); },
       a: function (x, r) { r.car = x.car; r.reason = x.reason || 'Other'; r.from = isoMY(x.from); r.to = isoMY(x.to); r.job = x.job || null; r.note = x.note || ''; r.back = !!x.back; return r; } }
   };
+  /* to-do list: the web keeps the stored shape, so it is saved field for field (alerts and who has seen them included) */
+  var TODO_KEYS = ['title', 'note', 'staff', 'due', 'important', 'done', 'doneAt', 'doneBy', 'by', 'created', 'alerts', 'dueAlerted'];
+  FL.todos = { v: function (x) { return JSON.stringify(TODO_KEYS.map(function (k) { return x[k] === undefined ? null : x[k]; })); },
+    a: function (x, r, c) { TODO_KEYS.forEach(function (k) { if (x[k] !== undefined) r[k] = x[k]; }); r.by = r.by || c.meId; r.created = r.created || isoMY(new Date()); return r; } };
   var FL_KINDS = Object.keys(FL);
   function vQuote(q) { var o = {}; Object.keys(q).sort().forEach(function (k) { var v = q[k]; o[k] = v instanceof Date ? isoMY(v) : v; }); return JSON.stringify(o); }
 

@@ -24,6 +24,7 @@ var PAGE_META = {
   'summons': ['Summons', 'gavel', 'summons.view'],
   'deposits': ['Deposit refunds', 'cash-banknote', 'deposits.view'],
   'tasks': ['Tasks', 'checklist', 'tasks.view'],
+  'todos': ['To-do list', 'list-check', null],
   'calendar': ['Calendar', 'calendar', 'calendar.view'],
   'cars': ['Cars', 'car', 'cars.view'],
   'availability': ['Availability Checker', 'calendar-search', 'calendar.view'],
@@ -251,6 +252,8 @@ function menuBase() {
   if (!has('quotes')) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k, 0, 'quotes'); });
   if (!has('transactions')) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k + 1, 0, 'transactions'); });
   if (!has('transactions')) groups[0].items.push('transactions');
+  /* To-do list (22 Dec 2026) goes under Tasks in a menu saved before it existed */
+  if (!has('todos')) { var tput = false; groups.forEach(function (g) { var k = g.items.indexOf('tasks'); if (k >= 0 && !tput) { g.items.splice(k + 1, 0, 'todos'); tput = true; } }); if (!tput) groups[0].items.unshift('todos'); }
   /* Documents (Arnob, 16 Dec 2026): Quotations, Reports and Invoices sit under it; it takes the place of the first of them */
   if (!has('documents')) {
     var put = false;
@@ -331,7 +334,10 @@ function navItem(id) {
     var hb = HUBS[id], here = S.page === hb.page || hubOf(S.page, S.params) === id;
     return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + hb.page + '"' + (here ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + i('chevron-right', 'chev') + '</button>';
   }
-  return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + id + '"' + (cur ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span></button>';
+  /* To-do list: how many of mine are open, red when one is late or carries an alert I have not answered */
+  var badge = '';
+  if (id === 'todos' && typeof todoMyOpen === 'function') { var tn = todoMyOpen(), hot = todoList().some(function (t) { return !t.done && todoMine(t) && (todoUnseen(t).length || todoLate(t)); }); if (tn) badge = '<span class="d-badge' + (hot ? ' hot' : '') + '">' + (tn > 99 ? '99+' : tn) + '</span>'; }
+  return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + id + '"' + (cur ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + badge + '</button>';
 }
 function unreadCount() { return D().notifications.filter(function (n) { return !n.read; }).length; }
 function dashShell() {
