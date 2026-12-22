@@ -189,7 +189,7 @@ function nbProblems() {
   var add = function (key, sec, text, short) { out.push({ key: key, sec: sec, text: text, short: short || text }); };
   if (!can('bookings.create')) add('access', 'top', 'You cannot make bookings', 'Needs Make bookings access');
   if (mode !== 'edit') add('price', 'price', 'Setting prices needs Edit amounts access', 'Needs Edit amounts access');
-  if (!NB.cust || NB.editCust) {
+  if (!NB.blank && (!NB.cust || NB.editCust)) {
     if (!String(f.name).trim()) add('name', 'cust', 'Add the customer\'s full name', 'Add the customer\'s name');
     if (digits(f.phone).length < 9) add('phone', 'cust', digits(f.phone).length ? 'This phone number looks too short' : 'Add the customer\'s phone', 'Add the customer\'s phone');
     if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) add('email', 'cust', 'This email does not look right', 'Check the email');
@@ -455,7 +455,7 @@ function nbFooter(probs) {
   }
   var off = !!first, step = NB.step || 1, back = step > 1 ? '<button type="button" class="btn ghost nb-back" id="nb_back" aria-label="Back">' + I('back') + '</button>' : '';
   var main = step < 5 ? '<button type="button" class="btn nb-save nb-next" id="nb_next">Next: ' + esc(NB_STEPS[step].short) + I('chev') + '</button>'
-    : '<button type="button" class="btn nb-save' + (off ? ' off' : '') + '" id="nb_save" aria-disabled="' + off + '"' + (NB_SAVING ? ' disabled' : '') + '>' + (off ? esc(first.short) : I('check', 2.4) + 'Submit booking') + '</button>';
+    : '<button type="button" class="btn nb-save' + (off ? ' off' : '') + '" id="nb_save" aria-disabled="' + off + '"' + (NB_SAVING ? ' disabled' : '') + '>' + (off ? esc(first.short) : NB.blank ? I('send', 2.2) + 'Send blank form' : I('check', 2.4) + 'Submit booking') + '</button>';
   return bd + '<div class="stickybar-in"><div class="tot">' + tot + '</div>' + back + main + '</div>';
 }
 function nbPaint() {
@@ -504,7 +504,7 @@ function nbStepBar() {
 function nbStepBody(probs) {
   var n = NB.step || 1;
   if (n === 1) return nbDatesSection(probs) + nbCarSection(probs) + nbBlankCard();
-  if (n === 2) return nbCustSection(probs) + nbIdSection();
+  if (n === 2) return nbBlankChoice() + (NB.blank ? '' : nbCustSection(probs) + nbIdSection());
   if (n === 3) return nbPriceSection(probs) + nbCoverSection(probs);
   if (n === 4) return nbPlacesSection(probs) + nbAgentSection();
   return nbSummary(probs) + nbPaySection();
@@ -607,7 +607,8 @@ function nbSummary(probs) {
   var s = new Date(NB.s), e = new Date(NB.e), m = k && e > s ? calcBooking(nbTemp()) : null, t = nbTemp();
   var h = card(1, 'Car and dates', row('Car', k ? esc(k.plate + ' · ' + k.make + ' ' + k.model) : '<span class="red">No car yet</span>') + row('Pick-up', esc(dLong(s) + ', ' + hm(s))) + row('Return', esc(dLong(e) + ', ' + hm(e))) + row('Length', e > s ? esc(durationText(s, e)) : ''));
   var docs = NB.docs || {}, nd = ['icFront', 'icBack', 'passport', 'licence', 'poa'].filter(function (x) { return docs[x]; }).length + (docs.other || []).length;
-  h += card(2, 'Customer', row('Name', esc(f.name || (c ? c.name : ''))) + row('Phone', esc(f.phone)) + row('IC / Passport', f.ic ? esc(maskIC(f.ic)) : '') + row('Nationality', esc(f.nationality)) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + dFull(f.licenceExp + 'T12:00:00') : ''].filter(Boolean).join(', '))) + row('Papers', nd ? nd + ' photo' + (nd > 1 ? 's' : '') : 'None yet') + (c ? '' : '<div class="small muted">A new customer is saved with this booking.</div>'));
+  if (NB.blank) h += card(2, 'Customer', row('Customer', 'Fills in the booking form') + '<div class="small muted">They type their details, add their IC or passport and licence photos, and sign.</div>');
+  else h += card(2, 'Customer', row('Name', esc(f.name || (c ? c.name : ''))) + row('Phone', esc(f.phone)) + row('IC / Passport', f.ic ? esc(maskIC(f.ic)) : '') + row('Nationality', esc(f.nationality)) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + dFull(f.licenceExp + 'T12:00:00') : ''].filter(Boolean).join(', '))) + row('Papers', nd ? nd + ' photo' + (nd > 1 ? 's' : '') : 'None yet') + (c ? '' : '<div class="small muted">A new customer is saved with this booking.</div>'));
   h += card(3, 'Price', (money && m ? row('Rent', '<span class="money">' + rm(m.rent) + '</span> · ' + esc(m.duration)) + row('Damage cover', t.cover ? esc(t.cover.name) + ' · <span class="money">' + rm(m.coverTotal) + '</span>' : 'None') + (m.discount ? row('Discount', '<span class="money">-' + rm(m.discount) + '</span>') : '') + (m.others ? row('Others', '<span class="money">' + rm(m.others) + '</span>') : '') + row('Deposit', '<span class="money">' + rm(m.deposit) + '</span>') : row('Damage cover', t.cover ? esc(t.cover.name) : 'None')) +
     '');
   h += card(4, 'Pick-up and drop-off', row('Agent', NB.agents.length ? esc(NB.agents.map(function (x) { return who(x); }).join(', ')) : 'Auto-assign') + row('Pick-up', esc(placeKindText(t, 'pick') || 'Not chosen') + (t.pickNote ? '<small>' + esc(t.pickNote) + '</small>' : '')) + row('Return', esc(placeKindText(t, 'ret') || 'Not chosen') + (t.retNote ? '<small>' + esc(t.retNote) + '</small>' : '')) + (money && m && (m.delivery || m['return']) ? row('Delivery and return fees', '<span class="money">' + rm(m.delivery + m['return']) + '</span>') : ''));
@@ -623,6 +624,12 @@ function nbBlankCard() {
   return '<div class="formcard nb-blank"><div class="nb-blank-h">' + I('send') + '<div class="grow"><b>Let the customer fill in the rest</b><div class="small muted">Send a blank booking form for this car and these dates. The customer types their details, uploads their IC or passport and licence, and signs. The price comes from the car.</div></div></div>' +
     '<button type="button" class="btn ghost nb-blank-btn" id="nb_blank"' + (NB_SAVING ? ' disabled' : '') + '>' + I('send') + 'Send blank form to customer</button></div>';
 }
+/* the Customer page: staff type the customer, or leave it to the customer (a blank booking form) */
+function nbBlankChoice() {
+  var b = !!NB.blank, opt = function (v, t, sub) { return '<button type="button" class="nb-cov' + ((v === 'blank') === b ? ' on' : '') + '" data-who="' + v + '"><span class="nb-radio"></span><span class="grow"><b>' + t + '</b><small>' + sub + '</small></span></button>'; };
+  return '<div class="formcard nb-who"><h3>Who fills in the customer details?</h3>' + opt('staff', 'I type them now', 'Find the customer or add a new one') +
+    opt('blank', 'The customer, on the booking form', 'You set the price, pick-up and agent. They type their details, add their papers and sign.') + '</div>';
+}
 function nbSendBlank() {
   var n = NB; if (!n || NB_SAVING) return;
   /* everything but the customer must be right: the car, the dates, the price and the places (they come filled in) */
@@ -635,7 +642,7 @@ function nbSendBlank() {
     return confirm({ icon: 'warn', title: 'Car held for ' + firstName(hd.name), text: 'The WhatsApp assistant is holding this car for ' + hd.name + ' for ' + hd.min + ' more min. Send a blank form for it anyway?', ok: 'Send anyway', cancel: 'Go back', primary: 'cancel' })
       .then(function (y) { if (y) n.heldOk = hd.name; return y; });
   });
-  NB_SAVING = true; var btn = $('#nb_blank'); if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  NB_SAVING = true; var btn = $('#nb_blank') || $('#nb_save'); if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
   steps.then(function (ok) { return new Promise(function (res) { nbAfterSheet(function () { res(ok); }); }); }).then(function (ok) {
     if (!ok || NB !== n) { NB_SAVING = false; if (NB === n) render(false, true); return; }
     n.blank = true; n.cust = null; n.editCust = false; n.docs = null; n.icCheck = null;
@@ -648,6 +655,7 @@ function nbSendBlank() {
 function nbWireFooter() {
   var sv = $('#nb_save'); if (sv) sv.onclick = saveNew;
   var bl = $('#nb_blank'); if (bl) bl.onclick = nbSendBlank;
+  $$('[data-who]').forEach(function (b) { b.onclick = function () { NB.blank = b.dataset.who === 'blank'; NB.tried = false; nbSaveDraft(); render(false, true); }; });
   var nx = $('#nb_next'); if (nx) nx.onclick = nbNext;
   var bkb = $('#nb_back'); if (bkb) bkb.onclick = function () { nbGoStep((NB.step || 1) - 1); };
   var tb = $('#nb_totbtn'); if (tb) tb.onclick = function () { NB.open.bd = !NB.open.bd; nbPaint(); };
@@ -858,6 +866,7 @@ function nbFocusProblem(p) {
 }
 function saveNew() {
   var n = NB; if (!n || NB_SAVING) return;
+  if (n.blank) return nbSendBlank();   /* the customer fills in their details on the booking form */
   var probs = nbProblems();
   if (probs.length) {
     n.tried = true;

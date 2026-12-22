@@ -249,3 +249,5 @@
 .nb-blank-btn { width: 100%; justify-content: center; gap: 8px; }
 .nb-blank-btn svg { width: 18px; height: 18px; }
 .nb-rate { display: block; font-weight: 650; color: var(--text); white-space: nowrap; }
+.nb-who { display: flex; flex-direction: column; gap: 8px; }
+.nb-who h3 { margin: 0 0 4px; }

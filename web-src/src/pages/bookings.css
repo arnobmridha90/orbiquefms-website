@@ -373,3 +373,12 @@
 .bkx-slot > .bkx-card-a:first-child{padding-top:0}
 .bkx-slot .bkx-mon{max-width:560px}
 .bkx-sec-h .btn{text-transform:none;letter-spacing:0}
+/* New booking, Customer page: who fills in the customer details */
+.bkx-whos { display: flex; flex-direction: column; gap: 8px; }
+.bkx-whoo { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--line, #D9DCE2); border-radius: 10px; background: #fff; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.bkx-whoo b { display: block; font-size: 14px; }
+.bkx-whoo small { display: block; font-size: 12.5px; color: var(--muted, #697080); margin-top: 2px; }
+.bkx-whoo.on { border-color: var(--primary, #1E6BFF); background: rgb(var(--primary-rgb, 30 107 255) / .06); }
+.bkx-whor { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 2px solid #B8BEC9; border-radius: 50%; position: relative; }
+.bkx-whoo.on .bkx-whor { border-color: var(--primary, #1E6BFF); }
+.bkx-whoo.on .bkx-whor::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--primary, #1E6BFF); }
