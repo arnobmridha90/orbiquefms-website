@@ -90,3 +90,12 @@
 .sc-l2 .sc-car { display: inline-flex; vertical-align: middle; width: 40px; height: 26px; margin-right: 6px; align-items: center; justify-content: center; }
 .sc-l2 .sc-car svg { width: 38px; height: auto; }
 .sc-l2 .sc-car img.carphoto { width: 40px; height: 26px; object-fit: cover; border-radius: 5px; background: #EEF0F3; }
+/* shorter header (22 Dec): Next 7 days, All upcoming and Pick a date live at the end of the day strip */
+.sc-view { margin: 2px 0 6px; }
+.sc-view a { min-height: 38px; }
+.sc-day.sc-wide { min-width: 96px; }
+.sc-day.sc-wide span { text-transform: none; }
+.sc-day.sc-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 76px; color: var(--muted); }
+.sc-day.sc-pick svg { width: 18px; height: 18px; }
+.sc-day.sc-pick.on svg { color: #fff; }
+.sc-days { margin-bottom: 8px; }

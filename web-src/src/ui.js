@@ -93,8 +93,9 @@ var UI = (function () {
   /* ---------------- statuses and chips ---------------- */
   /* the reference colours for every status family; UI.status(family, value) draws the tonal chip */
   U.STATUS = {
-    booking: { 'Pending': '#94a3b8', 'Confirmed': '#0891b2', 'Agreement Sent': '#ef4444', 'Agreement Signed': '#6366f1', 'Car Delivered': '#22c55e', 'Car Returned': '#3b82f6', 'Completed': '#6b7280', 'Cancelled': '#9ca3af' },
-    payment: { '': '#94a3b8', 'None': '#94a3b8', 'Deposit due': '#ef4444', 'Deposit Received': '#eab308', 'Full Payment Received': '#10b981', 'Extension due': '#ef4444', 'Extension paid': '#22c55e', 'Refund Pending': '#3b82f6', 'Deposit Refunded': '#f97316' },
+    /* one meaning per colour (22 Dec 2026 design audit): green done, amber waiting, red act now, blue car on the road, grey closed */
+    booking: { 'Pending': '#C27803', 'Confirmed': '#6B7280', 'Agreement Sent': '#C27803', 'Agreement Signed': '#15803D', 'Car Delivered': '#2563EB', 'Car Returned': '#2563EB', 'Completed': '#6B7280', 'Cancelled': '#9CA3AF', 'Late return': '#DC2626' },
+    payment: { '': '#9CA3AF', 'None': '#9CA3AF', 'Deposit due': '#C27803', 'Deposit Received': '#15803D', 'Full Payment Received': '#15803D', 'Extension due': '#DC2626', 'Extension paid': '#15803D', 'Refund Pending': '#C27803', 'Deposit Refunded': '#6B7280' },
     task: { 'Pending': '#f59e0b', 'In Progress': '#3b82f6', 'Completed': '#22c55e', 'Cancelled': '#9ca3af' },
     wa: { 'Not Sent': '#9ca3af', 'Sending': '#f59e0b', 'Template Sent': '#3b82f6', 'Reply Received': '#f59e0b', 'Details Sent': '#22c55e', 'Failed': '#ef4444' },
     summons: { 'Needs a booking': '#f59e0b', 'Ready to charge': '#3b82f6', 'Check, then charge': '#f59e0b', 'Charged': 'primary', 'Paid': '#22c55e', 'Waived': '#9ca3af', 'Disputed': '#ef4444' },
@@ -106,10 +107,14 @@ var UI = (function () {
     flag: { 'Blacklisted': '#ef4444', 'Be careful': '#f59e0b', 'VIP': '#3b82f6', 'Has notes': '#6b7280', 'Repeat': '#22c55e', 'Info': '#6b7280' },
     active: { 'Active': '#22c55e', 'Inactive': '#9ca3af', 'Switched off': '#9ca3af', 'On': '#22c55e', 'Off': '#9ca3af' }
   };
+  /* each booking and payment status has its own icon, so colour is never the only signal */
+  U.ST_ICON = { 'Pending': 'clock', 'Confirmed': 'check', 'Agreement Sent': 'send', 'Agreement Signed': 'circle-check', 'Car Delivered': 'car', 'Car Returned': 'arrow-back-up', 'Completed': 'check', 'Cancelled': 'x', 'Late return': 'alert-triangle',
+    'Deposit due': 'clock', 'Deposit Received': 'check', 'Full Payment Received': 'circle-check', 'Extension due': 'alert-triangle', 'Extension paid': 'check', 'Refund Pending': 'clock', 'Deposit Refunded': 'arrow-back-up' };
   U.status = function (family, value, label, o) {
     var map = U.STATUS[family] || {}, c = map[value] || '#94a3b8';
     if (c === 'primary') c = B().primary;
-    return '<span class="ui-st' + (o && o.sm ? ' sm' : '') + '" style="--sc:' + c + '"' + (o && o.attrs ? U.attrs(o.attrs) : '') + '>' + (o && o.icon ? i(o.icon) : '') + e(label || value || 'None') + '</span>';
+    var ic = (o && o.icon) || ((family === 'booking' || family === 'payment') && U.ST_ICON[value]);
+    return '<span class="ui-st' + (o && o.sm ? ' sm' : '') + '" style="--sc:' + c + '"' + (o && o.attrs ? U.attrs(o.attrs) : '') + '>' + (ic ? i(ic) : '') + e(label || value || 'None') + '</span>';
   };
   /* tone: ok | warn | bad | info | pri | grey, or any #hex colour */
   U.chip = function (label, tone, o) {
@@ -927,6 +932,32 @@ var UI = (function () {
      Rows: plate in bold, then model and colour, then a badge: Free / Booked KLT-x until 21 Oct / In workshop / Not in use / Sold.
      With dates, free cars come first. Matching ignores spaces and dashes in the plate ('vkp4418' finds VKP 4418).
      ctrl.setDates(start, end, exceptId) re-checks the badges. */
+  /* An error under the field it is about (22 Dec 2026, design audit fix 5), instead of a toast that goes away.
+     UI.fieldErr(scope, key or element, message): marks the field red, writes the message under it, scrolls to it and
+     focuses it; it goes away as soon as the field changes. Answers false, so a dialog's onClick can return it. A key
+     that is not found falls back to a toast. UI.clearFieldErrs(scope) removes them all. */
+  U.fieldErr = function (scope, k, msg) {
+    scope = scope || document;
+    var el = typeof k === 'string' ? scope.querySelector('[data-key="' + k + '"]') || scope.querySelector('#' + k) : k;
+    var box = el ? el.closest('.inp') || el.closest('label') || (el.matches('input,select,textarea,button') ? el.parentElement : el) : null;
+    if (!box) { U.toast(msg, { tone: 'warn' }); return false; }
+    var old = box.querySelector(':scope > .ui-err.ui-ferr'); if (old) old.remove();
+    /* car, customer and date fields keep their value in a hidden input: the part people see is the button or box next to it */
+    var hid = el.type === 'hidden', see = hid ? box.querySelector('button,input:not([type="hidden"])') : el.matches('input,select,textarea,button') ? el : el.querySelector('input:not([type="hidden"]),select,textarea,button');
+    var m = document.createElement('span'); m.className = 'ui-err ui-ferr'; m.setAttribute('role', 'alert'); m.innerHTML = i('alert-circle'); m.appendChild(document.createTextNode(msg));
+    if (!box.querySelector(':scope > .ui-err')) box.appendChild(m);   /* the field may already say what is wrong */
+    box.classList.add('bad', 'ui-ferr-on');
+    var done = function () { m.remove(); box.classList.remove('bad', 'ui-ferr-on'); box.removeEventListener('input', done, true); box.removeEventListener('change', done, true); box.removeEventListener('click', done, true); };
+    box.addEventListener('input', done, true); box.addEventListener('change', done, true);
+    if (hid || !el.matches('input,select,textarea')) box.addEventListener('click', done, true);
+    try { box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch (x) {}
+    if (see) { try { see.focus({ preventScroll: true }); } catch (x) {} }
+    return false;
+  };
+  /* for forms that draw their own errors: go to the first field that is marked */
+  U.toFirstErr = function (scope) { var b = scope && scope.querySelector('.inp.bad'), f = b && b.querySelector('button,input:not([type="hidden"]),select,textarea'); if (b) b.scrollIntoView({ block: 'center' }); if (f) { try { f.focus({ preventScroll: true }); } catch (x) {} } return false; };
+  U.clearFieldErrs = function (scope) { (scope || document).querySelectorAll('.ui-ferr').forEach(function (m) { var b = m.parentElement; m.remove(); if (b) b.classList.remove('bad', 'ui-ferr-on'); }); };
+
   U.carPicker = function (el, o) {
     var a = mountArgs(el, o); el = a[0]; o = a[1];
     var opts = Object.assign({ key: 'car', label: 'Car', placeholder: 'Choose a car', title: 'Choose a car', searchPlaceholder: 'Plate, model or colour', recentKey: 'car-' + B().id, emptyText: 'No cars yet. Add one on the Cars page.', noMatchHelp: 'Try the numbers of the plate, or the model.' }, o);

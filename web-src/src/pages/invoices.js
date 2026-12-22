@@ -338,8 +338,8 @@ function invSend(no, opts) {
     /* there is no public link to the PDF yet: the PDF is saved here and attached in WhatsApp or the email */
     var text = (st.msg || msg).replace(/:?\s*\{url\}/, '.').replace(/\.\.$/, '.');
     if (st.ch === 'download') { invDocPdf(invModel(x.no)); invLogSent(x, 'Download', ''); return; }
-    if (st.ch === 'email') { if (!/^\S+@\S+\.\S+$/.test(st.email || '')) { UI.toast('Type the customer email', { tone: 'warn' }); return false; } invLogSent(x, 'Email', st.email); UI.toast('Email with ' + x.no + '.pdf sent to ' + st.email + ' (sample: no real email leaves this page)'); return; }
-    if (!invPhoneOk(st.phone)) { UI.toast('Check the phone number first', { tone: 'warn' }); return false; }
+    if (st.ch === 'email') { if (!/^\S+@\S+\.\S+$/.test(st.email || '')) return UI.fieldErr(d.body, 'email', 'Type the customer email, like name@example.com'); invLogSent(x, 'Email', st.email); UI.toast('Email with ' + x.no + '.pdf sent to ' + st.email + ' (sample: no real email leaves this page)'); return; }
+    if (!invPhoneOk(st.phone)) return UI.fieldErr(d.body, 'phone', 'Check the phone number first');
     if (st.ch === 'open') { invDocPdf(invModel(x.no)); text += '\n\n(The PDF is attached.)'; try { window.open('https://wa.me/' + invWaNumber(st.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) { /* blocked by the viewer */ } invLogSent(x, 'Open in WhatsApp', invWaNumber(st.phone)); UI.toast('The PDF is saved and WhatsApp is open with the message. Attach the PDF and press send there.'); return; }
     invLogSent(x, 'WhatsApp', invWaNumber(st.phone)); UI.toast(x.no + ' sent on WhatsApp to ' + invWaNumber(st.phone) + ' from the business number (sample)');
   };
@@ -1063,7 +1063,7 @@ function invAddSlip(p) {
   };
   var foot = function () { return [{ label: 'Cancel', kind: 'g' }, { label: 'Add slip', icon: 'paperclip', disabled: !!st.used, onClick: function (d) {
     var f = UI.form(d.body); st.note = f.note || '';
-    if (!st.file) { UI.toast('Choose the slip first', { tone: 'warn' }); return false; }
+    if (!st.file) return UI.fieldErr(d.body, d.body.querySelector('[data-dz]'), 'Choose the slip first');
     st.used = invSlipUsed(st.file.hash, { exceptPayment: null }); if (st.used) { d.refresh(); d.setFoot(foot()); return false; }
     var s = Object.assign(invFileSlip(st.file), { at: NOW(), by: me().name, note: st.note });
     DB.update('payments', p, { slips: (p.slips || []).concat([s]) }, { where: 'Payment', text: me().name + ' added a payment slip to the payment of ' + UI.fmt.money(p.amount) + ' on ' + p.booking });

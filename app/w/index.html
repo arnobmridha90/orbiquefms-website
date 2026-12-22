@@ -6,7 +6,7 @@
 <meta name="description" content="Click through Orbique FMS with made-up data: bookings, payments, invoices, expenses, reports, schedules and staff access.">
 <style>
 /* ---- style.css ---- */
-@import url('https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700;800&family=Raleway:wght@500;600;700;800;900&family=Poppins:wght@300;400;500;600&family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap');
+@import url('/fonts/fonts.css');
 
 /* ============================================================
    Orbique FMS v2 sample
@@ -1456,6 +1456,12 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .ui-srow-a.l{left:0}.ui-srow-a.r{right:0}
 .ui-srow.l .ui-srow-a.l,.ui-srow.r .ui-srow-a.r{display:grid}
 @media (hover:none){.ui-srow-a{display:none!important}}
+/* an error under the field it is about (UI.fieldErr) */
+.ui-ferr{display:flex;align-items:center;gap:5px;margin-top:5px;font-weight:600;font-size:12.5px;animation:ui-ferr-in .18s ease-out}
+.ui-ferr i{font-size:15px;flex:none}
+.ui-ferr-on input,.ui-ferr-on select,.ui-ferr-on textarea,.ui-ferr-on .ui-cbx-btn,.ui-ferr-on .ui-dtf-show{box-shadow:0 0 0 3px rgb(var(--error-rgb) / .14)}
+@keyframes ui-ferr-in{from{opacity:0;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.ui-ferr{animation:none}}
 
 /* ---- ../../app/m/css/dtpick.css ---- */
 /* ---- date and time picker (js/dtpick.js), shared by the phone app and the computer app ---- */
@@ -2091,6 +2097,44 @@ html.ui-locked,html.ui-locked body{overflow:hidden}
 .bkx-slot > .bkx-card-a:first-child{padding-top:0}
 .bkx-slot .bkx-mon{max-width:560px}
 .bkx-sec-h .btn{text-transform:none;letter-spacing:0}
+/* New booking, Customer page: who fills in the customer details */
+.bkx-whos { display: flex; flex-direction: column; gap: 8px; }
+.bkx-whoo { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--line, #D9DCE2); border-radius: 10px; background: #fff; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.bkx-whoo b { display: block; font-size: 14px; }
+.bkx-whoo small { display: block; font-size: 12.5px; color: var(--muted, #697080); margin-top: 2px; }
+.bkx-whoo.on { border-color: var(--primary, #1E6BFF); background: rgb(var(--primary-rgb, 30 107 255) / .06); }
+.bkx-whor { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 2px solid #B8BEC9; border-radius: 50%; position: relative; }
+.bkx-whoo.on .bkx-whor { border-color: var(--primary, #1E6BFF); }
+.bkx-whoo.on .bkx-whor::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--primary, #1E6BFF); }
+/* new booking: free cars for the chosen dates, one tap to pick */
+.bkx-free{margin-top:-4px}
+.bkx-free-h{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2);margin-bottom:8px}
+.bkx-free-h b{color:var(--text)}
+.bkx-free-h svg,.bkx-free-h i{width:16px;height:16px;color:rgb(var(--success-rgb))}
+.bkx-free-l{display:flex;flex-wrap:wrap;gap:8px}
+.bkx-free-c{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:118px;padding:8px 12px;border:1px solid var(--divider);border-radius:12px;background:#fff;cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s,transform .15s}
+.bkx-free-c:hover{border-color:rgb(var(--success-rgb));box-shadow:0 4px 14px -6px rgba(16,185,129,.45);transform:translateY(-1px)}
+.bkx-free-c b{font-size:13.5px}
+.bkx-free-c small{font-size:11.5px;color:var(--text2)}
+.bkx-free-c.papers em{color:var(--error-text);background:rgb(var(--error-rgb) / .1)}
+.bkx-free-c em{font-style:normal;font-size:10.5px;font-weight:600;color:rgb(var(--warning-rgb));background:rgb(var(--warning-rgb) / .14);border-radius:6px;padding:0 6px;margin-top:3px}
+.bkx-free-c.on{border-color:rgb(var(--success-rgb));background:rgba(16,185,129,.08);box-shadow:inset 0 0 0 1px rgb(var(--success-rgb))}
+.bkx-free-c.more{justify-content:center;align-items:center;color:var(--primary-text);font-weight:600;font-size:13px}
+@media (prefers-reduced-motion:reduce){.bkx-free-c{transition:none}.bkx-free-c:hover{transform:none}}
+/* Compact rows on the computer bookings list: at most two or three short lines a row, no car photo, and Record payment as
+   an icon. Paid and due stay on every row. */
+.pg-bookings .bkx-dens.on{color:var(--primary-text);background:rgb(var(--primary-rgb) / .1)}
+.pg-bookings.bkx-dense .bkx-list .ui-t td{padding-top:4px;padding-bottom:4px;line-height:1.3}
+.pg-bookings.bkx-dense .bkx-carph,.pg-bookings.bkx-dense .bkx-amt .bkx-bar{display:none}
+.pg-bookings.bkx-dense .bkx-car,.pg-bookings.bkx-dense .bkx-car > *,.pg-bookings.bkx-dense .bkx-per{white-space:nowrap;flex-wrap:nowrap}
+.pg-bookings.bkx-dense .bkx-car > div{max-width:210px;overflow:hidden;text-overflow:ellipsis}
+.pg-bookings.bkx-dense .bkx-sts2{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;gap:2px 6px}
+.pg-bookings.bkx-dense .bkx-sts2 .bkx-stb{grid-column:1;justify-self:start}
+.pg-bookings.bkx-dense .bkx-sts2 .bkx-pay{grid-column:2;grid-row:1 / span 2;margin:0}
+.pg-bookings.bkx-dense .bkx-sts2 .bkx-pay .btn{width:32px;height:32px;min-width:0;min-height:0;padding:0;justify-content:center}
+.pg-bookings.bkx-dense .bkx-sts2 .bkx-pay .btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pg-bookings.bkx-dense .bkx-amt-m{gap:0}
+.pg-bookings.bkx-dense .bkx-ho .bkx-ag{white-space:nowrap}
 
 /* ---- pages/brand.css ---- */
 .pg-brand{display:flex;flex-direction:column;gap:24px}
@@ -4683,6 +4727,68 @@ button.dsh-legi:hover{background:var(--hover)}
 .tm-emw{grid-column:1/-1}
 .tm-gwarn{color:var(--warning,#b26a00)}
 
+/* ---- pages/todos.css ---- */
+/* ============================================================ To-do list (22 Dec 2026) */
+.td-card{overflow:hidden}
+.td-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--divider)}
+.td-tabs{display:flex;gap:4px;background:rgb(var(--main-rgb) / .05);padding:4px;border-radius:12px}
+.td-tab{border:0;background:transparent;padding:7px 14px;border-radius:9px;font:inherit;font-weight:600;color:var(--text2);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.td-tab.on{background:var(--paper);color:var(--text);box-shadow:var(--sh-sm)}
+.td-cnt{font-size:12px;background:rgb(var(--primary-rgb) / .12);color:var(--primary-text,var(--primary));border-radius:10px;padding:1px 7px}
+.td-q{display:flex;align-items:center;gap:8px;border:1px solid var(--divider);border-radius:10px;padding:0 10px;min-width:240px;background:var(--paper)}
+.td-q input{border:0;outline:0;background:transparent;font:inherit;padding:8px 0;color:var(--text);width:100%}
+.td-q i{color:var(--text3)}
+.td-body{padding:6px 16px 16px}
+.td-sec{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text3);margin:16px 2px 8px}
+.td-sec span{margin-left:auto;text-transform:none;letter-spacing:0}
+.td-sec.bad,.td-body .bad,.td-alitem .bad,.td-allist .bad,.td-pcard .bad{color:var(--error-text,#C8242F)}
+.td-row{display:flex;align-items:stretch;border:1px solid var(--divider);border-radius:12px;margin-bottom:8px;background:var(--paper);overflow:hidden}
+.td-row.late{border-color:rgb(var(--error-rgb) / .35);box-shadow:inset 3px 0 0 rgb(var(--error-rgb))}
+.td-row.alerted{border-color:rgb(var(--error-rgb));box-shadow:0 0 0 3px rgb(var(--error-rgb) / .12),inset 3px 0 0 rgb(var(--error-rgb))}
+.td-row.done .td-t{text-decoration:line-through;color:var(--text3)}
+.td-tick{flex:none;width:48px;border:0;background:transparent;display:flex;justify-content:center;align-items:flex-start;padding-top:12px;cursor:pointer}
+.td-tick .td-c{width:24px;height:24px;border-radius:50%;border:2px solid rgb(var(--main-rgb) / .3);display:flex;align-items:center;justify-content:center;font-size:15px;color:transparent;transition:.15s}
+.td-tick:hover .td-c{border-color:rgb(var(--success-rgb))}
+.td-tick[aria-pressed="true"] .td-c{background:rgb(var(--success-rgb));border-color:rgb(var(--success-rgb));color:#fff}
+.td-tick[disabled]{opacity:.4;cursor:default}
+.td-main{flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:11px 8px 11px 0;font:inherit;color:var(--text);cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.td-t{font-weight:600;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.td-imp{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:rgb(var(--error-rgb));color:#fff;font-size:11px;font-weight:800;margin-right:6px;vertical-align:1px}
+.td-n{font-size:13px;color:var(--text2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.td-m{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--text3);font-weight:500;margin-top:2px}
+.td-m > span{display:inline-flex;align-items:center;gap:4px}
+.td-who .av{width:20px;height:20px;font-size:9px;margin-right:-5px;border:2px solid var(--paper)}
+.td-who .av:last-of-type{margin-right:3px}
+.td-al{display:flex;gap:6px;align-items:flex-start;margin-top:6px;padding:6px 9px;border-radius:8px;background:rgb(var(--main-rgb) / .05);font-size:12.5px;color:var(--text2);line-height:1.4}
+.td-al.bad{background:rgb(var(--error-rgb) / .1);color:var(--error-text,#C8242F)}
+.td-bell{flex:none;width:46px;border-left:1px solid var(--divider);border-radius:0;color:var(--primary-text,var(--primary))}
+.td-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;margin-top:12px;align-items:start}
+.td-pcard{padding:12px 12px 4px;box-shadow:none;border:1px solid var(--divider)}
+.td-ph{display:flex;align-items:center;gap:10px;margin:0 2px 10px}
+.td-ph b{display:block}
+.td-ph small{color:var(--text3);font-size:12.5px}
+.td-foot{text-align:center;margin-top:12px}
+.td-allist{background:rgb(var(--main-rgb) / .04);border-radius:10px;padding:8px 12px;font-size:13.5px}
+.td-allist div{display:flex;gap:6px;align-items:center;padding:3px 0}
+.td-qm{cursor:pointer;border:1px solid var(--divider);background:var(--paper)}
+.td-qm:hover{border-color:var(--primary)}
+.td-alhist div{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--divider);font-size:13.5px}
+.td-alhist i{color:var(--error-text,#C8242F);margin-top:2px}
+.td-alert p{margin:0 0 12px;color:var(--text2)}
+.td-ring{width:52px;height:52px;border-radius:50%;background:rgb(var(--error-rgb) / .12);color:var(--error-text,#C8242F);display:flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:10px;animation:tdRing 1.2s ease-in-out 2}
+.td-alitem{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--divider);border-radius:12px;margin-bottom:8px}
+.td-alitem b{display:block}
+.td-alitem.ok{background:rgb(var(--success-rgb) / .1);border-color:transparent}
+.td-almsg{font-size:13.5px;margin-top:2px;color:var(--text2)}
+.td-alitem small{display:block;margin-top:3px;font-size:12.5px}
+.d-item .d-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:rgb(255 255 255 / .2);color:inherit;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.d-item .d-badge.hot{background:#E5484D;color:#fff}
+.d-shell.rail .d-nav:not(:hover) .d-badge{position:absolute;top:2px;right:2px;margin:0;min-width:16px;height:16px;font-size:10px;padding:0 4px}
+.d-item{position:relative}
+@keyframes tdRing{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-4deg)}}
+@media (prefers-reduced-motion:reduce){.td-ring{animation:none}}
+@media (max-width:640px){.td-q{min-width:0;flex:1}.td-grid{grid-template-columns:minmax(0,1fr)}.td-body{padding:4px 10px 12px}}
+
 /* ---- pages/transactions.css ---- */
 /* Transactions page styles (prefix every rule with .pg-transactions) */
 .pg-transactions .tx{display:flex;flex-direction:column;gap:18px;max-width:1100px}
@@ -5002,6 +5108,111 @@ button.dsh-legi:hover{background:var(--hover)}
 }
 @media (max-width:760px){.d-nav{top:8px!important;height:calc(100vh - 16px)!important}}
 @media (prefers-reduced-motion:reduce){.d-item,.d-item i,.d-nav{transition:none}.d-shell.rail .d-item:hover,.d-shell.rail .d-item:hover i{transform:none}}
+
+/* ---- skin.css ---- */
+/* =====================================================================
+   FMS look refresh for the computer (22 Dec 2026, from the Design Motion reels audit). Loaded last.
+   Company colours still come from --primary (set from each company's logo); status colours are fixed.
+   ===================================================================== */
+:root{
+  --font:'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --body-bg:color-mix(in oklab, var(--primary) 4%, #F4F5F8);
+  --ring:0 0 0 1px rgb(17 20 28 / .05), 0 1px 2px rgb(17 20 28 / .05);
+  --sh-md:var(--ring);
+  --spring:cubic-bezier(.22,1.2,.36,1);
+}
+:root[data-theme="dark"]{--body-bg:#1E2130;--ring:0 0 0 1px rgb(255 255 255 / .06)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--body-bg:#1E2130;--ring:0 0 0 1px rgb(255 255 255 / .06)}}
+body{font-feature-settings:'cv11','ss01';letter-spacing:-.006em}
+
+/* surfaces: a soft ring instead of borders and heavy shadows; shadows stay on what floats */
+.card{border-radius:18px;box-shadow:var(--ring)}
+.pg-h h1{font-size:30px;font-weight:760;letter-spacing:-.03em;line-height:1.15}
+.pg-h p{font-size:14.5px}
+
+/* buttons */
+.btn{border-radius:12px;font-weight:620;letter-spacing:-.01em;transition:background-color .15s,box-shadow .15s,transform .18s var(--spring)}
+.btn:active{transform:scale(.97)}
+.btn.c{background:linear-gradient(160deg,var(--primary-light),var(--primary) 55%);box-shadow:0 1px 0 rgb(255 255 255 / .2) inset,0 8px 18px -10px rgb(var(--primary-rgb) / .9)}
+.btn.c:hover{background:var(--primary-dark)}
+.btn.o{border-color:rgb(var(--primary-rgb) / .35)}
+.btn.sm{border-radius:10px}
+
+/* tables: sentence-case headings, calmer rows */
+.tbl th{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:650;color:var(--text2);background:color-mix(in oklab,var(--paper) 92%,var(--body-bg))}
+.ui-t tbody tr{transition:background-color .15s}
+.ui-t tbody tr:hover{background:rgb(var(--primary-rgb) / .035)}
+.pg-bookings .bkx-list .ui-t td{padding:12px 14px}
+
+/* status chips: one meaning per colour, with an icon */
+.ui-st{height:26px;padding:0 10px 0 8px;gap:5px;font-weight:650;border:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sc) 24%,transparent);background:color-mix(in srgb,var(--sc) 12%,transparent);color:color-mix(in srgb,var(--sc) 85%,#000)}
+.ui-st.sm{height:24px;padding:0 9px 0 7px;font-size:12px}
+.ui-st i{font-size:14px}
+.ui-st.sm i{font-size:13px}
+
+/* money in the bookings table: once, with the bar */
+.bkx-amt b{font-weight:720;letter-spacing:-.01em}
+.bkx-bar{border-radius:3px}
+
+/* inputs */
+.inp input,.inp select,.inp textarea{border-radius:10px}
+
+@media (prefers-reduced-motion: reduce){.btn{transition:none}}
+
+/* dashboard: one strong greeting, a calm Needs you list (red only on the count of what is overdue) */
+.dsh .vd-head h1.h4{font-size:30px;font-weight:760;letter-spacing:-.03em;line-height:1.15}
+.vd-now-alert{border:0;background:color-mix(in oklab,var(--paper) 94%,var(--body-bg));transition:background-color .15s,transform .18s var(--spring)}
+.vd-now-alert:hover{background:rgb(var(--primary-rgb) / .06)}
+.vd-now-alert:active{transform:scale(.985)}
+.vd-now-alert[data-tone="error"]{border:0;background:color-mix(in oklab,var(--paper) 94%,var(--body-bg))}
+.vd-now-alert[data-tone="error"] b{background:var(--error);color:#fff}
+.dsh-quick .btn.tonal{background:transparent;box-shadow:inset 0 0 0 1px rgb(var(--primary-rgb) / .25)}
+
+/* ---- motion.css ---- */
+/* =====================================================================
+   Small animations for the computer (22 Dec 2026, from the micro-interactions reel). Behaviour in motion.js.
+   All of them stop under reduced motion.
+   ===================================================================== */
+@property --tr{syntax:'<angle>';inherits:false;initial-value:0deg}
+/* letter roll: the page's main button rolls its letters on hover */
+.lroll{display:inline-flex;white-space:pre}
+.lroll .l{display:inline-block;position:relative;overflow:hidden;line-height:1.25}
+.lroll .l i{display:block;font-style:normal;transition:transform .42s cubic-bezier(.22,1.2,.36,1);transition-delay:calc(var(--i)*18ms)}
+.lroll .l i+i{position:absolute;inset:0;transform:translateY(110%)}
+.btn:hover .lroll .l i:first-child,.btn:focus-visible .lroll .l i:first-child{transform:translateY(-110%)}
+.btn:hover .lroll .l i+i,.btn:focus-visible .lroll .l i+i{transform:translateY(0)}
+/* square fill: outline buttons fill with the company colour from where the mouse came in */
+.btn.o{position:relative;overflow:hidden;isolation:isolate;transition:color .3s,border-color .3s}
+.btn.o::before{content:'';position:absolute;z-index:-1;left:var(--fx,50%);top:var(--fy,50%);width:0;height:0;border-radius:4px;background:var(--primary);transform:translate(-50%,-50%) rotate(45deg);transition:width .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1)}
+.btn.o:hover::before{width:300%;height:700%}
+.btn.o:hover{color:var(--on-primary,#fff);border-color:var(--primary)}
+.btn.o:hover i,.btn.o:hover [class^="tabler-"]{color:inherit}
+/* tracing outline: a line draws itself around a field when it gets the cursor */
+@keyframes trace{to{--tr:360deg}}
+.inp input:focus,.inp textarea:focus,input.field:focus,textarea.field:focus{border-color:transparent!important;box-shadow:none!important;outline:0;background:linear-gradient(var(--paper,#fff),var(--paper,#fff)) padding-box,conic-gradient(from 200deg,var(--primary) var(--tr),var(--line,#D9DCE2) var(--tr)) border-box!important;animation:trace .55s cubic-bezier(.2,.8,.2,1) forwards}
+/* lift and tilt: cards lean toward the mouse */
+.tilt-on{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px);box-shadow:0 0 0 1px rgb(17 20 28 / .04),0 18px 34px -18px rgb(17 20 28 / .35)!important;transition:transform .35s cubic-bezier(.22,1.2,.36,1),box-shadow .35s}
+.tilt-off{transition:transform .45s cubic-bezier(.22,1.2,.36,1),box-shadow .45s}
+/* arrow relay: Needs you rows get an arrow that slides along */
+@keyframes relay{0%{transform:none;opacity:1}45%{transform:translateX(110%);opacity:0}46%{transform:translateX(-110%);opacity:0}100%{transform:none;opacity:1}}
+.vd-now-alert{position:relative}
+.vd-now-alert::after{content:'';width:16px;height:16px;flex:none;margin-left:6px;background:currentColor;opacity:.55;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
+.vd-now-alert:hover::after,.vd-now-alert:focus-visible::after{animation:relay .5s cubic-bezier(.2,.8,.2,1);opacity:.9}
+/* selection hop: the picked quick filter morphs across */
+.ui-fchip[aria-pressed="true"]{view-transition-name:ui-fchip-on}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-group(ui-fchip-on){animation-duration:.42s;animation-timing-function:cubic-bezier(.22,1.2,.36,1)}
+/* "done": a button turns green with a tick; ok messages pop their tick */
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.1);opacity:1}100%{transform:none}}
+.btn.sent{background:#15803D!important;border-color:#15803D!important;color:#fff!important;box-shadow:0 8px 18px -10px #15803D!important}
+.btn.sent i{animation:pop .45s cubic-bezier(.22,1.2,.36,1) both}
+.ui-toast.ok>i:first-child{animation:pop .5s cubic-bezier(.22,1.2,.36,1) both}
+@media (prefers-reduced-motion:reduce){
+  .lroll .l i,.btn.o,.btn.o::before,.tilt-on,.tilt-off{transition:none!important}
+  .inp input:focus,.inp textarea:focus,input.field:focus,textarea.field:focus{animation:none!important;--tr:360deg}
+  .vd-now-alert::after,.btn.sent i,.ui-toast.ok>i:first-child{animation:none!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
 
 .tabler-activity{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 12h4l3 8l4-16l3 8h4'/%3E%3C/svg%3E");}
 .tabler-adjustments{--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M4 10a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-6v4m0 4v8m4-4a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-12v10m0 4v2m4-13a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2-3v1m0 4v11'/%3E%3C/svg%3E");}
@@ -7713,6 +7924,20 @@ var PERM_SECTIONS = [
 ]
 },
 {
+"id": "todos",
+"name": "To-do list",
+"menu": "/todos",
+"desc": "Everyone has their own to-do list. This lets a person give to-dos to anyone and send alerts about unfinished ones.",
+"codes": [
+[
+"todos.manage",
+"Give to-dos and send alerts",
+"See everyone's to-dos, give a to-do to anyone, and send an alert about an unfinished one.",
+0
+]
+]
+},
+{
 "id": "maintenance",
 "name": "Maintenance",
 "menu": "/maintenance",
@@ -8208,8 +8433,8 @@ function carName(c) { return c.make + ' ' + c.model; }
 function carModel(c) { return c.make + ' ' + c.model.split(' ')[0]; }
 
 /* status colours: the template system's own */
-var BOOKING_COLORS = { 'Pending': '#94a3b8', 'Confirmed': '#0891b2', 'Agreement Sent': '#ef4444', 'Agreement Signed': '#6366f1', 'Car Delivered': '#22c55e', 'Car Returned': '#3b82f6', 'Completed': '#6b7280', 'Cancelled': '#9ca3af' };
-var PAY_COLORS = { 'Deposit due': '#ef4444', 'Deposit Received': '#eab308', 'Full Payment Received': '#10b981', 'Extension due': '#ef4444', 'Extension paid': '#22c55e', 'Refund Pending': '#3b82f6', 'Deposit Refunded': '#f97316' };
+var BOOKING_COLORS = { 'Pending': '#C27803', 'Confirmed': '#6B7280', 'Agreement Sent': '#C27803', 'Agreement Signed': '#15803D', 'Car Delivered': '#2563EB', 'Car Returned': '#2563EB', 'Completed': '#6B7280', 'Cancelled': '#9CA3AF' };
+var PAY_COLORS = { 'Deposit due': '#C27803', 'Deposit Received': '#15803D', 'Full Payment Received': '#15803D', 'Extension due': '#DC2626', 'Extension paid': '#15803D', 'Refund Pending': '#C27803', 'Deposit Refunded': '#6B7280' };
 function schip(label, color) { return '<span class="schip" style="color:' + color + ';border-color:' + color + '4d;background:' + color + '26">' + esc(label) + '</span>'; }
 function bchip(b) { return schip(b.status, BOOKING_COLORS[b.status] || '#94a3b8'); }
 function pchip(b) { return schip(b.pay || 'None', PAY_COLORS[b.pay] || '#94a3b8'); }
@@ -9204,7 +9429,7 @@ function extendData(B, d, seed) {
 var DEFAULT_MENU = [
   /* Transactions and Documents open a page of choices (Arnob, 16 Dec 2026); the pages under them stay listed so older saved menus keep working */
   { label: 'Bookings', items: ['bookings', 'customers', 'leads', 'signatures', 'damage-packages', 'transactions', 'documents', 'quotes', 'reports', 'invoices', 'staff-reports', 'expenses', 'income', 'summons', 'deposits'] },
-  { label: 'Operations', items: ['tasks', 'calendar'] },
+  { label: 'Operations', items: ['tasks', 'todos', 'calendar'] },
   { label: 'Fleet Management', items: ['cars', 'availability', 'maintenance', 'schedules', 'instalments'] },
   { label: 'System Settings', items: ['brand', 'faqs', 'reviews', 'home-settings'] },
   { label: 'Team & access', items: ['team', 'activity'] }
@@ -9595,7 +9820,7 @@ function on(evt, fn) { (BUS[evt] = BUS[evt] || []).push(fn); return function () 
 function off(evt, fn) { BUS[evt] = (BUS[evt] || []).filter(function (f) { return f !== fn; }); }
 function emit(evt, payload) { (BUS[evt] || []).slice().forEach(function (f) { try { f(payload); } catch (e) { console.warn(e); } }); }
 
-var NOUNS = { bankIns: 'bank-in', agentFeeRates: 'handover fee rate', leads: 'lead', people: 'customer', customers: 'customer', bookings: 'booking', payments: 'payment', invoices: 'invoice', receipts: 'receipt', cars: 'car', expenses: 'expense', expenseCats: 'expense category', summons: 'summons', deposits: 'deposit refund', instalments: 'instalment', users: 'team member', employees: 'employee', jobs: 'maintenance record', papers: 'car paper', reminders: 'service reminder', tasks: 'task', faqs: 'FAQ', reviews: 'review', damagePackages: 'damage package', signatures: 'signature', vendors: 'workshop', trackers: 'tracker', roles: 'role', downtime: 'downtime' };
+var NOUNS = { bankIns: 'bank-in', agentFeeRates: 'handover fee rate', leads: 'lead', people: 'customer', customers: 'customer', bookings: 'booking', payments: 'payment', invoices: 'invoice', receipts: 'receipt', cars: 'car', expenses: 'expense', expenseCats: 'expense category', summons: 'summons', deposits: 'deposit refund', instalments: 'instalment', users: 'team member', employees: 'employee', jobs: 'maintenance record', papers: 'car paper', todos: 'to-do', reminders: 'service reminder', tasks: 'task', faqs: 'FAQ', reviews: 'review', damagePackages: 'damage package', signatures: 'signature', vendors: 'workshop', trackers: 'tracker', roles: 'role', downtime: 'downtime' };
 function noun(coll) { return NOUNS[coll] || coll.replace(/s$/, ''); }
 var DB = {
   /* who is doing it: the person signed in (see me() in core.js) */
@@ -9743,8 +9968,9 @@ var UI = (function () {
   /* ---------------- statuses and chips ---------------- */
   /* the reference colours for every status family; UI.status(family, value) draws the tonal chip */
   U.STATUS = {
-    booking: { 'Pending': '#94a3b8', 'Confirmed': '#0891b2', 'Agreement Sent': '#ef4444', 'Agreement Signed': '#6366f1', 'Car Delivered': '#22c55e', 'Car Returned': '#3b82f6', 'Completed': '#6b7280', 'Cancelled': '#9ca3af' },
-    payment: { '': '#94a3b8', 'None': '#94a3b8', 'Deposit due': '#ef4444', 'Deposit Received': '#eab308', 'Full Payment Received': '#10b981', 'Extension due': '#ef4444', 'Extension paid': '#22c55e', 'Refund Pending': '#3b82f6', 'Deposit Refunded': '#f97316' },
+    /* one meaning per colour (22 Dec 2026 design audit): green done, amber waiting, red act now, blue car on the road, grey closed */
+    booking: { 'Pending': '#C27803', 'Confirmed': '#6B7280', 'Agreement Sent': '#C27803', 'Agreement Signed': '#15803D', 'Car Delivered': '#2563EB', 'Car Returned': '#2563EB', 'Completed': '#6B7280', 'Cancelled': '#9CA3AF', 'Late return': '#DC2626' },
+    payment: { '': '#9CA3AF', 'None': '#9CA3AF', 'Deposit due': '#C27803', 'Deposit Received': '#15803D', 'Full Payment Received': '#15803D', 'Extension due': '#DC2626', 'Extension paid': '#15803D', 'Refund Pending': '#C27803', 'Deposit Refunded': '#6B7280' },
     task: { 'Pending': '#f59e0b', 'In Progress': '#3b82f6', 'Completed': '#22c55e', 'Cancelled': '#9ca3af' },
     wa: { 'Not Sent': '#9ca3af', 'Sending': '#f59e0b', 'Template Sent': '#3b82f6', 'Reply Received': '#f59e0b', 'Details Sent': '#22c55e', 'Failed': '#ef4444' },
     summons: { 'Needs a booking': '#f59e0b', 'Ready to charge': '#3b82f6', 'Check, then charge': '#f59e0b', 'Charged': 'primary', 'Paid': '#22c55e', 'Waived': '#9ca3af', 'Disputed': '#ef4444' },
@@ -9756,10 +9982,14 @@ var UI = (function () {
     flag: { 'Blacklisted': '#ef4444', 'Be careful': '#f59e0b', 'VIP': '#3b82f6', 'Has notes': '#6b7280', 'Repeat': '#22c55e', 'Info': '#6b7280' },
     active: { 'Active': '#22c55e', 'Inactive': '#9ca3af', 'Switched off': '#9ca3af', 'On': '#22c55e', 'Off': '#9ca3af' }
   };
+  /* each booking and payment status has its own icon, so colour is never the only signal */
+  U.ST_ICON = { 'Pending': 'clock', 'Confirmed': 'check', 'Agreement Sent': 'send', 'Agreement Signed': 'circle-check', 'Car Delivered': 'car', 'Car Returned': 'arrow-back-up', 'Completed': 'check', 'Cancelled': 'x', 'Late return': 'alert-triangle',
+    'Deposit due': 'clock', 'Deposit Received': 'check', 'Full Payment Received': 'circle-check', 'Extension due': 'alert-triangle', 'Extension paid': 'check', 'Refund Pending': 'clock', 'Deposit Refunded': 'arrow-back-up' };
   U.status = function (family, value, label, o) {
     var map = U.STATUS[family] || {}, c = map[value] || '#94a3b8';
     if (c === 'primary') c = B().primary;
-    return '<span class="ui-st' + (o && o.sm ? ' sm' : '') + '" style="--sc:' + c + '"' + (o && o.attrs ? U.attrs(o.attrs) : '') + '>' + (o && o.icon ? i(o.icon) : '') + e(label || value || 'None') + '</span>';
+    var ic = (o && o.icon) || ((family === 'booking' || family === 'payment') && U.ST_ICON[value]);
+    return '<span class="ui-st' + (o && o.sm ? ' sm' : '') + '" style="--sc:' + c + '"' + (o && o.attrs ? U.attrs(o.attrs) : '') + '>' + (ic ? i(ic) : '') + e(label || value || 'None') + '</span>';
   };
   /* tone: ok | warn | bad | info | pri | grey, or any #hex colour */
   U.chip = function (label, tone, o) {
@@ -10577,6 +10807,32 @@ var UI = (function () {
      Rows: plate in bold, then model and colour, then a badge: Free / Booked KLT-x until 21 Oct / In workshop / Not in use / Sold.
      With dates, free cars come first. Matching ignores spaces and dashes in the plate ('vkp4418' finds VKP 4418).
      ctrl.setDates(start, end, exceptId) re-checks the badges. */
+  /* An error under the field it is about (22 Dec 2026, design audit fix 5), instead of a toast that goes away.
+     UI.fieldErr(scope, key or element, message): marks the field red, writes the message under it, scrolls to it and
+     focuses it; it goes away as soon as the field changes. Answers false, so a dialog's onClick can return it. A key
+     that is not found falls back to a toast. UI.clearFieldErrs(scope) removes them all. */
+  U.fieldErr = function (scope, k, msg) {
+    scope = scope || document;
+    var el = typeof k === 'string' ? scope.querySelector('[data-key="' + k + '"]') || scope.querySelector('#' + k) : k;
+    var box = el ? el.closest('.inp') || el.closest('label') || (el.matches('input,select,textarea,button') ? el.parentElement : el) : null;
+    if (!box) { U.toast(msg, { tone: 'warn' }); return false; }
+    var old = box.querySelector(':scope > .ui-err.ui-ferr'); if (old) old.remove();
+    /* car, customer and date fields keep their value in a hidden input: the part people see is the button or box next to it */
+    var hid = el.type === 'hidden', see = hid ? box.querySelector('button,input:not([type="hidden"])') : el.matches('input,select,textarea,button') ? el : el.querySelector('input:not([type="hidden"]),select,textarea,button');
+    var m = document.createElement('span'); m.className = 'ui-err ui-ferr'; m.setAttribute('role', 'alert'); m.innerHTML = i('alert-circle'); m.appendChild(document.createTextNode(msg));
+    if (!box.querySelector(':scope > .ui-err')) box.appendChild(m);   /* the field may already say what is wrong */
+    box.classList.add('bad', 'ui-ferr-on');
+    var done = function () { m.remove(); box.classList.remove('bad', 'ui-ferr-on'); box.removeEventListener('input', done, true); box.removeEventListener('change', done, true); box.removeEventListener('click', done, true); };
+    box.addEventListener('input', done, true); box.addEventListener('change', done, true);
+    if (hid || !el.matches('input,select,textarea')) box.addEventListener('click', done, true);
+    try { box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch (x) {}
+    if (see) { try { see.focus({ preventScroll: true }); } catch (x) {} }
+    return false;
+  };
+  /* for forms that draw their own errors: go to the first field that is marked */
+  U.toFirstErr = function (scope) { var b = scope && scope.querySelector('.inp.bad'), f = b && b.querySelector('button,input:not([type="hidden"]),select,textarea'); if (b) b.scrollIntoView({ block: 'center' }); if (f) { try { f.focus({ preventScroll: true }); } catch (x) {} } return false; };
+  U.clearFieldErrs = function (scope) { (scope || document).querySelectorAll('.ui-ferr').forEach(function (m) { var b = m.parentElement; m.remove(); if (b) b.classList.remove('bad', 'ui-ferr-on'); }); };
+
   U.carPicker = function (el, o) {
     var a = mountArgs(el, o); el = a[0]; o = a[1];
     var opts = Object.assign({ key: 'car', label: 'Car', placeholder: 'Choose a car', title: 'Choose a car', searchPlaceholder: 'Plate, model or colour', recentKey: 'car-' + B().id, emptyText: 'No cars yet. Add one on the Cars page.', noMatchHelp: 'Try the numbers of the plate, or the model.' }, o);
@@ -10909,6 +11165,7 @@ var PAGE_META = {
   'summons': ['Summons', 'gavel', 'summons.view'],
   'deposits': ['Deposit refunds', 'cash-banknote', 'deposits.view'],
   'tasks': ['Tasks', 'checklist', 'tasks.view'],
+  'todos': ['To-do list', 'list-check', null],
   'calendar': ['Calendar', 'calendar', 'calendar.view'],
   'cars': ['Cars', 'car', 'cars.view'],
   'availability': ['Availability Checker', 'calendar-search', 'calendar.view'],
@@ -11136,6 +11393,8 @@ function menuBase() {
   if (!has('quotes')) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k, 0, 'quotes'); });
   if (!has('transactions')) groups.forEach(function (g) { var k = g.items.indexOf('invoices'); if (k >= 0) g.items.splice(k + 1, 0, 'transactions'); });
   if (!has('transactions')) groups[0].items.push('transactions');
+  /* To-do list (22 Dec 2026) goes under Tasks in a menu saved before it existed */
+  if (!has('todos')) { var tput = false; groups.forEach(function (g) { var k = g.items.indexOf('tasks'); if (k >= 0 && !tput) { g.items.splice(k + 1, 0, 'todos'); tput = true; } }); if (!tput) groups[0].items.unshift('todos'); }
   /* Documents (Arnob, 16 Dec 2026): Quotations, Reports and Invoices sit under it; it takes the place of the first of them */
   if (!has('documents')) {
     var put = false;
@@ -11216,7 +11475,10 @@ function navItem(id) {
     var hb = HUBS[id], here = S.page === hb.page || hubOf(S.page, S.params) === id;
     return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + hb.page + '"' + (here ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + i('chevron-right', 'chev') + '</button>';
   }
-  return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + id + '"' + (cur ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span></button>';
+  /* To-do list: how many of mine are open, red when one is late or carries an alert I have not answered */
+  var badge = '';
+  if (id === 'todos' && typeof todoMyOpen === 'function') { var tn = todoMyOpen(), hot = todoList().some(function (t) { return !t.done && todoMine(t) && (todoUnseen(t).length || todoLate(t)); }); if (tn) badge = '<span class="d-badge' + (hot ? ' hot' : '') + '">' + (tn > 99 ? '99+' : tn) + '</span>'; }
+  return '<button type="button" class="d-item" data-mid="' + id + '" data-a="nav" data-v="' + id + '"' + (cur ? ' aria-current="page"' : '') + ' title="' + esc(T(m[0])) + '">' + i(m[1]) + '<span class="lbl">' + esc(T(m[0])) + '</span>' + badge + '</button>';
 }
 function unreadCount() { return D().notifications.filter(function (n) { return !n.read; }).length; }
 function dashShell() {
@@ -13211,6 +13473,114 @@ if (typeof module !== 'undefined') module.exports = BillDoc;
   w.RecPatch = { diff: diff, stable: stable };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* ---- ../../app/m/js/uptray.js ---- */
+/* Photo and file uploads with a real progress bar (22 Dec 2026, design audit fix 4).
+   FmsUpload.put(sb, cfg, path, blob) sends one file to the company's private files ('company-files' bucket) with
+   XMLHttpRequest, so the bytes sent are known: a small tray at the bottom shows "Sending 3 photos · 64%". When a file
+   cannot be sent the tray says so with a Try again button, which runs the function given to FmsUpload.onRetry (the
+   phone and computer apps pass their own "send what is waiting" step). Answers {error} like supabase-js storage.
+   Used by app/m/js/cloud.js (phone) and web-src/real/cloud-web.js (computer). Works without the tray too (no DOM). */
+(function () {
+  var jobs = {}, seq = 0, bad = {}, retryFn = null, hideT = null, showT = null, el = null;
+  var isNet = function (m) { return navigator.onLine === false || /failed to fetch|timed out|\(5\d\d\)/i.test(m || ''); };
+
+  function tray() {
+    if (el && document.body.contains(el)) return el;
+    if (!document.body) return null;
+    if (!document.getElementById('fmsUpCss')) {
+      var st = document.createElement('style'); st.id = 'fmsUpCss';
+      st.textContent = '.fms-up{position:fixed;left:50%;bottom:calc(136px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);z-index:9000;display:flex;align-items:center;gap:10px;min-width:240px;max-width:calc(100vw - 32px);padding:10px 14px;border-radius:14px;background:#0f172a;color:#fff;font:600 13.5px/1.3 Inter,system-ui,sans-serif;box-shadow:0 12px 32px -10px rgba(15,23,42,.55);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}' +
+        '.fms-up.show{opacity:1;transform:translate(-50%,0)}' +
+        '.fms-up-t{flex:1;min-width:0}.fms-up-t small{display:block;font-weight:500;opacity:.7;font-size:12px}' +
+        '.fms-up-b{height:4px;border-radius:2px;background:rgba(255,255,255,.18);margin-top:6px;overflow:hidden}.fms-up-b i{display:block;height:100%;width:0;background:#34d399;border-radius:2px;transition:width .25s}' +
+        '.fms-up.bad{background:#7f1d1d}.fms-up.bad .fms-up-b{display:none}' +
+        '.fms-up button{pointer-events:auto;flex:none;min-height:36px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:#7f1d1d;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}' +
+        '.fms-up.done{background:#065f46}.fms-up.done .fms-up-b{display:none}' +
+        '@media (min-width:900px){.fms-up{left:auto;right:24px;bottom:96px;transform:translateY(16px)}.fms-up.show{transform:none}}' +
+        '@media (prefers-reduced-motion:reduce){.fms-up,.fms-up-b i{transition:none}}';
+      document.head.appendChild(st);
+    }
+    el = document.createElement('div'); el.className = 'fms-up'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+    return el;
+  }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function noun(list) { var img = list.every(function (j) { return /^image\//.test(j.type); }); return img ? 'photo' : 'file'; }
+  function draw() {
+    var t = tray(); if (!t) return;
+    var list = Object.keys(jobs).map(function (k) { return jobs[k]; }), failed = Object.keys(bad);
+    clearTimeout(hideT);
+    if (list.length) {
+      /* a small file is gone in a moment: the tray only comes up when sending takes longer than that */
+      if (!t.classList.contains('show') && list.every(function (j) { return Date.now() - j.t0 < 400; })) { clearTimeout(showT); showT = setTimeout(draw, 420); return; }
+      var tot = 0, sent = 0; list.forEach(function (j) { tot += j.size; sent += j.sent; });
+      var pct = tot ? Math.min(99, Math.floor(sent / tot * 100)) : 0;
+      t.className = 'fms-up show';
+      t.innerHTML = '<div class="fms-up-t">Sending ' + plural(list.length, noun(list)) + ' · ' + pct + '%<small>' + mb(sent) + ' of ' + mb(tot) + '. Keep the app open.</small><div class="fms-up-b"><i style="width:' + pct + '%"></i></div></div>';
+      return;
+    }
+    if (failed.length) {
+      var net = failed.some(function (k) { return isNet(bad[k]); });
+      t.className = 'fms-up show bad';
+      t.innerHTML = '<div class="fms-up-t">' + plural(failed.length, 'file') + ' not sent<small>' + (net ? 'Kept here. It is sent by itself when the signal is back.' : 'The server did not take it. Tap to try again.') + '</small></div>' + (retryFn ? '<button type="button">Try again</button>' : '');
+      var b = t.querySelector('button'); if (b) b.onclick = function () { bad = {}; t.className = 'fms-up'; try { retryFn(); } catch (e) {} };
+      return;
+    }
+    if (t.classList.contains('show') && !t.classList.contains('bad')) {
+      t.className = 'fms-up show done'; t.innerHTML = '<div class="fms-up-t">Sent</div>';
+      hideT = setTimeout(function () { t.className = 'fms-up'; }, 1600);
+    } else t.className = 'fms-up';
+  }
+  function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+
+  function viaXhr(url, headers, blob, job) {
+    return new Promise(function (res) {
+      /* no fixed time limit, because a big photo on a weak signal can take minutes: it only stops after a minute in
+         which nothing at all was sent */
+      var x = new XMLHttpRequest(), idle = null, stalled = false;
+      var alive = function () { clearTimeout(idle); idle = setTimeout(function () { stalled = true; x.abort(); }, 60000); };
+      x.open('POST', url, true);
+      Object.keys(headers).forEach(function (h) { x.setRequestHeader(h, headers[h]); });
+      x.upload.onprogress = function (e) { alive(); if (e.lengthComputable) { job.sent = e.loaded; job.size = e.total || job.size; draw(); } };
+      x.onload = function () {
+        clearTimeout(idle);
+        if (x.status >= 200 && x.status < 300) return res({ error: null });
+        var msg = 'Upload failed (' + x.status + ')';
+        try { var j = JSON.parse(x.responseText); msg = j.message || j.error ? (j.message || j.error) + (x.status >= 500 ? ' (' + x.status + ')' : '') : msg; } catch (e) {}
+        res({ error: { message: msg, status: x.status } });
+      };
+      x.onerror = function () { clearTimeout(idle); res({ error: { message: 'Failed to fetch' } }); };
+      x.onabort = function () { clearTimeout(idle); res({ error: { message: stalled ? 'Timed out' : 'Failed to fetch' } }); };
+      alive(); x.send(blob);
+    });
+  }
+
+  window.FmsUpload = {
+    put: function (sb, cfg, path, blob) {
+      var id = ++seq, job = jobs[id] = { size: blob.size || 1, sent: 0, type: blob.type || '', t0: Date.now() };
+      draw();
+      var go = (typeof XMLHttpRequest !== 'undefined' && cfg && cfg.url && cfg.key && sb && sb.auth) ? sb.auth.getSession().then(function (r) {
+        var tok = r && r.data && r.data.session ? r.data.session.access_token : '';
+        if (!tok) return sb.storage.from('company-files').upload(path, blob, { contentType: blob.type, upsert: true });
+        var url = cfg.url.replace(/\/$/, '') + '/storage/v1/object/company-files/' + path.split('/').map(encodeURIComponent).join('/');
+        return viaXhr(url, { Authorization: 'Bearer ' + tok, apikey: cfg.key, 'x-upsert': 'true', 'Content-Type': blob.type || 'application/octet-stream', 'cache-control': 'max-age=3600' }, blob, job).then(function (r) {
+          /* the server refused it this way: let supabase-js try before calling it failed (no percentage then) */
+          return r.error && !isNet(r.error.message) && !/exists/i.test(r.error.message) ? sb.storage.from('company-files').upload(path, blob, { contentType: blob.type, upsert: true }) : r;
+        });
+      }) : sb.storage.from('company-files').upload(path, blob, { contentType: blob.type, upsert: true });
+      return go.then(function (r) {
+        delete jobs[id];
+        if (r && r.error && !/exists/i.test(r.error.message || '')) bad[path] = r.error.message || 'Upload failed';
+        else delete bad[path];
+        draw(); return r;
+      }, function (e) { delete jobs[id]; bad[path] = String(e && e.message || e); draw(); throw e; });
+    },
+    onRetry: function (fn) { retryFn = fn; },
+    /* the save step ran again and everything went through */
+    clear: function () { if (Object.keys(bad).length) { bad = {}; draw(); } }
+  };
+})();
+
 /* ---- pages/activity.js ---- */
 /* ===================================================================
    Page: Activity log (#page=activity)   Owner: builder 5
@@ -14090,7 +14460,7 @@ function bkOpenBooking(code, prefill) {
       UI.dateTimeField({ key: 'start', label: 'Rental start', value: v.start, required: true, style: 'grid-column:span 2', disabled: ro }) +
       UI.dateTimeField({ key: 'end', label: 'Rental end', value: v.end, required: true, style: 'grid-column:span 2', chips: false, disabled: ro }) +
       (ro ? '' : '<div class="full bkx-lens" role="group" aria-label="Rental length"><span class="b2">Length</span>' + BK_LENS.map(function (l) { return '<button type="button" class="ui-fchip" data-bkx-len="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '<span class="bkx-durtx" id="bkx-durtx"></span></div>') +
-      '<div class="full" id="bkx-carpick"></div><div class="full" id="bkx-carnote" hidden></div>' +
+      '<div class="full" id="bkx-carpick"></div>' + (isNew ? '<div class="full bkx-free" id="bkx-free" hidden></div>' : '') + '<div class="full" id="bkx-carnote" hidden></div>' +
       '<div class="full" id="bkx-alerts"></div></div>', { id: 'bkx-s-car',
         /* Arnob 21 Dec 2026: the booking form link is copied from the top card, not only from Links further down */
         act: x && x.status !== 'Cancelled' ? UI.btn('Copy booking form link', { kind: 'o', size: 'sm', icon: 'copy', attrs: { 'data-bs': 'copy' } }) : '' });
@@ -14146,7 +14516,7 @@ function bkOpenBooking(code, prefill) {
         (can('inspections.view') ? sect('Inspection', 'clipboard-check', slot('ins'), { id: 'bkx-s-ins' }) : '') +
         sect('Staff', 'users', slot('team'), { id: 'bkx-s-team' }) + hAdm + hHist;
     }
-    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, hCust + hId + hChk + hFiles) + pg(3, hPrice) + pg(4, hHand + hAgent) + pg(5, '<div id="bkx-summary"></div>' + hPay + hAdm) : bkOrder();
+    h += isNew ? bkStepsHtml(1) + pg(1, hCar) + pg(2, (pre ? '' : bkWhoHtml(false)) + '<div class="bkx-staffcust">' + hCust + hId + hChk + hFiles + '</div>') + pg(3, hPrice) + pg(4, hHand + hAgent) + pg(5, '<div id="bkx-summary"></div>' + hPay + hAdm) : bkOrder();
     return h + '</div>';
   }
   /* handover fees recorded on this booking (from expenses): who recorded which fee */
@@ -14230,6 +14600,27 @@ function bkOpenBooking(code, prefill) {
   });
   BK_DR = dr;
   if (onPage) CUR.ctx.setParams(isNew ? { action: 'add' } : { booking: x.code, action: '' });
+  /* new booking: the cars that are free for the chosen dates, as one row of buttons under the car box, so staff see
+     what they can rent without opening the list. Cars inside the gap between rentals come after the free ones, marked Check, and
+     cars whose road tax or insurance runs out before the return come last, marked Papers. */
+  var freeKey = '';
+  function drawFree(r, f) {
+    var box = dr.body && dr.body.querySelector('#bkx-free'); if (!box || ro) return;
+    var ok = r.s && r.e && r.e > r.s, k = ok ? +r.s + '|' + +r.e + '|' + (f.car || '') : '';
+    if (k === freeKey) return; freeKey = k;
+    if (!ok) { box.hidden = true; box.innerHTML = ''; return; }
+    var list = d.cars.filter(function (c) { return c.fleet === 'Active'; }).map(function (c) { return { c: c, b: busy(c, r.s, r.e), pp: carPaperIssues(c, r.s, r.e) }; })
+      .filter(function (z) { return z.b.free; })
+      .sort(function (p, q) { var w = function (z) { return (z.pp.length ? 2 : 0) + (z.b.soon ? 1 : 0); }; return w(p) - w(q) || p.c.serial - q.c.serial; });
+    var max = 12, more = list.length - max;
+    box.hidden = false;
+    box.innerHTML = '<div class="bkx-free-h">' + i('car') + (list.length ? '<b>' + plural(list.length, 'car') + ' free</b> for these dates. Click one to pick it.' : '<b>No car is free</b> for these dates. Try other dates.') + '</div>' +
+      (list.length ? '<div class="bkx-free-l">' + list.slice(0, max).map(function (z) {
+        return '<button type="button" class="bkx-free-c' + (z.c.id === f.car ? ' on' : '') + (z.pp.length ? ' papers' : z.b.soon ? ' soon' : '') + '" data-free="' + esc(z.c.id) + '" title="' + esc(z.pp.map(function (y) { return y.text; }).concat(z.b.soon || []).join('. ') || 'Free') + '"><b class="ui-plate">' + esc(z.c.plate) + '</b><small>' + esc(carName(z.c)) + '</small>' + (z.pp.length ? '<em>Papers</em>' : z.b.soon ? '<em>Check</em>' : '') + '</button>';
+      }).join('') + (more > 0 ? '<button type="button" class="bkx-free-c more" data-free-more>+' + more + ' more</button>' : '') + '</div>' : '');
+    box.querySelectorAll('[data-free]').forEach(function (bt) { bt.onclick = function () { if (carCtl) carCtl.set(bt.getAttribute('data-free')); }; });
+    var mo = box.querySelector('[data-free-more]'); if (mo) mo.onclick = function () { var t = dr.body.querySelector('#bkx-carpick button, #bkx-carpick [tabindex]'); if (t) t.click(); };
+  }
   /* the booking's history: rows from the cloud (who, when, field before and after) and its older log lines */
   function mountHist() {
     var el = dr.body && dr.body.querySelector('#bkx-hist'); if (!el || !x || !window.BkHist) return;
@@ -14249,12 +14640,13 @@ function bkOpenBooking(code, prefill) {
 
   function form() { return UI.form(dr.body.querySelector('.bkx-form')); }
   /* ---- the five pages of a new booking: Next checks only the page being left; Submit opens the page with the first mistake ---- */
-  var page = 1, agents = [];
+  var page = 1, agents = [], blankMode = false;   /* blankMode: the customer fills in their details on the booking form */
   function stepFoot(n) {
     return [{ label: 'Cancel', kind: 'o' }, { spacer: true }].concat(n > 1 ? [{ label: 'Back', kind: 'o', icon: 'chevron-left', onClick: function () { goPage(page - 1); return false; } }] : [])
       /* page 1: the customer can fill in the rest themselves (a blank booking form) */
       .concat(n === 1 && !pre ? [{ label: 'Send blank form', kind: 'o', icon: 'send', title: 'Save with only the car and the dates; the customer fills in their details, adds their papers and signs', onClick: function () { return save(false, { blank: true }); } }] : [])
-      .concat(n < 5 ? [{ label: 'Next: ' + BK_STEPS[n][1], kind: 'c', icon: 'chevron-right', onClick: function () { nextPage(); return false; } }] : [{ label: 'Submit booking', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
+      .concat(n < 5 ? [{ label: 'Next: ' + BK_STEPS[n][1], kind: 'c', icon: 'chevron-right', onClick: function () { nextPage(); return false; } }]
+        : blankMode ? [{ label: 'Save and send blank form', kind: 'c', icon: 'send', onClick: function () { return save(false, { blank: true }); } }] : [{ label: 'Submit booking', kind: 'c', icon: 'check', onClick: function () { return save(); } }]);
   }
   /* page 5: everything on one card per page, each with Change */
   function drawSummary() {
@@ -14265,7 +14657,7 @@ function bkOpenBooking(code, prefill) {
     var nd = Object.keys(docs).filter(function (k) { return docs[k]; }).length, money = function (n) { return '<span class="num">' + UI.fmt.money(n || 0) + '</span>'; };
     var ag = agents.map(function (a) { var e = byId(D().employees, a) || byId(D().users, a); return e ? e.name : a; });
     box.innerHTML = card(1, 'Date, time and car', row('Car', car ? esc(car.plate + ' · ' + carModel(car)) : '<span class="ui-err">No car yet</span>') + row('Pick-up', r.s ? UI.fmt.dateTime(r.s) : '') + row('Return', r.e ? UI.fmt.dateTime(r.e) : '')) +
-      card(2, 'Customer', row('Name', esc(f.name || '')) + row('Phone', esc(f.phone || '')) + row('IC / Passport', esc(f.ic || '')) + row('Nationality', esc(f.nat || '')) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + UI.fmt.date(UI.parseDate(f.licenceExp)) : ''].filter(Boolean).join(', '))) + row('Papers', nd ? plural(nd, 'file') : 'None yet')) +
+      (blankMode ? card(2, 'Customer', row('Customer', 'Fills in the booking form') + '<p class="b2">They type their details, add their IC or passport and licence photos, and sign.</p>') : card(2, 'Customer', row('Name', esc(f.name || '')) + row('Phone', esc(f.phone || '')) + row('IC / Passport', esc(f.ic || '')) + row('Nationality', esc(f.nat || '')) + row('Licence', esc([f.licenceNo, f.licenceExp ? 'until ' + UI.fmt.date(UI.parseDate(f.licenceExp)) : ''].filter(Boolean).join(', '))) + row('Papers', nd ? plural(nd, 'file') : 'None yet'))) +
       card(3, 'Price', (seeAmt ? row('Rent', money(c.rent)) + row('Damage cover', money(c.cover)) + (+f.disc ? row('Discount', '-' + money(+f.disc)) : '') + row('Deposit', money(+f.dep)) : '')) +
       card(4, 'Pick-up and drop-off', row('Agent', ag.length ? esc(ag.join(', ')) : 'Auto-assign') + row('Pick-up', esc(opt('startOpt')) + (f.delNote ? '<small>' + esc(f.delNote) + '</small>' : '')) + row('Return', esc(opt('endOpt')) + (f.retNote ? '<small>' + esc(f.retNote) + '</small>' : '')) + (seeAmt && (+f.deliv || +f.ret) ? row('Delivery and return fees', money((+f.deliv || 0) + (+f.ret || 0))) : '')) +
       (seeAmt && c.payable != null ? '<section class="bkx-sec bkx-sumtot"><div class="bkx-sec-b bkx-sr"><span>Total payable</span><b>' + money(c.payable) + '</b></div></section>' : '');
@@ -14312,7 +14704,7 @@ function bkOpenBooking(code, prefill) {
     if (n === 5) { recalc(); drawSummary(); }
   }
   function nextPage() {
-    var r = calcNow(), miss = validate(r).filter(function (m) { return pageOf(wrapOf(m[0])) === page; });
+    var r = calcNow(), miss = validate(r).filter(function (m) { return pageOf(wrapOf(m[0])) === page && !(blankMode && (m[0] === 'name' || m[0] === 'phone')); });
     if (page === 1 && !miss.length && r.s && r.e && !recalc()) miss = [[r.e <= r.s ? 'end' : 'car', r.e <= r.s ? 'Rental end cannot be before rental start' : 'Not free for these dates']];
     if (miss.length) { UI.toast(miss.length === 1 ? miss[0][1] + '.' : 'Fill in the fields marked in red.', { tone: 'warn' }); showErrors(miss); return; }
     goPage(page + 1);
@@ -14397,6 +14789,7 @@ function bkOpenBooking(code, prefill) {
       else if (!ro && outNow && f.car !== x.car.id) al.push('<div class="bkx-ok">' + i('circle-check') + esc((carById(f.car) || {}).plate || 'The new car') + ' is free from now until the return. Saving swaps ' + esc(x.car.plate) + ' for it for the rest of the rental.</div>');
       else if (!ro) al.push('<div class="bkx-ok">' + i('circle-check') + 'The car is free for these dates.</div>');
     } else if (r.s && r.e && carCtl) { var k3 = '|' + +r.s + '|' + +r.e; if (avail.key !== k3) { avail.key = k3; carCtl.setDates(r.s, r.e, x ? x.code : undefined); } } }
+    drawFree(r, f);
     /* road tax and insurance must cover the rental */
     var stA = f.status || (x ? x.status : 'Pending'), live = stA !== 'Completed' && stA !== 'Cancelled';
     var pp = live && f.car && r.s && r.e && r.e > r.s ? carPaperIssues(f.car, r.s, r.e) : [];
@@ -14616,6 +15009,13 @@ function bkOpenBooking(code, prefill) {
   dr.el.addEventListener('click', function (ev) {
     var t = ev.target, b2;
     if ((b2 = t.closest('[data-bkx-tog]'))) { b2.parentNode.classList.toggle('shut'); return; }
+    if ((b2 = t.closest('[data-bkx-who]'))) {
+      blankMode = b2.getAttribute('data-bkx-who') === 'blank';
+      var wb = dr.body.querySelector('.bkx-who'); if (wb) wb.outerHTML = bkWhoHtml(blankMode);
+      var sc2 = dr.body.querySelector('.bkx-staffcust'); if (sc2) sc2.hidden = blankMode;
+      if (blankMode) { clearErr('name'); clearErr('phone'); }
+      return;
+    }
     if ((b2 = t.closest('[data-bkx-step]'))) { var to = +b2.getAttribute('data-bkx-step'); if (to < page) goPage(to); else while (page < to) { var was = page; nextPage(); if (page === was) break; } return; }
     if ((b2 = t.closest('[data-bkx-cdet]'))) { var cs0 = dr.body.querySelector('#bkx-s-cust'); setFold(!(cs0 && cs0.classList.contains('bkx-cfold'))); return; }
     if ((b2 = t.closest('[data-bkx-cp]'))) { var cn = carNote, nb2 = dr.body.querySelector('#bkx-carnote'); carNote = null; if (nb2) { nb2.hidden = true; nb2.innerHTML = ''; } if (cn && b2.getAttribute('data-bkx-cp') === 'use') { fillCarPrices(cn); dirty = true; recalc(); UI.toast('Prices set to ' + cn.plate + '\'s: ' + UI.fmt.money(cn.rate) + '/day, deposit ' + UI.fmt.money(cn.deposit) + '.', { ms: 3000 }); } return; }
@@ -14731,6 +15131,12 @@ function bkAsk(o) {
 
 /* ---------------- send the booking form (WhatsApp message, made-up send) ---------------- */
 /* after New booking: like a bank app's receipt, with Share (the computer's or phone's share list), WhatsApp and Copy link */
+/* New booking, Customer page: staff type the customer, or the customer fills in the booking form (a blank form) */
+function bkWhoHtml(blank) {
+  var opt = function (v, t, sub) { var on = (v === 'blank') === !!blank; return '<button type="button" class="bkx-whoo' + (on ? ' on' : '') + '" data-bkx-who="' + v + '" aria-pressed="' + on + '"><span class="bkx-whor"></span><span class="grow"><b>' + t + '</b><small>' + sub + '</small></span></button>'; };
+  return '<section class="bkx-sec bkx-who"><div class="bkx-sec-h"><span class="grow">Who fills in the customer details?</span></div><div class="bkx-sec-b bkx-whos">' + opt('staff', 'I type them now', 'Find the customer or add a new one') +
+    opt('blank', 'The customer, on the booking form', 'You set the price, pick-up and agent. They type their details, add their papers and sign.') + '</div></section>';
+}
 /* a booking sent as a blank form: its customer record waits for the customer to fill in the form */
 var BK_WAITING = 'Waiting for customer';
 function bkWaiting(p) { return !!p && (p.formPending === true || String(p.name || '').indexOf(BK_WAITING + ' (') === 0); }
@@ -14846,11 +15252,15 @@ PAGES['bookings'] = {
     function exportOff() { return st.f.status === 'Pending' || st.f.status === 'Cancelled'; }
     function drawActs() {
       var nf = exportOff();
-      acts.innerHTML = (can2('bookings.create') ? UI.btn('New Booking', { icon: 'plus', attrs: { 'data-act': 'new' } }) : '') +
+      var dense = bkDense();
+      root.classList.toggle('bkx-dense', dense);
+      acts.innerHTML = '<span class="bkx-wide">' + UI.iconBtn(dense ? 'list-details' : 'list', dense ? 'Roomy rows: bigger rows with car photos' : 'Compact rows: more bookings on the screen', { cls: 'bkx-dens' + (dense ? ' on' : ''), attrs: { 'data-act': 'dense', 'aria-pressed': dense ? 'true' : 'false' } }) + '</span>' + (can2('bookings.create') ? UI.btn('New Booking', { icon: 'plus', attrs: { 'data-act': 'new' } }) : '') +
         (can2('reports.export_excel') ? '<span class="bkx-wide">' + UI.btn('Export to Excel', { kind: 'o', icon: 'file-spreadsheet', disabled: nf, title: nf ? 'Pending and cancelled bookings are not income, so they are not in the Excel file. Pick another status.' : 'Download the bookings as an Excel file', attrs: { 'data-act': 'export' } }) + '</span>' +
           '<span class="bkx-narrow">' + UI.iconBtn('dots-vertical', 'More', { attrs: { 'data-act': 'more' } }) + '</span>' : '');
     }
 
+    /* Compact rows (one tap, remembered on this computer): smaller rows without car photos, so more bookings fit */
+    function bkDense() { try { return localStorage.getItem('fms.bkDense') === '1'; } catch (e3) { return false; } }
     var stChip = function (x, kind) {
       var html = kind === 'pay' ? UI.status('payment', x.pay || 'None', null, { sm: true }) : UI.status('booking', x.status, null, { sm: true });
       return can2('bookings.change_status') ? '<button type="button" class="bkx-stb" data-bk="' + kind + '" title="Change the ' + (kind === 'pay' ? 'payment' : 'booking') + ' status">' + html + '</button>' : html;
@@ -14859,7 +15269,7 @@ PAGES['bookings'] = {
       if (x.status === 'Cancelled') return '<span class="faint">Cancelled</span>';
       var m = bkMoney(x), tip = 'Total ' + UI.fmt.money(m.total) + ' · Received ' + UI.fmt.money(m.rec) + ' · ' + (m.due > 0 ? 'Still due ' + UI.fmt.money(m.due) : m.over > 0 ? 'Paid ' + UI.fmt.money(m.over) + ' more than the total: give it back' : m.due < 0 ? 'Paid in full, plus ' + UI.fmt.money(-m.due) + ' of extra charges' : 'Paid in full');
       if (!seeAmt) tip = 'Received ' + UI.fmt.money(m.rec) + ' · ' + bkDueText(m);
-      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '"><div class="bkx-amt-m">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small></div>' + (seeAmt ? bkBreak(x) : '') + '</div>';
+      return '<div class="bkx-amt t-' + m.tone + '" title="' + tip + '"><div class="bkx-amt-m">' + (seeAmt ? '<b class="num">' + UI.fmt.money(m.total) + '</b>' : '') + '<span class="bkx-bar"><i style="width:' + m.pct + '%"></i></span><span class="bkx-paid num">Paid ' + UI.fmt.money(m.rec) + '</span><small class="num">' + bkDueText(m) + '</small></div></div>'; /* 22 Dec 2026: the breakdown sits in the tooltip and the booking, so the money shows once */
     };
     /* Arnob 17 Dec: Record payment right on each booking row, under the payment status (it was only inside the invoice icon's menu) */
     var payBtn = function (x, m) {
@@ -14964,6 +15374,7 @@ PAGES['bookings'] = {
       else if (a === 'edit' && sel.length === 1) bkOpenBooking(sel[0]);
       else if (a === 'delete' && sel.length) bkDelete(sel, function (gone) { gone.forEach(function (c) { delete st.sel[c]; }); t.refresh(); });
       else if (a === 'export') doExport(el);
+      else if (a === 'dense') { try { localStorage.setItem('fms.bkDense', bkDense() ? '0' : '1'); } catch (e3) {} drawActs(); }
       else if (a === 'more') UI.menu(el, [{ label: 'Export to Excel', icon: 'file-spreadsheet', disabled: exportOff(), hint: exportOff() ? 'Not for Pending or Cancelled' : '', onClick: function () { doExport(el); } }], { width: 240 });
     });
     var pr = ctx.params;
@@ -17339,7 +17750,7 @@ function depSend(z) {
     body: function () { var ok = invPhoneOk(st.phone); return '<p class="ui-ctext">This opens WhatsApp with your message and a link to the statement PDF. You press send there.</p>' + UI.input({ key: 'phone', label: 'Customer phone', value: st.phone, help: ok ? 'WhatsApp number: ' + invWaNumber(st.phone) : '', error: ok ? '' : 'This does not look like a phone number.' }) + UI.textarea({ key: 'msg', label: 'Message', rows: 3, value: st.msg, help: '{url} is replaced with the link to the statement (it works for 14 days).' }) + (z.statementSent ? '<p class="b2">Last sent ' + esc(invDT(z.statementSent.at)) + ' by ' + esc(z.statementSent.by) + '.</p>' : ''); },
     buttons: [{ label: 'Close', kind: 'g' }, { label: 'Open WhatsApp', icon: 'brand-whatsapp', onClick: function (d) {
       var f = UI.form(d.body); st.phone = f.phone; st.msg = f.msg;
-      if (!invPhoneOk(st.phone)) { UI.toast('Check the phone number first', { tone: 'warn' }); d.refresh(); return false; }
+      if (!invPhoneOk(st.phone)) { d.refresh(); return UI.fieldErr(d.body, 'phone', 'Check the phone number first'); }
       var text = st.msg.replace('{url}', invLink('DEP-' + x.code));
       try { window.open('https://wa.me/' + invWaNumber(st.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) { /* blocked by the viewer */ }
       DB.update('deposits', z, { statementSent: { at: NOW(), by: me().name, to: invWaNumber(st.phone) } }, { action: 'Sent', where: 'Deposit refund', text: me().name + ' sent the deposit statement DEP-' + x.code + ' on WhatsApp to ' + invWaNumber(st.phone) });
@@ -17399,16 +17810,16 @@ function depRecordRefund(z, after) {
   var save = function (d) {
     keep(d.body);
     var due = dueNow(), amt = depR2(String(st.amount).replace(/,/g, '')), bank = st.method === 'Bank transfer';
-    if (typed && !(basis() > 0)) { UI.toast('Type the deposit the customer gave', { tone: 'warn' }); return false; }
-    if (amt < 0 || amt > due + .005) { UI.toast('The amount must be between RM 0.00 and ' + UI.fmt.money(due), { tone: 'warn' }); return false; }
+    if (typed && !(basis() > 0)) return UI.fieldErr(d.body, 'depGiven', 'Type the deposit the customer gave');
+    if (amt < 0 || amt > due + .005) return UI.fieldErr(d.body, 'amount', 'The amount must be between RM 0.00 and ' + UI.fmt.money(due));
     if (st.reading) { UI.toast('Wait for the slip to be read', { tone: 'warn' }); return false; }
-    if (bank && !st.slip) { UI.toast('Add the transfer slip', { tone: 'warn' }); return false; }
-    if (bank && !st.ref.trim()) { UI.toast('Type the reference from the slip', { tone: 'warn' }); return false; }
+    if (bank && !st.slip) return UI.fieldErr(d.body, d.body.querySelector('.dep-slipfirst'), 'Add the transfer slip');
+    if (bank && !st.ref.trim()) return UI.fieldErr(d.body, 'ref', 'Type the reference from the slip');
     st.refUsed = invRefUsed(st.ref, { refundOf: z.booking }); st.slipUsed = st.slip ? invSlipUsed(st.slip.hash, { refundOf: z.booking }) : null;
     if (st.refUsed || st.slipUsed) { d.refresh(); d.setFoot(foot()); return false; }
-    if (st.mm && !st.okMismatch) { UI.toast('Tick that it is the refund for ' + x.code, { tone: 'warn' }); return false; }
-    if (st.method === 'Cash') { var u = userByName(st.by); if (u && amt > cashHeldBy(u.id) + .005) { UI.toast(st.by + ' holds only ' + UI.fmt.money(cashHeldBy(u.id)) + ' in cash. Choose who really handed it back.', { tone: 'warn' }); return false; } }
-    if (!st.at || st.at > new Date(NOW().getTime() + 6e4)) { UI.toast('The date cannot be in the future', { tone: 'warn' }); return false; }
+    if (st.mm && !st.okMismatch) return UI.fieldErr(d.body, 'okMismatch', 'Tick that it is the refund for ' + x.code);
+    if (st.method === 'Cash') { var u = userByName(st.by); if (u && amt > cashHeldBy(u.id) + .005) return UI.fieldErr(d.body, 'by', st.by + ' holds only ' + UI.fmt.money(cashHeldBy(u.id)) + ' in cash. Choose who really handed it back.'); }
+    if (!st.at || st.at > new Date(NOW().getTime() + 6e4)) return UI.fieldErr(d.body, 'at', st.at ? 'The date cannot be in the future' : 'Pick when the money went back');
     var ded = z.deductions.slice();
     if (amt < due - .005) ded.push({ kind: st.keptKind, amount: depR2(due - amt), note: st.keptNote });
     var refund = { method: st.method, amount: amt, by: st.method === 'Cash' ? st.by : me().name, recordedBy: me().name, at: st.at, ref: st.ref.trim(), slip: st.slip ? { name: st.slip.name, size: st.slip.size, type: st.slip.type, dataUrl: st.slip.dataUrl, hash: st.slip.hash } : null, toBank: st.toBank, toAcct: st.toAcct, toName: st.toName, slipStatus: st.slipStatus };
@@ -17527,7 +17938,8 @@ function depOpen(code) {
     if ((b = t.closest('[data-rm-ded]'))) { keep(dr.body); draft.deductions.splice(+b.getAttribute('data-rm-ded'), 1); redraw(); return; }
     if (t.closest('[data-save]')) {
       keep(dr.body);
-      if (draft.deductions.some(function (k) { return !(Number(String(k.amount).replace(/,/g, '')) > 0); })) { UI.toast('Type the amount of each deduction', { tone: 'warn' }); return; }
+      var badK = -1; draft.deductions.forEach(function (k, n) { if (badK < 0 && !(Number(String(k.amount).replace(/,/g, '')) > 0)) badK = n; });
+      if (badK >= 0) { UI.fieldErr(dr.body, dr.body.querySelector('[data-ded="' + badK + '"] input[data-key="amount"]'), 'Type the amount of this deduction'); return; }
       var clean = draft.deductions.map(function (k) { return { kind: k.kind, amount: depR2(String(k.amount).replace(/,/g, '')), note: (k.note || '').trim() }; });
       /* the "Used for a payment" lines are the system's: they stay exactly as they are */
       DB.update('deposits', z, { deductions: clean.concat(z.deductions.filter(depIsUsed)), message: draft.message, saved: true }, { action: 'Changed', where: 'Deposit refund', text: me().name + ' saved the deductions on the deposit of ' + code + ': ' + (clean.length ? clean.map(function (k) { return k.kind + ' ' + UI.fmt.money(k.amount); }).join(', ') : 'nothing kept') });
@@ -19039,8 +19451,8 @@ function invSend(no, opts) {
     /* there is no public link to the PDF yet: the PDF is saved here and attached in WhatsApp or the email */
     var text = (st.msg || msg).replace(/:?\s*\{url\}/, '.').replace(/\.\.$/, '.');
     if (st.ch === 'download') { invDocPdf(invModel(x.no)); invLogSent(x, 'Download', ''); return; }
-    if (st.ch === 'email') { if (!/^\S+@\S+\.\S+$/.test(st.email || '')) { UI.toast('Type the customer email', { tone: 'warn' }); return false; } invLogSent(x, 'Email', st.email); UI.toast('Email with ' + x.no + '.pdf sent to ' + st.email + ' (sample: no real email leaves this page)'); return; }
-    if (!invPhoneOk(st.phone)) { UI.toast('Check the phone number first', { tone: 'warn' }); return false; }
+    if (st.ch === 'email') { if (!/^\S+@\S+\.\S+$/.test(st.email || '')) return UI.fieldErr(d.body, 'email', 'Type the customer email, like name@example.com'); invLogSent(x, 'Email', st.email); UI.toast('Email with ' + x.no + '.pdf sent to ' + st.email + ' (sample: no real email leaves this page)'); return; }
+    if (!invPhoneOk(st.phone)) return UI.fieldErr(d.body, 'phone', 'Check the phone number first');
     if (st.ch === 'open') { invDocPdf(invModel(x.no)); text += '\n\n(The PDF is attached.)'; try { window.open('https://wa.me/' + invWaNumber(st.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) { /* blocked by the viewer */ } invLogSent(x, 'Open in WhatsApp', invWaNumber(st.phone)); UI.toast('The PDF is saved and WhatsApp is open with the message. Attach the PDF and press send there.'); return; }
     invLogSent(x, 'WhatsApp', invWaNumber(st.phone)); UI.toast(x.no + ' sent on WhatsApp to ' + invWaNumber(st.phone) + ' from the business number (sample)');
   };
@@ -19764,7 +20176,7 @@ function invAddSlip(p) {
   };
   var foot = function () { return [{ label: 'Cancel', kind: 'g' }, { label: 'Add slip', icon: 'paperclip', disabled: !!st.used, onClick: function (d) {
     var f = UI.form(d.body); st.note = f.note || '';
-    if (!st.file) { UI.toast('Choose the slip first', { tone: 'warn' }); return false; }
+    if (!st.file) return UI.fieldErr(d.body, d.body.querySelector('[data-dz]'), 'Choose the slip first');
     st.used = invSlipUsed(st.file.hash, { exceptPayment: null }); if (st.used) { d.refresh(); d.setFoot(foot()); return false; }
     var s = Object.assign(invFileSlip(st.file), { at: NOW(), by: me().name, note: st.note });
     DB.update('payments', p, { slips: (p.slips || []).concat([s]) }, { where: 'Payment', text: me().name + ' added a payment slip to the payment of ' + UI.fmt.money(p.amount) + ' on ' + p.booking });
@@ -21157,7 +21569,7 @@ function mtVendorDrawer(id, onAdded) {
   var dr = UI.drawer({ title: v ? v.name : 'Add a workshop', subtitle: v ? v.kind : 'A place that services or repairs your cars', width: 560, body: body,
     dirty: function () { return JSON.stringify(f) !== start; },
     foot: (v && ok ? [{ label: 'Delete', kind: 'err', icon: 'trash', close: false, onClick: function (dw) { UI.confirm({ title: 'Delete ' + v.name + '?', text: js.length ? 'Its ' + plural(js.length, 'job') + ' stay in the log with no workshop.' : 'This cannot be undone.', ok: 'Delete', danger: true }).then(function (y) { if (y) { js.forEach(function (j) { j.vendor = ''; }); DB.remove('vendors', v); dw.close(true); UI.toast('Workshop deleted'); } }); return false; } }, { spacer: true }] : []).concat([{ label: 'Cancel', kind: 'g' }, ok ? { label: v ? 'Save changes' : 'Add workshop', icon: 'check', onClick: function () {
-      if (!f.name.trim()) { UI.toast('Type the workshop name', { tone: 'warn' }); return false; }
+      if (!f.name.trim()) return UI.fieldErr(dr.body, 'name', 'Type the workshop name');
       if (v) { DB.update('vendors', v, f); UI.toast('Workshop saved'); }
       else { var nv = DB.add('vendors', Object.assign({}, f)); UI.toast('Workshop added'); if (onAdded) onAdded(nv); }
     } } : null]).filter(Boolean) });
@@ -21299,9 +21711,9 @@ function mtJobForm(o) {
     else if (a === 'vendor') mtVendorDrawer(null, function (nv) { f.vendor = nv.id; paint(); });
   });
   function save() {
-    if (!f.car) { UI.toast('Pick the car', { tone: 'warn' }); return false; }
-    if (!f.type) { UI.toast('Pick what was done', { tone: 'warn' }); return false; }
-    if (!f.date) { UI.toast('Pick the date', { tone: 'warn' }); return false; }
+    if (!f.car) return UI.fieldErr(box, 'car', 'Pick the car');
+    if (!f.type) return UI.fieldErr(box, box.querySelector('.mt-chips'), 'Pick what was done');
+    if (!f.date) return UI.fieldErr(box, 'date', 'Pick the date');
     if (f.when === 'in' && f.block && clashes().length && !f.force) { UI.toast(can('maintenance.manage_downtime') ? 'Some rentals clash with this workshop time. Move them first, or press "Put the car in the workshop anyway".' : 'Some rentals clash with this workshop time. Move them to another car first.', { tone: 'warn', ms: 6000 }); return false; }
     var c = carById(f.car), date = mtDate(f.date), status = f.when === 'done' ? 'Done' : f.when === 'plan' ? 'Planned' : 'In the workshop';
     var lines = f.lines.filter(function (l) { return l.what || l.price; }).map(function (l) { return { what: l.what || l.type, type: l.type, qty: Number(l.qty) || 1, price: Number(l.price) || 0, partNo: l.partNo || '' }; });
@@ -21465,8 +21877,8 @@ function mtOdometerDialog(carId) {
   var c = carById(carId), f = { km: null, at: mtIso(mtToday()) };
   UI.dialog({ title: 'Update odometer', text: c.plate + ' · ' + carName(c), width: 'sm', body: UI.input({ key: 'km', label: 'Km on the odometer now', type: 'number', min: 0, required: true, placeholder: String(c.odo + 120) }) + UI.dateField({ key: 'at', label: 'Read on', value: f.at, max: f.at }) + '<p class="b2">Last reading: ' + mtKm(c.odo) + ' on ' + UI.fmt.date(c.odoAt) + '</p>',
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Save', icon: 'check', onClick: function (dl) {
-      var v = UI.form(dl.body); if (!v.km || v.km <= 0) { UI.toast('Type the km on the odometer', { tone: 'warn' }); return false; }
-      if (v.km < c.odo) { UI.toast('That is less than the last reading (' + mtKm(c.odo) + '). Check the number.', { tone: 'warn' }); return false; }
+      var v = UI.form(dl.body); if (!v.km || v.km <= 0) return UI.fieldErr(dl.body, 'km', 'Type the km on the odometer');
+      if (v.km < c.odo) return UI.fieldErr(dl.body, 'km', 'That is less than the last reading (' + mtKm(c.odo) + '). Check the number.');
       var at = mtDate(v.at) || mtToday();
       DB.update('cars', c, { odo: v.km, odoAt: at }, { text: DB.actor() + ' updated the odometer of ' + c.plate + ' to ' + mtKm(v.km), where: 'Car' });
       D().odometer.push({ car: c.id, km: v.km, at: at, by: DB.actor(), source: 'manual' }); UI.toast('Odometer saved: ' + mtKm(v.km));
@@ -21496,18 +21908,18 @@ function mtRemindersDialog(carId) {
     if (a === 'edit') { editing = r.id; dl.refresh(); }
     else if (a === 'cancel') { editing = null; dl.refresh(); }
     else if (a === 'save') {
-      var v = UI.form(dl.body.querySelector('.mt-rem.on')); if (!v.ekm && !v.edays) { UI.toast('Type the km or the days', { tone: 'warn' }); return; }
+      var v = UI.form(dl.body.querySelector('.mt-rem.on')); if (!v.ekm && !v.edays) { UI.fieldErr(dl.body.querySelector('.mt-rem.on'), 'ekm', 'Type the km or the days'); return; }
       var L0 = mtRemLast(r), ch = { km: v.ekm || 0, days: v.edays || 0 }, nAt = v.elat ? mtDate(v.elat) : null;
-      if (v.elkm && c.odo && v.elkm > c.odo) { UI.toast('The last service km is more than the car shows now (' + mtKm(c.odo) + ')', { tone: 'warn' }); return; }
+      if (v.elkm && c.odo && v.elkm > c.odo) { UI.fieldErr(dl.body.querySelector('.mt-rem.on'), 'elkm', 'The last service km is more than the car shows now (' + mtKm(c.odo) + ')'); return; }
       if ((v.elkm || null) !== (L0.km == null ? null : L0.km)) ch.lastKm = v.elkm || null;
       if ((nAt ? UI.isoDate(nAt) : '') !== (L0.at ? UI.isoDate(L0.at) : '')) ch.lastAt = nAt;
       editing = null; DB.update('reminders', r, ch, { text: DB.actor() + ' changed the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); UI.toast('Reminder saved'); }
     else if (a === 'delete') UI.confirm({ title: 'Delete the ' + r.service + ' reminder?', ok: 'Delete', danger: true }).then(function (y) { if (y) DB.remove('reminders', r, { text: DB.actor() + ' deleted the ' + r.service + ' reminder of ' + c.plate, where: 'Maintenance record' }); });
     else if (a === 'add') {
       var v2 = UI.form(dl.body.querySelector('.mt-addrem'));
-      if (!v2.nsvc) { UI.toast('Choose the service', { tone: 'warn' }); return; }
-      if (!v2.nkm && !v2.ndays) { UI.toast('Type every how many km or days', { tone: 'warn' }); return; }
-      if (v2.nlkm && c.odo && v2.nlkm > c.odo) { UI.toast('The last service km is more than the car shows now (' + mtKm(c.odo) + ')', { tone: 'warn' }); return; }
+      if (!v2.nsvc) { UI.fieldErr(dl.body.querySelector('.mt-addrem'), 'nsvc', 'Choose the service'); return; }
+      if (!v2.nkm && !v2.ndays) { UI.fieldErr(dl.body.querySelector('.mt-addrem'), 'nkm', 'Type every how many km or days'); return; }
+      if (v2.nlkm && c.odo && v2.nlkm > c.odo) { UI.fieldErr(dl.body.querySelector('.mt-addrem'), 'nlkm', 'The last service km is more than the car shows now (' + mtKm(c.odo) + ')'); return; }
       DB.add('reminders', { id: 'svc:' + carId + ':' + v2.nsvc, car: carId, service: v2.nsvc, km: v2.nkm || 0, days: v2.ndays || 0, lastAt: v2.nlat ? mtDate(v2.nlat) : null, lastKm: v2.nlkm || null, on: true, snoozedUntil: null }, { text: DB.actor() + ' added a reminder for ' + v2.nsvc + ' of ' + c.plate, where: 'Maintenance record' });
       UI.toast('Reminder added');
     }
@@ -21544,9 +21956,9 @@ function mtPaperForm(o) {
   mtBind(box, f, function (k, ev) { if (ev.type === 'change' && k === 'kind') paint(); });
   box.addEventListener('click', function (ev) { if (ev.target.closest('[data-pf="rmfile"]')) { f.file = null; paint(); } });
   function save() {
-    if (!f.car) { UI.toast('Choose the car', { tone: 'warn' }); return false; }
-    if (f.kind === 'Other' && !f.name.trim()) { UI.toast('Type what the paper is', { tone: 'warn' }); return false; }
-    if (f.kind !== 'Car grant' && !f.until) { UI.toast('Pick the date it is valid until', { tone: 'warn' }); return false; }
+    if (!f.car) return UI.fieldErr(box, 'car', 'Choose the car');
+    if (f.kind === 'Other' && !f.name.trim()) return UI.fieldErr(box, 'name', 'Type what the paper is');
+    if (f.kind !== 'Car grant' && !f.until) return UI.fieldErr(box, 'until', 'Pick the date it is valid until');
     var c = carById(f.car), rec = { car: f.car, kind: f.kind, name: f.kind === 'Other' ? f.name : f.kind, until: mtDate(f.until), issued: mtDate(f.issued), provider: f.provider, cost: Number(f.cost) || 0, ref: f.ref, warnDays: Number(f.warnDays) || 30, note: f.note, file: f.file };
     if (edit) DB.update('papers', old, rec, { text: DB.actor() + ' changed ' + f.kind + ' of ' + c.plate, where: 'Maintenance record' });
     else DB.add('papers', rec, { text: DB.actor() + (old ? ' renewed ' : ' added ') + f.kind + ' of ' + c.plate + (rec.until ? ' until ' + UI.fmt.date(rec.until) : ''), where: 'Maintenance record' });
@@ -21567,9 +21979,9 @@ function mtBlockDialog(o) {
   var dl = UI.dialog({ title: 'Block a car for the workshop', width: 'md', body: '<p class="ui-ctext">While a car is blocked it cannot be booked and does not show as free in the Availability Checker or the calendar.</p><div class="mt-form"><div class="mt-carpk full"></div>' +
     UI.choice({ key: 'reason', label: 'Why?', value: 'Service', options: LISTS.downtimeReasons, full: true }) + UI.dateField({ key: 'from', label: 'Goes in', required: true, value: f.from }) + UI.dateField({ key: 'to', label: 'Expected back (optional)', value: '', min: f.from }) + UI.textarea({ key: 'note', label: 'Note', rows: 2 }) + '</div><div class="mt-clashbox mt8"></div>',
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Block the car', icon: 'lock', onClick: function () {
-      if (!f.car) { UI.toast('Choose the car', { tone: 'warn' }); return false; }
-      if (!f.from) { UI.toast('Pick when it goes in', { tone: 'warn' }); return false; }
-      if (f.to && f.to < f.from) { UI.toast('Expected back must be after it goes in', { tone: 'warn' }); return false; }
+      if (!f.car) return UI.fieldErr(dl.body, 'car', 'Choose the car');
+      if (!f.from) return UI.fieldErr(dl.body, 'from', 'Pick when it goes in');
+      if (f.to && f.to < f.from) return UI.fieldErr(dl.body, 'to', 'Expected back must be after it goes in');
       var cl = clashes();
       if (cl.length && !f.force) { UI.toast('Some rentals clash with these dates. Move them first, or press "Put the car in the workshop anyway".', { tone: 'warn', ms: 6000 }); return false; }
       var c = carById(f.car);
@@ -21763,7 +22175,15 @@ function qtForm(id, o) {
     },
     foot: [{ label: 'Cancel', kind: 'g' }, { label: old ? 'Save' : 'Make the quotation', icon: 'file-text', onClick: function (x) {
       tried = true; var p = probs();
-      if (p.length) { UI.toast('Still needed: ' + p.join(', ') + '.', { tone: 'warn' }); return false; }
+      if (p.length) {
+        /* every missing field gets its own message; the first one is shown last, so the page ends up there */
+        UI.clearFieldErrs(x.body);
+        if (p.indexOf('daily rate') >= 0) UI.fieldErr(x.body, 'daily', 'Type the daily rate');
+        if (p.indexOf('vehicle') >= 0) UI.fieldErr(x.body, 'vehicle', 'Pick a car or type the vehicle');
+        if (p.indexOf('dates') >= 0) UI.fieldErr(x.body, 'end', 'The return must be after the pick-up');
+        if (p.indexOf('customer name') >= 0) UI.fieldErr(x.body, 'name', 'Type the customer’s name');
+        return false;
+      }
       st.extras = st.extras.filter(function (e) { return String(e.text || '').trim() && +e.qty > 0 && e.rate !== ''; });
       ['name', 'company', 'phone', 'vehicle', 'notes'].forEach(function (k) { st[k] = String(st[k] || '').trim(); });
       var q;
@@ -21805,7 +22225,7 @@ function qtSetUp() {
       UI.alert('Logo, company name, address and bank account come from Settings > Company details.', 'info') + '</div>',
     foot: [{ label: 'Cancel', kind: 'g' }, { label: 'Save', icon: 'check', onClick: function (x) {
       var f = UI.form(x.body), pre = String(f.pre || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (!pre) { UI.toast('Type what the numbers start with.', { tone: 'warn' }); return false; }
+      if (!pre) return UI.fieldErr(x.body, 'pre', 'Type what the numbers start with.');
       co.quotePrefix = pre; co.quoteNotes = String(f.notes || '').trim(); DB.log('Changed', 'Settings', 'quotes', DB.actor() + ' changed the quotation set-up'); UI.toast('Saved.'); if (CUR && CUR.ctx) render();
     } }] });
 }
@@ -24641,7 +25061,7 @@ function smsAdd(prefill, onClosed) {
   var v = Object.assign({ authority: 'PDRM', fee: smsFee() }, prefill || {}), err = {};
   var dl = UI.dialog({ title: 'Add a summons', width: 'lg', onClose: function () { if (onClosed) onClosed(); }, body: function (el) { el.innerHTML = '<p class="b2 sms-lead">We look for the booking that had the car at that time and tie it for you.</p>' + smsFormHtml(v, { err: err }); smsMountCar(el, v); }, buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Add summons', icon: 'plus', onClick: function (dlg) {
     v = smsReadForm(dlg.body); err = smsCheckForm(v, true);
-    if (Object.keys(err).length) { dlg.refresh(); UI.toast('Check the fields marked in red.', { tone: 'warn' }); return false; }
+    if (Object.keys(err).length) { dlg.refresh(); return UI.toFirstErr(dlg.body); }
     var s = Object.assign(v, { id: 'sum-' + Date.now().toString(36), car: null, asked: 0, booking: null, candidates: [], chosenByHand: false, fromPicture: false, reviewed: true, picture: null, check: [], status: '', paidOn: null, receipt: null, reason: '', addedAt: NOW(), addedBy: DB.actor(), chargedAt: null, payment: null });
     Object.assign(s, smsMatchPatch(s, true)); s.status = smsRestatus(s);
     DB.add('summons', s, { first: true, text: DB.actor() + ' added summons ' + smsTitle(s) + ' (' + s.plate + ')' });
@@ -24657,7 +25077,7 @@ function smsCharge(s, after) {
   UI.dialog({ title: s.status === 'Charged' ? 'Change the amount' : 'Charge the customer', width: 'md',
     body: '<div class="col gap12"><p class="b2" style="margin:0">Choose how much to ask ' + esc(x.cust.name) + ' for. It starts as the fine plus your admin fee, and you can change it. Then WhatsApp opens with the message ready.</p>' + UI.input({ key: 'amt', label: 'Amount to ask for (RM)', type: 'number', min: 0, step: '0.01', prefix: 'RM', value: start.toFixed(2), help: 'Fine ' + UI.fmt.money(s.fine) + ' + admin fee ' + UI.fmt.money(s.fee || 0) }) + '</div>',
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Charge and open WhatsApp', icon: 'brand-whatsapp', onClick: function (dlg) {
-      var a = Math.round((+UI.form(dlg.body).amt || 0) * 100) / 100; if (!(a > 0)) { UI.toast('Type the amount to ask for.', { tone: 'warn' }); return false; }
+      var a = Math.round((+UI.form(dlg.body).amt || 0) * 100) / 100; if (!(a > 0)) return UI.fieldErr(dlg.body, 'amt', 'Type the amount to ask for.');
       var was = s.status;
       DB.update('summons', s, { asked: a, status: 'Charged', chargedAt: s.chargedAt && was === 'Charged' ? s.chargedAt : NOW() }, { action: was === 'Charged' ? 'Changed' : 'Charged', text: DB.actor() + (was === 'Charged' ? ' changed the amount asked for summons ' : ' charged ') + (was === 'Charged' ? smsTitle(s) + ' to ' + UI.fmt.money(a) : x.cust.name + ' ' + UI.fmt.money(a) + ' for summons ' + smsTitle(s)) });
       smsSend(s, true);
@@ -24680,7 +25100,7 @@ function smsPaid(s, after) {
       UI.dropzone(el.querySelector('.sms-slip'), { accept: 'image/*,.pdf', label: slip ? slip.name : 'Add the slip (optional)', hint: slip ? 'Added. Drop another to change it.' : 'A picture or PDF of the transfer slip.', icon: slip ? 'circle-check' : 'receipt', onFiles: function (fs) { UI.readImage(fs[0], { max: 1400 }).then(function (r) { slip = { name: r.name, size: r.size, dataUrl: r.dataUrl, at: NOW() }; var f = UI.form(el); dl.refresh(); el.querySelector('[data-key="amt"]').value = f.amt; el.querySelector('[data-key="ref"]').value = f.ref || ''; if (f.when) UI.setDateField(el.querySelector('[data-key="when"]'), UI.parseDate(f.when), true); }); } }); },
     buttons: [{ label: 'Cancel', kind: 'g' }, { label: 'Record payment', icon: 'check', onClick: function (dlg) {
       var f = UI.form(dlg.body), a = Math.round((+f.amt || 0) * 100) / 100, when = f.when ? UI.parseDate(f.when) : NOW();
-      if (!(a > 0)) { UI.toast('Type the amount received.', { tone: 'warn' }); return false; }
+      if (!(a > 0)) return UI.fieldErr(dlg.body, 'amt', 'Type the amount received.');
       var d = D(), no = smsNextReceipt(d), pid = 'pay-' + Date.now().toString(36);
       var p = DB.add('payments', { id: pid, booking: x.code, kind: 'Other payment', amount: a, method: f.method || 'Cash', at: when, by: DB.actor(), depositedTo: f.method === 'Card' ? 'Stripe' : f.method === 'Online Transfer' ? 'Bank' : 'Cash to ' + DB.actor(), heldBy: f.method === 'Cash' ? DB.actor() : null, afterCharge: null, ref: f.ref || '', note: 'Summons ' + smsTitle(s), receipt: no, void: null, banked: null, slips: slip ? [slip] : [], summons: s.id }, { text: DB.actor() + ' recorded ' + UI.fmt.money(a) + ' for summons ' + smsTitle(s) + ' on ' + x.code });
       DB.add('receipts', { no: no, id: no, payment: p.id, booking: x.code, issued: NOW(), amount: a, kind: 'Other payment', method: p.method, status: 'Issued', voidReason: '', sent: [] }, { text: DB.actor() + ' issued receipt ' + no });
@@ -24773,7 +25193,7 @@ function smsDrawer(id, onClosed) {
   function saveDetails(extra) {
     var v = smsReadForm(dr.body.querySelector('.sms-details'));
     if (s.status === 'Paid') { DB.update('summons', s, { note: v.note }); UI.toast('Note saved'); return true; }
-    ferr = smsCheckForm(v, s.id); if (Object.keys(ferr).length) { dr.refresh(); UI.toast('Check the fields marked in red.', { tone: 'warn' }); return false; }
+    ferr = smsCheckForm(v, s.id); if (Object.keys(ferr).length) { dr.refresh(); return UI.toFirstErr(dr.body); }
     var moved = smsPlateKey(v.plate) !== smsPlateKey(s.plate) || +(v.at || 0) !== +(s.at || 0);
     var patch = Object.assign({}, v, extra || {});
     var probe = Object.assign({}, s, patch);
@@ -24822,7 +25242,7 @@ function smsDrawer(id, onClosed) {
     else if (a === 'unbook') { DB.update('summons', s, { booking: null, chosenByHand: false, candidates: [], status: s.status === 'Disputed' ? 'Disputed' : 'Needs a booking' }, { text: DB.actor() + ' untied summons ' + smsTitle(s) + ' from its booking' }); }
     else if (a === 'use') useBooking(v);
     else if (a === 'usetyped') {
-      var t = String(typed || '').trim().toUpperCase(); if (!t) { UI.toast('Type a Booking ID.', { tone: 'warn' }); return; }
+      var t = String(typed || '').trim().toUpperCase(); if (!t) { UI.fieldErr(dr.body, 'sms-typed', 'Type a Booking ID.'); return; }
       var m = /(\d{1,12})$/.exec(t), code = findBooking(t) ? t : m ? B().code + '-' + String(+m[1]).padStart(5, '0') : t;
       useBooking(code);
     }
@@ -26299,6 +26719,232 @@ function teamAddMenu(el) {
 }
 API.openPerson = function (id) { if (S.page !== 'team') go('team', { person: id }); else teamOpenPerson(id); };
 
+/* ---- pages/todos.js ---- */
+/* ===================================================================
+   Page: To-do list (#page=todos, &tab=mine|all|done, &todo=<id>, &action=add)   22 Dec 2026, every company
+   Each person's to-do list, and for people with todos.manage (the owner always, managers by default) everyone's list,
+   giving to-dos to anyone and sending an alert about unfinished ones to any member of staff. The records are the phone
+   app's own (coll todos, see app/m/js/todos.js for the shape): ids are staff record ids and times are ISO strings.
+   Someone who gets an alert sees a dialog until they answer it (todoAlertCheck below); the phone gets a notification.
+   =================================================================== */
+var TODO_MSGS = ['Please finish this today', 'This is late. Please do it now', 'Please update me on this', 'Call me about this'];
+function todoList() { var d = D(); return d.todos = d.todos || []; }
+function todoMe() { var u = me(); return u ? u.id : null; }
+function todoBoss() { return can('todos.manage'); }
+function todoMine(t) { return (t.staff || []).indexOf(todoMe()) >= 0; }
+function todoLate(t) { return !t.done && t.due && new Date(t.due) < NOW(); }
+function todoCanEdit(t) { return todoBoss() || t.by === todoMe(); }
+function todoCanTick(t) { return todoBoss() || todoMine(t) || t.by === todoMe(); }
+function todoName(id) { var u = byId(D().users, id) || byId(D().employees, id); return u ? u.name : 'Someone'; }
+function todoFirst(id) { return id === todoMe() ? 'Me' : String(todoName(id)).split(' ')[0]; }
+function todoNames(ids) { return (ids || []).map(todoFirst).join(', '); }
+function todoUnseen(t) { var m = todoMe(); return (t.alerts || []).filter(function (a) { return (a.to || []).indexOf(m) >= 0 && a.by !== m && !(a.seen && a.seen[m]); }); }
+function todoMyOpen() { return todoList().filter(function (t) { return !t.done && todoMine(t); }).length; }
+function todoAgo(iso) { var s = (NOW() - new Date(iso)) / 1000; if (s < 50) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return UI.fmt.date(new Date(iso)); }
+function todoDue(t) {
+  if (!t.due) return '';
+  var d = new Date(t.due), mins = Math.round((NOW() - d) / 60000);
+  if (todoLate(t)) return mins < 60 ? 'Late by ' + mins + ' min' : mins < 1440 ? 'Late by ' + Math.round(mins / 60) + ' h' : 'Late since ' + UI.fmt.date(d);
+  return 'Due ' + UI.fmt.dateTime(d);
+}
+function todoSort(a, b) {
+  var ua = todoUnseen(a).length ? 0 : 1, ub = todoUnseen(b).length ? 0 : 1; if (ua !== ub) return ua - ub;
+  var la = todoLate(a) ? 0 : 1, lb = todoLate(b) ? 0 : 1; if (la !== lb) return la - lb;
+  if (!!a.important !== !!b.important) return a.important ? -1 : 1;
+  var da = a.due ? new Date(a.due).getTime() : Infinity, db = b.due ? new Date(b.due).getTime() : Infinity;
+  return da - db || new Date(b.created || 0) - new Date(a.created || 0);
+}
+function todoUid() { return Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3); }
+/* the people a to-do can go to: everyone who signs in */
+function todoPeople() { return D().users.filter(function (u) { return u.active; }); }
+function todoLog(text) { DB.log('Changed', 'To-do', '', text); }
+function todoSave(t, isNew, text) {
+  if (isNew) DB.add('todos', t, { first: true, text: text, label: 'to-do' });
+  else DB.update('todos', t, {}, { text: text, label: 'to-do' });
+}
+
+/* ---------- one row ---------- */
+function todoRow(t, showWho) {
+  var late = todoLate(t), un = !t.done && todoMine(t) ? todoUnseen(t) : [], last = (t.alerts || []).slice(-1)[0], boss = todoBoss(), m = todoMe(), al = '';
+  if (un.length) { var a = un[un.length - 1]; al = '<div class="td-al bad">' + i('bell-ringing') + '<span><b>' + esc(a.auto ? 'Past its due time' : 'Alert from ' + todoName(a.by).split(' ')[0]) + '</b>' + (a.msg ? ': ' + esc(a.msg) : '') + '</span></div>'; }
+  else if (last && !t.done && (boss || last.by === m)) {
+    var seen = (last.to || []).filter(function (s) { return last.seen && last.seen[s]; }), not = (last.to || []).filter(function (s) { return seen.indexOf(s) < 0; });
+    al = '<div class="td-al">' + i('bell') + '<span>' + esc(last.auto ? 'Alerted when it went past due' : 'Alert sent ' + todoAgo(last.at)) + ' · ' + (not.length ? (seen.length ? 'Seen by ' + esc(todoNames(seen)) + ', not yet ' + esc(todoNames(not)) : 'Not seen yet') : 'Seen by ' + esc(todoNames(seen))) + '</span></div>';
+  }
+  var who = showWho ? '<span class="td-who">' + (t.staff || []).slice(0, 3).map(function (s) { return UI.avatar(todoName(s)); }).join('') + esc(todoNames(t.staff) || 'Nobody') + '</span>' : '';
+  return '<div class="td-row' + (late ? ' late' : '') + (t.done ? ' done' : '') + (un.length ? ' alerted' : '') + '">' +
+    '<button type="button" class="td-tick" data-td="tick" data-v="' + esc(t.id) + '" aria-pressed="' + !!t.done + '" aria-label="' + (t.done ? 'Mark as not done' : 'Mark as done') + '"' + (todoCanTick(t) ? '' : ' disabled') + '><span class="td-c">' + i('check') + '</span></button>' +
+    '<button type="button" class="td-main" data-td="open" data-v="' + esc(t.id) + '"><span class="td-t">' + (t.important ? '<span class="td-imp" title="Important">!</span>' : '') + esc(t.title) + '</span>' + (t.note ? '<span class="td-n">' + esc(t.note) + '</span>' : '') +
+    '<span class="td-m">' + (t.done ? '<span>' + i('check') + 'Done ' + esc(t.doneAt ? todoAgo(t.doneAt) : '') + (t.doneBy && t.doneBy !== m ? ' by ' + esc(todoFirst(t.doneBy)) : '') + '</span>' : t.due ? '<span class="' + (late ? 'bad' : '') + '">' + i('clock') + esc(todoDue(t)) + '</span>' : '') + who +
+    (t.by && t.by !== m && !showWho ? '<span>From ' + esc(todoFirst(t.by)) + '</span>' : '') + '</span>' + al + '</button>' +
+    (boss && !t.done && (t.staff || []).length ? UI.iconBtn('bell', 'Send an alert', { cls: 'td-bell', attrs: { 'data-td': 'alert', 'data-v': t.id } }) : '') + '</div>';
+}
+
+/* ---------- add or change ---------- */
+function todoForm(o, pre) {
+  if (o && !todoCanEdit(o)) return todoView(o);
+  var boss = todoBoss(), isNew = !o, m = todoMe();
+  var t = o ? JSON.parse(JSON.stringify(o)) : Object.assign({ id: 'td-' + todoUid(), title: '', note: '', staff: [m], due: null, important: false, done: false, alerts: [], by: m, created: NOW().toISOString() }, pre || {});
+  var picker = null;
+  var dr = UI.drawer({ title: isNew ? 'New to-do' : 'Change to-do', subtitle: isNew ? 'It goes on their list, and they get a notification' : (t.by ? 'Added by ' + todoName(t.by) : ''), width: 520,
+    dirty: function (x) { var v = UI.form(x.body); return v.title !== (o ? o.title : '') || v.note !== (o ? o.note || '' : ''); },
+    body: function (el) {
+      var due = t.due ? new Date(t.due) : null;
+      el.innerHTML = '<div class="col gap16">' + UI.input({ key: 'title', label: 'What needs doing', required: true, value: t.title, maxlength: 200, placeholder: 'For example: Wash the Myvi before 3 PM' }) +
+        UI.textarea({ key: 'note', label: 'Details', value: t.note || '', rows: 3, maxlength: 1000, placeholder: 'Anything that helps (optional)' }) +
+        (boss ? '<div class="td-pick"></div>' : '') +
+        UI.dateTimeField({ key: 'due', label: 'Due (optional)', value: due, step: 15, chips: [{ label: 'Today 6 PM', run: function () { var x = NOW(); x.setHours(18, 0, 0, 0); return x; } }, { label: 'Tomorrow 10 AM', run: function () { var x = new Date(NOW().getTime() + DAY); x.setHours(10, 0, 0, 0); return x; } }] }) +
+        UI.check({ key: 'important', label: 'Important (shows first, with a red mark)', checked: !!t.important }) + '<p class="ui-err td-err" hidden></p></div>';
+      if (boss) picker = UI.staffPicker(el.querySelector('.td-pick'), { key: 'staff', label: 'Who does it', multi: true, values: (t.staff || []).slice(), source: 'users', onChange: function (v) { t.staff = v; } });
+    },
+    foot: [isNew ? { label: 'Cancel', kind: 'o' } : { label: 'Delete', kind: 't', icon: 'trash', onClick: function () { todoDelete(o); } }, { label: isNew ? 'Add to-do' : 'Save', icon: 'check', onClick: function (x) {
+      var v = UI.form(x.body), er = x.body.querySelector('.td-err');
+      if (!String(v.title || '').trim()) { er.textContent = 'Type what needs doing.'; er.hidden = false; return false; }
+      if (!(t.staff || []).length) t.staff = [m];
+      var due = v.due ? UI.parseDate(v.due) : null;
+      if (due && !/T/.test(v.due)) due.setHours(18, 0, 0, 0);
+      var rec = { title: v.title.trim(), note: String(v.note || '').trim(), staff: t.staff.slice(), due: due ? due.toISOString() : null, important: !!v.important };
+      if (!o || o.due !== rec.due) rec.dueAlerted = false;
+      if (isNew) { Object.assign(t, rec); todoSave(t, true, me().name + ' added the to-do "' + t.title + '" for ' + todoNames(t.staff)); UI.toast(t.staff.length === 1 && t.staff[0] === m ? 'Added to your list.' : 'Added. ' + todoNames(t.staff) + ' will get a notification.'); }
+      else { Object.assign(o, rec); todoSave(o, false, me().name + ' changed the to-do "' + o.title + '"'); UI.toast('Saved.'); }
+    } }],
+    onClose: function () { if (CUR && CUR.ctx && S.page === 'todos') CUR.ctx.setParams({ todo: '', action: '' }); } });
+  return dr;
+}
+function todoView(t) {
+  var d = UI.dialog({ title: t.title, width: 'sm', body: function (el) {
+    el.innerHTML = '<div class="col gap12">' + (t.by ? '<p class="b2">From ' + esc(todoName(t.by)) + '</p>' : '') + (t.note ? '<p style="white-space:pre-wrap">' + esc(t.note) + '</p>' : '') + (t.due ? '<p class="b2' + (todoLate(t) ? ' bad' : '') + '">' + esc(todoDue(t)) + '</p>' : '') +
+      ((t.alerts || []).length ? '<div class="td-alhist">' + t.alerts.slice().reverse().map(function (a) { return '<div>' + i('bell') + '<span><b>' + esc(a.auto ? 'Past its due time' : todoName(a.by)) + '</b> · ' + esc(todoAgo(a.at)) + (a.msg ? '<br>' + esc(a.msg) : '') + '</span></div>'; }).join('') + '</div>' : '') + '</div>';
+  }, foot: [{ label: 'Close', kind: 'o' }].concat(todoCanTick(t) ? [{ label: t.done ? 'Mark as not done' : 'Mark as done', icon: 'check', onClick: function () { todoTick(t); } }] : []) });
+  return d;
+}
+function todoDelete(o) {
+  UI.confirm({ title: 'Delete this to-do?', text: '"' + o.title + '" comes off everyone\'s list.', ok: 'Delete', danger: true }).then(function (y) {
+    if (!y) return; UI.closeAll(); DB.remove('todos', o, { text: me().name + ' deleted the to-do "' + o.title + '"', label: 'to-do' }); UI.toast('To-do deleted.');
+  });
+}
+function todoTick(t) {
+  if (!todoCanTick(t)) return;
+  var m = todoMe(), at = NOW().toISOString(), was = { done: !!t.done, doneAt: t.doneAt || null, doneBy: t.doneBy || null };
+  var patch = { done: !t.done, doneAt: !t.done ? at : null, doneBy: !t.done ? m : null };
+  if (patch.done) todoUnseen(t).forEach(function (a) { a.seen = a.seen || {}; a.seen[m] = at; });
+  DB.update('todos', t, patch, { text: 'To-do "' + t.title + '" ' + (patch.done ? 'done' : 'opened again') + ' by ' + me().name, label: 'to-do' });
+  UI.toast(patch.done ? 'Done.' : 'Opened again.', { action: { label: 'Undo', run: function () { DB.update('todos', t, was, { silent: true }); } } });
+}
+
+/* ---------- send an alert: one or more unfinished to-dos, to anyone ---------- */
+function todoAlert(list, to) {
+  list = (list || []).filter(function (t) { return t && !t.done; }); if (!list.length || !todoBoss()) return;
+  var m = todoMe(), rec = (to || list.reduce(function (a, t) { (t.staff || []).forEach(function (s) { if (a.indexOf(s) < 0) a.push(s); }); return a; }, [])).filter(function (s) { return s !== m; });
+  UI.dialog({ title: 'Send an alert', subtitle: list.length === 1 ? list[0].title : list.length + ' unfinished to-dos', width: 'md', body: function (el) {
+    el.innerHTML = '<div class="col gap16">' + (list.length > 1 ? '<div class="td-allist">' + list.map(function (t) { return '<div>' + i('checkbox') + esc(t.title) + (todoLate(t) ? ' <span class="bad b2">late</span>' : '') + '</div>'; }).join('') + '</div>' : '') +
+      '<div class="td-rec"></div><div><div class="b2" style="margin-bottom:6px">Quick message</div><div class="row wrap gap6">' + TODO_MSGS.map(function (x, k) { return '<button type="button" class="chip td-qm" data-m="' + k + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
+      UI.textarea({ key: 'msg', label: 'Message (optional)', rows: 3, maxlength: 300, placeholder: 'For example: The customer arrives at 3 PM' }) +
+      '<p class="b2">They get a phone notification now, and FMS shows it until they answer. You see when they have seen it.</p><p class="ui-err td-err" hidden></p></div>';
+    UI.staffPicker(el.querySelector('.td-rec'), { key: 'to', label: 'Send to', multi: true, values: rec.slice(), source: 'users', exclude: [m], onChange: function (v) { rec = v; } });
+    el.querySelectorAll('[data-m]').forEach(function (b) { b.addEventListener('click', function () { el.querySelector('[data-key="msg"]').value = TODO_MSGS[+b.getAttribute('data-m')]; }); });
+  }, foot: [{ label: 'Cancel', kind: 'o' }, { label: 'Send alert', icon: 'bell-ringing', onClick: function (x) {
+    var er = x.body.querySelector('.td-err'); if (!rec.length) { er.textContent = 'Choose who gets the alert.'; er.hidden = false; return false; }
+    var msg = String(UI.form(x.body).msg || '').trim(), at = NOW().toISOString();
+    list.forEach(function (t) { DB.update('todos', t, { alerts: (t.alerts || []).concat([{ id: todoUid(), at: at, by: m, to: rec.slice(), msg: msg, seen: {} }]).slice(-20) }, { text: me().name + ' sent an alert about "' + t.title + '" to ' + todoNames(rec), label: 'to-do' }); });
+    UI.toast('Alert sent to ' + todoNames(rec) + '.');
+  } }] });
+}
+
+/* ---------- an alert for me: a dialog until I answer it ---------- */
+var TODO_ALERT_OPEN = false;
+function todoAlertCheck() {
+  if (!window.FMS_REAL && !(S && S.sec === 'dash')) return;
+  if (typeof D !== 'function' || !D() || !me() || TODO_ALERT_OPEN || (UI.top && UI.top())) return;
+  var m = todoMe(), items = todoList().filter(function (t) { return !t.done && todoMine(t) && todoUnseen(t).length; }).map(function (t) { return { t: t, a: todoUnseen(t).slice(-1)[0] }; });
+  if (!items.length) return;
+  TODO_ALERT_OPEN = true;
+  var seenAll = function () { var at = NOW().toISOString(); items.forEach(function (x) { todoUnseen(x.t).forEach(function (a) { a.seen = a.seen || {}; a.seen[m] = at; }); DB.update('todos', x.t, {}, { silent: true }); }); };
+  UI.dialog({ title: items.length === 1 ? (items[0].a.auto ? 'A to-do is past its due time' : 'Alert from ' + todoName(items[0].a.by)) : items.length + ' alerts for you', width: 'md', alert: true,
+    body: function (el) {
+      el.innerHTML = '<div class="td-alert"><div class="td-ring">' + i('bell-ringing') + '</div><p>Please finish ' + (items.length === 1 ? 'it' : 'these') + ' and tick ' + (items.length === 1 ? 'it' : 'them') + ' off.</p>' +
+        items.map(function (x) { return '<div class="td-alitem" data-id="' + esc(x.t.id) + '"><div class="grow"><b>' + esc(x.t.title) + '</b>' + (x.a.msg ? '<div class="td-almsg">"' + esc(x.a.msg) + '"' + (items.length > 1 && !x.a.auto ? ' · ' + esc(todoFirst(x.a.by)) : '') + '</div>' : '') + (x.t.due ? '<small class="' + (todoLate(x.t) ? 'bad' : 'b2') + '">' + esc(todoDue(x.t)) + '</small>' : '') + '</div>' +
+          UI.btn('Done', { size: 'sm', icon: 'check', attrs: { 'data-aldone': x.t.id } }) + '</div>'; }).join('') + '</div>';
+      UI.on(el, 'click', '[data-aldone]', function (ev, b) {
+        var t = byId(todoList(), b.getAttribute('data-aldone')); if (!t) return; var at = NOW().toISOString();
+        todoUnseen(t).forEach(function (a) { a.seen = a.seen || {}; a.seen[m] = at; });
+        DB.update('todos', t, { done: true, doneAt: at, doneBy: m }, { text: 'To-do "' + t.title + '" done by ' + me().name, label: 'to-do' });
+        var row = b.closest('.td-alitem'); row.classList.add('ok'); b.outerHTML = '<span class="chip ok">' + i('check') + 'Done</span>';
+      });
+    },
+    foot: [{ label: 'Open my to-do list', kind: 'o', onClick: function () { seenAll(); setTimeout(function () { go('todos', { tab: 'mine' }); }, 0); } }, { label: 'OK, I have seen it', icon: 'check', onClick: function () { seenAll(); } }],
+    onClose: function () { TODO_ALERT_OPEN = false; } });
+}
+setInterval(function () { try { todoAlertCheck(); } catch (e) { console.warn(e); } }, 6000);
+
+/* ---------- the page ---------- */
+PAGES['todos'] = {
+  title: 'To-do list',
+  search: [{ label: 'New to-do', icon: 'list-check', hint: 'To-do list', run: function () { todoForm(null); } }],
+  render: function (root, ctx) {
+    var st = ctx.state, p = ctx.params || {}, boss = todoBoss(), m = todoMe();
+    var tab = p.tab || st.tab || 'mine'; if (tab === 'all' && !boss) tab = 'mine'; st.tab = tab; st.q = st.q || '';
+    function draw() {
+      var all = todoList(), q = st.q.trim(), match = function (t) { return !q || UI.wordsMatch([t.title, t.note, todoNames(t.staff)].join(' ').toLowerCase(), q.toLowerCase()); };
+      var mineN = todoMyOpen(), allN = all.filter(function (t) { return !t.done; }).length, body = '';
+      var sec = function (title, list, bad, who) { return list.length ? '<div class="td-sec' + (bad ? ' bad' : '') + '">' + esc(title) + '<span>' + list.length + '</span></div>' + list.map(function (t) { return todoRow(t, who); }).join('') : ''; };
+      if (tab === 'mine') {
+        var mine = all.filter(function (t) { return !t.done && todoMine(t) && match(t); }).sort(todoSort), t0 = new Date(NOW()).setHours(0, 0, 0, 0), g = { al: [], late: [], today: [], later: [], none: [] };
+        mine.forEach(function (t) { if (todoUnseen(t).length) g.al.push(t); else if (todoLate(t)) g.late.push(t); else if (!t.due) g.none.push(t); else if (new Date(t.due) < t0 + DAY) g.today.push(t); else g.later.push(t); });
+        body = sec('Alerts for you', g.al, 1) + sec('Late', g.late, 1) + sec('Today', g.today) + sec('Coming up', g.later) + sec('No due time', g.none);
+        if (!mine.length) body = UI.empty({ icon: 'list-check', title: q ? 'Nothing matches' : 'Nothing on your list', text: q ? 'Clear the search.' : 'Add something you need to do.' });
+      } else if (tab === 'all') {
+        var open = all.filter(function (t) { return !t.done && match(t); }), byP = {};
+        open.forEach(function (t) { (t.staff && t.staff.length ? t.staff : ['']).forEach(function (s) { (byP[s] = byP[s] || []).push(t); }); });
+        var ids = Object.keys(byP).sort(function (a, b) { return byP[b].filter(todoLate).length - byP[a].filter(todoLate).length || byP[b].length - byP[a].length; });
+        body = ids.length ? '<div class="td-grid">' + ids.map(function (sid) {
+          var list = byP[sid].sort(todoSort), late = list.filter(todoLate).length;
+          return '<div class="card td-pcard"><div class="td-ph">' + UI.avatar(sid ? todoName(sid) : '?') + '<div class="grow"><b>' + esc(sid ? todoName(sid) + (sid === m ? ' (me)' : '') : 'Nobody given yet') + '</b><small>' + list.length + ' open' + (late ? ' · <span class="bad">' + late + ' late</span>' : '') + '</small></div>' +
+            (sid && sid !== m ? UI.btn('Alert', { kind: 'o', size: 'sm', icon: 'bell-ringing', attrs: { 'data-td': 'alertp', 'data-v': sid } }) : '') + '</div>' + list.map(function (t) { return todoRow(t, (t.staff || []).length > 1); }).join('') + '</div>';
+        }).join('') + '</div>' : UI.empty({ icon: 'list-check', title: 'No open to-dos', text: 'Everything given out is done.' });
+      } else {
+        var since = NOW().getTime() - 30 * DAY, done = all.filter(function (t) { return t.done && (boss || todoMine(t) || t.by === m) && match(t) && new Date(t.doneAt || t.created || 0).getTime() >= since; }).sort(function (a, b) { return new Date(b.doneAt || 0) - new Date(a.doneAt || 0); });
+        body = done.length ? done.map(function (t) { return todoRow(t, boss); }).join('') + '<p class="b2 td-foot">Done in the last 30 days</p>' : UI.empty({ icon: 'check', title: 'Nothing done in the last 30 days' });
+      }
+      root.querySelector('.td-tabs').innerHTML = [['mine', 'My list', mineN], boss ? ['all', 'Everyone', allN] : null, ['done', 'Done', 0]].filter(Boolean).map(function (x) { return '<button type="button" role="tab" aria-selected="' + (tab === x[0]) + '" class="td-tab' + (tab === x[0] ? ' on' : '') + '" data-td="tab" data-v="' + x[0] + '">' + x[1] + (x[2] ? ' <span class="td-cnt">' + x[2] + '</span>' : '') + '</button>'; }).join('');
+      root.querySelector('.td-body').innerHTML = body;
+    }
+    root.innerHTML = '<div class="pg-h"><div><h1>To-do list</h1><p>' + (boss ? 'Your own list, and everyone\'s. Give a to-do to anyone, and send an alert when something is not done.' : 'What you need to do. Tick each one off when it is done.') + '</p></div><div class="acts">' + UI.btn('New to-do', { icon: 'plus', attrs: { 'data-td': 'new' } }) + '</div></div>' +
+      '<div class="card td-card"><div class="td-bar"><div class="td-tabs" role="tablist"></div><label class="td-q">' + i('search') + '<input type="search" placeholder="Search to-dos" aria-label="Search to-dos" value="' + esc(st.q) + '"></label></div><div class="td-body"></div></div>';
+    draw();
+    var qi = root.querySelector('.td-q input'), qt; qi.addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { st.q = qi.value; draw(); }, 150); });
+    UI.on(root, 'click', '[data-td]', function (ev, el) {
+      var a = el.getAttribute('data-td'), v = el.getAttribute('data-v'), t = v ? byId(todoList(), v) : null;
+      if (a === 'tab') { tab = st.tab = v; ctx.setParams({ tab: v }, true); draw(); }
+      else if (a === 'new') todoForm(null, tab === 'all' ? {} : null);
+      else if (a === 'tick' && t) todoTick(t);
+      else if (a === 'open' && t) { todoForm(t); if (todoCanEdit(t)) ctx.setParams({ todo: t.id }, true); }
+      else if (a === 'alert' && t) todoAlert([t]);
+      else if (a === 'alertp') todoAlert(todoList().filter(function (x) { return !x.done && (x.staff || []).indexOf(v) >= 0; }).sort(todoSort), [v]);
+    });
+    ctx.on('data', function () { if (document.contains(root)) draw(); });
+    if (!UI.top()) {
+      if (p.todo && byId(todoList(), p.todo)) setTimeout(function () { todoForm(byId(todoList(), p.todo)); }, 0);
+      else if (p.action === 'add' && !st.added) { st.added = 1; setTimeout(function () { todoForm(null); }, 0); }
+    }
+  },
+  onData: function () {}
+};
+
+/* the sample (not the real app): a few made-up to-dos for each company */
+DATA_INIT.push(function (d) {
+  if (d.todos) return;
+  var us = d.users.filter(function (u) { return u.active; }), own = (us.filter(function (u) { return u.superAdmin; })[0] || us[0] || {}).id, oth = us.filter(function (u) { return u.id !== own; }).map(function (u) { return u.id; });
+  var p = function (k) { return oth[k % Math.max(1, oth.length)] || own; }, now = NOW().getTime(), iso = function (ms) { return new Date(ms).toISOString(); };
+  d.todos = [
+    { id: 'td1', title: 'Wash the Myvi before the 3 PM pick-up', note: 'Inside and out, and fill the tank.', staff: [p(0)], due: iso(now - 50 * 60000), important: true, done: false, by: own, created: iso(now - 5 * 36e5), alerts: [] },
+    { id: 'td2', title: 'Renew road tax for the Axia', note: '', staff: [p(1)], due: iso(now + 26 * 36e5), important: false, done: false, by: own, created: iso(now - DAY), alerts: [{ id: 'tda1', at: iso(now - 2 * 36e5), by: own, to: [p(1)], msg: 'Please update me on this', seen: {} }] },
+    { id: 'td3', title: 'Collect the spare key from the workshop', note: 'Ask for Ah Seng.', staff: [p(2)], due: null, important: false, done: false, by: own, created: iso(now - 3 * 36e5), alerts: [] },
+    { id: 'td4', title: 'Call the insurance about the claim', note: '', staff: [own], due: iso(now + 4 * 36e5), important: false, done: false, by: own, created: iso(now - 36e5), alerts: [] },
+    { id: 'td5', title: 'Top up the office printer paper', note: '', staff: [p(0)], due: null, important: false, done: true, doneAt: iso(now - 3 * 36e5), doneBy: p(0), by: own, created: iso(now - 2 * DAY), alerts: [] }
+  ];
+});
+
 /* ---- pages/transactions.js ---- */
 /* ===================================================================
    Page: Transactions (#page=transactions)
@@ -26514,6 +27160,88 @@ function fmsMain() {
   window.addEventListener('resize', function () { if (UI.placeToasts) UI.placeToasts(); });
 }
 if (!window.FMS_REAL) fmsMain();
+
+/* ---- motion.js ---- */
+/* ---------------- SMALL ANIMATIONS for the computer (22 Dec 2026, from the micro-interactions reel). Looks in motion.css. ----------------
+   letter roll on each page's main button, square fill from the mouse's side, lift and tilt on cards,
+   selection hop on quick filters, and a green "Saved"/"Sent" tick on the button that did it.
+   Everything is skipped when the computer asks for reduced motion. */
+(function () {
+  var still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var fine = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : { matches: true };
+
+  /* letter roll: split the label of each page header's main button into rolling letters (text only; icons stay) */
+  function roll(root) {
+    (root.querySelectorAll ? root : document).querySelectorAll('.pg-h .btn.c:not([data-roll])').forEach(function (b) {
+      b.setAttribute('data-roll', '1');
+      var t = Array.prototype.filter.call(b.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim(); })[0];
+      var lab = b.querySelector('span:not([class])'); var node = t || lab; if (!node) return;
+      var txt = (node.nodeValue != null ? node.nodeValue : node.textContent);
+      var w = document.createElement('span'); w.className = 'lroll';
+      if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', txt.trim());
+      w.setAttribute('aria-hidden', 'true');
+      txt.split('').forEach(function (ch, i) {
+        var s = document.createElement('span'); s.className = 'l'; s.style.setProperty('--i', i);
+        var a = document.createElement('i'), c = document.createElement('i'); a.textContent = c.textContent = ch;
+        s.appendChild(a); s.appendChild(c); w.appendChild(s);
+      });
+      node.parentNode.replaceChild(w, node);
+    });
+  }
+  var mo = new MutationObserver(function () { if (!still.matches && fine.matches) roll(document); });
+  function boot() { if (!document.body) return setTimeout(boot, 50); mo.observe(document.body, { childList: true, subtree: true }); if (!still.matches && fine.matches) roll(document); }
+  boot();
+
+  /* square fill starts from where the mouse came in */
+  document.addEventListener('mouseover', function (e) {
+    var b = e.target.closest && e.target.closest('.btn.o'); if (!b || b.contains(e.relatedTarget)) return;
+    var r = b.getBoundingClientRect(); b.style.setProperty('--fx', (e.clientX - r.left) + 'px'); b.style.setProperty('--fy', (e.clientY - r.top) + 'px');
+  });
+
+  /* lift and tilt on dashboard figures and cards you can click */
+  var TILT = '.vd-kpi, .card.stat, .vd-now-alert';
+  var cur = null;
+  document.addEventListener('pointermove', function (e) {
+    if (still.matches || e.pointerType !== 'mouse') return;
+    var c = e.target.closest && e.target.closest(TILT);
+    if (c !== cur && cur) { cur.classList.remove('tilt-on'); cur.classList.add('tilt-off'); cur.style.removeProperty('--rx'); cur.style.removeProperty('--ry'); cur = null; }
+    if (!c) return;
+    cur = c; c.classList.remove('tilt-off'); c.classList.add('tilt-on');
+    var r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    var k = r.width > 400 ? 3 : 6;
+    c.style.setProperty('--ry', (x * k).toFixed(2) + 'deg'); c.style.setProperty('--rx', (-y * k).toFixed(2) + 'deg');
+  }, { passive: true });
+  document.addEventListener('pointerleave', function () { if (cur) { cur.classList.remove('tilt-on'); cur = null; } });
+
+  /* selection hop: replay the click on a quick filter inside a view transition */
+  var replay = false;
+  document.addEventListener('click', function (e) {
+    if (replay || still.matches || !document.startViewTransition) return;
+    var el = e.target.closest && e.target.closest('.ui-fchip[aria-pressed="false"]');
+    if (!el || !el.parentNode.querySelector('.ui-fchip[aria-pressed="true"]')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    document.startViewTransition(function () { replay = true; try { el.click(); } finally { replay = false; } });
+  }, true);
+
+  /* "Sent" / "Saved": when a button's click ends in such a message and the button is still on screen, it turns green with a tick */
+  var lastBtn = null, lastAt = 0;
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.btn'); if (b && !b.classList.contains('sent')) { lastBtn = b; lastAt = Date.now(); } }, true);
+  function hook() {
+    if (!window.UI || !UI.toast || UI.toast._m) return setTimeout(hook, 100);
+    var t0 = UI.toast;
+    UI.toast = function (msg, o) {
+      var r = t0.apply(this, arguments), m = /\b(sent|copied|saved|recorded)\b/i.exec(String(msg || ''));
+      if (m && (!o || !o.tone || o.tone === 'ok') && lastBtn && Date.now() - lastAt < 1500 && lastBtn.isConnected && lastBtn.offsetParent && !still.matches) {
+        var b = lastBtn, was = b.innerHTML, w = m[1].toLowerCase(); lastBtn = null;
+        b.classList.add('sent'); b.innerHTML = '<i class="tabler-check"></i>' + w.charAt(0).toUpperCase() + w.slice(1);
+        setTimeout(function () { if (b.isConnected) { b.classList.remove('sent'); b.innerHTML = was; } }, 1600);
+      }
+      return r;
+    };
+    UI.toast._m = 1;
+  }
+  hook();
+})();
 
 </script>
 <script>
@@ -27033,6 +27761,8 @@ if (!window.FMS_REAL) fmsMain();
       return { id: t.id, name: t.name || '', type: t.type || 'General', at: DT(t.at), status: t.status || 'Pending', agents: (t.staff || []).filter(function (a) { return staffBy[a]; }), wa: wa, waErr: Object.assign({}, t.waErr || {}), booking: codeOf[t.booking] || null,
         note: t.note || '', voice: (t.voice || []).map(function (x) { return fileObj(x); }), photos: (t.photos || []).map(function (p) { return fileObj(p); }), created: DT(t.created), by: nameOf(t.by) };
     });
+    /* to-do list (22 Dec 2026): the phone's own records, used as they are (times stay ISO strings) */
+    d.todos = (colls.todos || []).map(function (t) { return JSON.parse(JSON.stringify(t)); });
     d.autoRules = (colls.autoRules || []).map(function (r) { return { id: r.id, kind: r.kind, car: r.car || null, loc: r.loc || null, on: r.on !== false, staff: r.staff || [] }; });
 
     /* activity log (newest first) */
@@ -27100,7 +27830,7 @@ if (!window.FMS_REAL) fmsMain();
     return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + 'T' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes()) + ':' + p2(t.getUTCSeconds()) + '+08:00';
   }
   var dayMY = function (v) { var s = isoMY(v); return s ? s.slice(0, 10) : null; };
-  var WEB_TO_RAW = { bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', invoices: 'invoices', receipts: 'receipts', papers: 'papers', summons: 'summons', jobs: 'jobs', instalments: 'instalments', vendors: 'vendors', downtime: 'downtime', users: 'staff', employees: 'staff', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
+  var WEB_TO_RAW = { todos: 'todos', bookings: 'bookings', payments: 'bookings', people: 'customers', customers: 'customers', tasks: 'tasks', quotes: 'quotes', cars: 'cars', expenses: 'expenses', bankIns: 'bankIns', deposits: 'deductions', invoices: 'invoices', receipts: 'receipts', papers: 'papers', summons: 'summons', jobs: 'jobs', instalments: 'instalments', vendors: 'vendors', downtime: 'downtime', users: 'staff', employees: 'staff', company: 'settings', damagePackages: 'settings', settings: 'settings', locations: 'settings' };
   var QT_WEB = ['at', 'start', 'end', 'by', 'booking', 'sent', 'updatedAt'];
   var fpath = function (f) { return !f ? '' : f.path ? f.path : f.dataUrl ? f.dataUrl.length + ':' + (f.name || '') : f.url || ''; };
   function vCar(c) {
@@ -27197,6 +27927,10 @@ if (!window.FMS_REAL) fmsMain();
     downtime: { v: function (x) { return JSON.stringify([x.car, x.reason, isoMY(x.from), isoMY(x.to), x.job || null, x.note || '', !!x.back]); },
       a: function (x, r) { r.car = x.car; r.reason = x.reason || 'Other'; r.from = isoMY(x.from); r.to = isoMY(x.to); r.job = x.job || null; r.note = x.note || ''; r.back = !!x.back; return r; } }
   };
+  /* to-do list: the web keeps the stored shape, so it is saved field for field (alerts and who has seen them included) */
+  var TODO_KEYS = ['title', 'note', 'staff', 'due', 'important', 'done', 'doneAt', 'doneBy', 'by', 'created', 'alerts', 'dueAlerted'];
+  FL.todos = { v: function (x) { return JSON.stringify(TODO_KEYS.map(function (k) { return x[k] === undefined ? null : x[k]; })); },
+    a: function (x, r, c) { TODO_KEYS.forEach(function (k) { if (x[k] !== undefined) r[k] = x[k]; }); r.by = r.by || c.meId; r.created = r.created || isoMY(new Date()); return r; } };
   var FL_KINDS = Object.keys(FL);
   function vQuote(q) { var o = {}; Object.keys(q).sort().forEach(function (k) { var v = q[k]; o[k] = v instanceof Date ? isoMY(v) : v; }); return JSON.stringify(o); }
 
@@ -27579,7 +28313,9 @@ if (!window.FMS_REAL) fmsMain();
       if (!ups.length) { busy = false; return; }
       /* customers first, so a new booking's customer is there before it */
       ups.sort(function (a, b) { return (a.coll === 'customers' ? 0 : 1) - (b.coll === 'customers' ? 0 : 1); });
+      if (window.FmsUpload) FmsUpload.onRetry(function () { clearTimeout(netT); flush(); });
       ups.reduce(function (pr, u) { return pr.then(function () { return save(u); }); }, Promise.resolve())
+        .then(function () { if (window.FmsUpload) FmsUpload.clear(); })
         .catch(function (e) {
           console.error('FMS save', e);
           /* no connection: keep the change on this screen and try again by itself (every 10 s, and when back online) */
@@ -27669,7 +28405,7 @@ if (!window.FMS_REAL) fmsMain();
               return b.arrayBuffer().then(function (buf) { return crypto.subtle.digest('SHA-256', buf); }).then(function (h) {
                 var hex = Array.prototype.map.call(new Uint8Array(h), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
                 var ext = (b.type.split('/')[1] || 'bin').replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 5), path = 'app/' + coll + '/' + hex.slice(0, 40) + '.' + ext;
-                return sb.storage.from('company-files').upload(org.id + '/' + path, b, { contentType: b.type, upsert: true }).then(function (res) {
+                return (window.FmsUpload ? FmsUpload.put(sb, cfg, org.id + '/' + path, b) : sb.storage.from('company-files').upload(org.id + '/' + path, b, { contentType: b.type, upsert: true })).then(function (res) {
                   if (res.error && !/exists/i.test(res.error.message)) throw res.error;
                   urlCache[path] = v; o[k] = 'file:' + path;
                 });

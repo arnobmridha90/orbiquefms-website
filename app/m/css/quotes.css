@@ -40,3 +40,5 @@
 .qt-paper.zoom .qd-page { width: 230%; max-width: none; }
 .qt-hint { text-align: center; margin: 6px 0 0; }
 .qt-walink { width: 100%; margin-top: 6px; }
+/* pick-up and return each on their own line: date and time together do not fit in half a phone */
+.qt-form .two:has([data-d]) { grid-template-columns: 1fr; }

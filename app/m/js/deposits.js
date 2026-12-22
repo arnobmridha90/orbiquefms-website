@@ -224,8 +224,8 @@ var Deposit = (function () {
       };
       if ($('#depReturn', sh)) $('#depReturn', sh).onclick = function () {
         var cur = info(b);
-        if (cur.notRecorded && !cur.refund && st.bad) { var te = $('#depTyped', sh); if (te) { te.focus(); te.scrollIntoView({ block: 'center', behavior: 'smooth' }); } say('Enter the deposit the customer gave'); return; }
-        if (cur.notRecorded) { var v = st.typed != null ? st.typed : cur.basis; if (!(v > 0) && cur.agreed > 0) { say('Enter the deposit the customer gave'); return; } cur.basis = v; cur.net = Math.max(0, sen(v - cur.takenOff)); }
+        if (cur.notRecorded && !cur.refund && st.bad) { fieldErr($('#depTyped', sh), 'Enter the deposit the customer gave'); return; }
+        if (cur.notRecorded) { var v = st.typed != null ? st.typed : cur.basis; if (!(v > 0) && cur.agreed > 0) { fieldErr($('#depTyped', sh), 'Enter the deposit the customer gave'); return; } cur.basis = v; cur.net = Math.max(0, sen(v - cur.takenOff)); }
         refundSheet(b, cur, draw);
       };
       if ($('#depDoc', sh)) $('#depDoc', sh).onclick = function () { statement(b.id, { typed: st.typed }); };
@@ -402,7 +402,7 @@ var Deposit = (function () {
       if (due > 0) {
         if (!st.method) ok = err('method', 'Choose how the deposit went back.');
         if (!(amt > 0)) ok = err('amt', 'Enter the amount that went back, like 160 or 160.00.');
-        else if (amt > due + 0.001) { say('That is more than the amount due back'); return; }
+        else if (amt > due + 0.001) ok = err('amt', 'That is more than the ' + rm(due) + ' due back.');
         else if (amt < due - 0.001) { kept = sen(due - amt); if (!st.kept) ok = err('kept', 'Choose what the ' + rm(kept) + ' not returned is kept for.'); }
         if (st.method === 'Bank transfer' && !st.slip) ok = err('slip', 'Add the bank transfer slip.');
         if (st.method === 'Bank transfer' && st.busy) ok = err('slip', 'Wait for the slip to be read.');
@@ -510,7 +510,7 @@ var Deposit = (function () {
       '<label class="field"><span>Message</span><textarea class="inp dep-ta big" id="ssTx">' + esc(statementText(b, x)) + '</textarea></label>' +
       '<div class="sheet-foot stack"><button type="button" class="btn" id="ssGo">' + I('wa') + 'Open WhatsApp</button><button type="button" class="btn link" id="ssCp">' + I('copy') + 'Copy the message</button></div>', null, { stack: true });
     $('#ssGo', sh).onclick = function () {
-      var ph = $('#ssPh', sh).value; if (digits(ph).length < 8) { say('Type the customer’s phone number'); return; }
+      var ph = $('#ssPh', sh).value; if (digits(ph).length < 8) { fieldErr($('#ssPh', sh), 'Type the customer’s phone number'); return; }
       Share.wa(ph, $('#ssTx', sh).value); bLog(b, 'Deposit statement DEP-' + b.code + ' sent on WhatsApp'); save(); closeSheet();
       say('WhatsApp is ready with the message. Press send there.');
     };

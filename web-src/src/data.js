@@ -837,7 +837,7 @@ function extendData(B, d, seed) {
 var DEFAULT_MENU = [
   /* Transactions and Documents open a page of choices (Arnob, 16 Dec 2026); the pages under them stay listed so older saved menus keep working */
   { label: 'Bookings', items: ['bookings', 'customers', 'leads', 'signatures', 'damage-packages', 'transactions', 'documents', 'quotes', 'reports', 'invoices', 'staff-reports', 'expenses', 'income', 'summons', 'deposits'] },
-  { label: 'Operations', items: ['tasks', 'calendar'] },
+  { label: 'Operations', items: ['tasks', 'todos', 'calendar'] },
   { label: 'Fleet Management', items: ['cars', 'availability', 'maintenance', 'schedules', 'instalments'] },
   { label: 'System Settings', items: ['brand', 'faqs', 'reviews', 'home-settings'] },
   { label: 'Team & access', items: ['team', 'activity'] }
@@ -1228,7 +1228,7 @@ function on(evt, fn) { (BUS[evt] = BUS[evt] || []).push(fn); return function () 
 function off(evt, fn) { BUS[evt] = (BUS[evt] || []).filter(function (f) { return f !== fn; }); }
 function emit(evt, payload) { (BUS[evt] || []).slice().forEach(function (f) { try { f(payload); } catch (e) { console.warn(e); } }); }
 
-var NOUNS = { bankIns: 'bank-in', agentFeeRates: 'handover fee rate', leads: 'lead', people: 'customer', customers: 'customer', bookings: 'booking', payments: 'payment', invoices: 'invoice', receipts: 'receipt', cars: 'car', expenses: 'expense', expenseCats: 'expense category', summons: 'summons', deposits: 'deposit refund', instalments: 'instalment', users: 'team member', employees: 'employee', jobs: 'maintenance record', papers: 'car paper', reminders: 'service reminder', tasks: 'task', faqs: 'FAQ', reviews: 'review', damagePackages: 'damage package', signatures: 'signature', vendors: 'workshop', trackers: 'tracker', roles: 'role', downtime: 'downtime' };
+var NOUNS = { bankIns: 'bank-in', agentFeeRates: 'handover fee rate', leads: 'lead', people: 'customer', customers: 'customer', bookings: 'booking', payments: 'payment', invoices: 'invoice', receipts: 'receipt', cars: 'car', expenses: 'expense', expenseCats: 'expense category', summons: 'summons', deposits: 'deposit refund', instalments: 'instalment', users: 'team member', employees: 'employee', jobs: 'maintenance record', papers: 'car paper', todos: 'to-do', reminders: 'service reminder', tasks: 'task', faqs: 'FAQ', reviews: 'review', damagePackages: 'damage package', signatures: 'signature', vendors: 'workshop', trackers: 'tracker', roles: 'role', downtime: 'downtime' };
 function noun(coll) { return NOUNS[coll] || coll.replace(/s$/, ''); }
 var DB = {
   /* who is doing it: the person signed in (see me() in core.js) */

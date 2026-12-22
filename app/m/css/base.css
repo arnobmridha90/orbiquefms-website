@@ -444,3 +444,9 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; dis
 .fchip { min-height: 40px; }
 .btn.sm { min-height: 40px; }
 input.inp, select.inp, textarea.inp, .search input, input[type=search], input[type=text], input[type=tel], input[type=email], input[type=number], input[type=date], input[type=time], input[type=datetime-local], select, textarea { font-size: 16px; }
+/* an error under the field it is about (fieldErr in core.js) */
+.ferr { display: flex; align-items: flex-start; gap: 5px; margin-top: 5px; color: var(--t-red); font-size: 12.5px; font-weight: 600; line-height: 1.35; animation: ferr-in .18s ease-out; }
+.ferr svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.has-ferr .inp, .has-ferr input, .has-ferr textarea, .has-ferr select, .has-ferr .seg, .has-ferr .carfield, .has-ferr .rmfield { border-color: var(--t-red) !important; box-shadow: 0 0 0 3px rgba(220, 38, 38, .12); }
+@keyframes ferr-in { from { opacity: 0; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .ferr { animation: none; } }

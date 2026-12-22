@@ -22,6 +22,7 @@ var _bkTap = { el: null, t: 0 };
 document.addEventListener('click', function (e) {
   var pb = e.target && e.target.closest && e.target.closest('#bklist [data-bkpay]');
   if (pb) { e.preventDefault(); e.stopPropagation(); if (typeof Pay !== 'undefined') Pay.open(pb.getAttribute('data-bkpay')); return; }
+  if (e.target && e.target.closest && e.target.closest('#bklist .ms')) return; /* the money line opens its parts (bkPartsToggle) */
   var a = e.target && e.target.closest && e.target.closest('#bklist a.bk2'); if (!a) return;
   e.preventDefault();
   var now = Date.now();
@@ -154,24 +155,25 @@ function bkList(list, f, base) {
   return out;
 }
 function bkCard(b) {
-  var c = car(b.car) || {}, cu = cust(b.cust);
-  return '<a class="bk bk2" href="#booking/' + b.id + '"><div class="l1"><span class="who">' + esc(cu.name) + '</span>' + flagChip(custFlag(cu)) + '<span class="code">' + esc(b.code) + '</span></div>' +
+  var c = car(b.car) || {}, cu = cust(b.cust), live = b.bookingStatus !== 'Cancelled';
+  return '<a class="bk bk2 bx' + (live ? '' : ' off') + '" href="#booking/' + b.id + '">' +
+    '<div class="bx-top"><span class="bx-car">' + carPic(c) + '</span><span class="bx-who"><span class="who">' + esc(cu.name) + flagChip(custFlag(cu)) + '</span>' +
+    '<span class="bx-plate"><b>' + esc(c.plate || '') + '</b> ' + esc(c.model || '') + '</span></span><span class="code">' + esc(b.code) + '</span></div>' +
+    '<div class="bx-when"><span>' + bkWhen(b.start) + '</span><i>' + I('chev', 2.2) + '</i><span>' + bkWhen(b.end) + '</span></div>' +
     '<div class="bk-chips">' + statusChip(b) + payChip(b) + '</div>' +
-    '<div class="bk-l3"><span class="car">' + carPic(c) + '</span><span class="bk-plate"><b>' + esc(c.plate || '') + '</b><small>' + esc(c.model || '') + '</small></span>' +
-    '<span class="bk-dates"><span>' + bkWhen(b.start) + '</span><span>→ ' + bkWhen(b.end) + '</span></span></div>' +
-    (b.bookingStatus !== 'Cancelled' ? amountsBlock(b) + bkListPay(b) : '') + '</a>';
+    (live ? '<div class="bx-foot">' + amountsBlock(b) + bkListPay(b) + '</div>' : '') + '</a>';
 }
 /* Arnob 17 Dec: Record payment right on the card while money is due (one tap, the card itself still opens on a double tap) */
 function bkListPay(b) {
   if (!can('billing.record_payment') || !(calcBooking(b).due > 0.004)) return '';
-  return '<span class="bk-lpay"><span class="btn sm" role="button" tabindex="0" data-bkpay="' + esc(b.id) + '">' + I('cash') + 'Record payment</span></span>';
+  return '<span class="bk-lpay"><span class="btn sm tonal" role="button" tabindex="0" data-bkpay="' + esc(b.id) + '">' + I('cash') + 'Record payment</span></span>';
 }
 /* Bookings list: tapping the money line shows each part (deposit, rental, ...) and what is still due, without opening the booking */
 function bkPartsToggle(ev, el, id) {
   ev.preventDefault(); ev.stopPropagation();
   var nx = el.nextElementSibling;
-  if (nx && nx.classList.contains('bk-parts')) { nx.remove(); return; }
-  var b = bk(id); if (b) el.insertAdjacentHTML('afterend', partsChips(b));
+  if (nx && nx.classList.contains('bk-parts')) { nx.remove(); el.classList.remove('open'); return; }
+  var b = bk(id); if (b) { el.insertAdjacentHTML('afterend', partsChips(b)); el.classList.add('open'); }
 }
 
 /* ---------------- filters sheet ---------------- */

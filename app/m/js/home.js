@@ -84,6 +84,12 @@ function needsYou() {
     if (ins.length) out.push({ key: 'inst', title: 'Instalments due', tone: insOver.length ? 'red' : 'amber', n: ins.length, hint: insHint, more: '#instalments', moreLabel: 'Open Instalments',
       rows: ins.map(function (r) { return '<a class="card2" href="#instalments"><div class="c2-main"><div class="c2-t1">' + esc(r.plate || '') + '</div><div class="c2-t2">' + esc(r.text || dFull(r.due)) + '</div></div><div class="c2-end">' + rm(r.amt) + '</div></a>'; }) });
   }
+  /* my to-dos that are late or carry an alert I have not answered (todos.js): first, everyone has a list */
+  if (typeof tdUnseen === 'function') {
+    var tds = (S.todos || []).filter(function (t) { return !t.done && tdMine(t) && (tdUnseen(t).length || tdLate(t)); }).sort(tdSort);
+    if (tds.length) out.unshift({ key: 'todo', title: 'Your to-dos', tone: 'red', n: tds.length, hint: tds.filter(function (t) { return tdUnseen(t).length; }).length ? 'The owner sent you an alert' : 'Past their due time', more: '#todos', moreLabel: 'Open my to-do list',
+      rows: tds.map(function (t) { var a = tdUnseen(t).slice(-1)[0]; return '<a class="card2" href="#todos"><div class="c2-main"><div class="c2-t1">' + esc(t.title) + '</div><div class="c2-t2">' + esc(a ? (a.auto ? 'Past its due time' : 'Alert from ' + firstName(who(a.by))) + (a.msg ? ': ' + a.msg : '') : tdDueText(t)) + '</div></div><div class="c2-end">' + chip(a ? 'Alert' : 'Late', 'red') + '</div></a>'; }) });
+  }
   return out;
 }
 function hmNeedsOpen(key) {
@@ -174,22 +180,23 @@ VIEWS.home = function () {
       (canStart ? '<button type="button" class="btn sm" onclick="hmStartHandover(\'' + eb.id + '\',\'' + e.type + '\')">' + I(e.type === 'out' ? 'key' : 'in') + (typeof hoDraftGet === 'function' && hoDraftGet(eb.id, e.type) ? 'Resume' : e.type === 'out' ? 'Hand over' : 'Take back') + '</button>' : '') + '</div></div>';
   }
 
-  /* tiles */
-  var tiles = '<div class="tiles hm-tiles">' +
-    '<a class="tile" href="#schedule"><div class="k">' + I('out') + 'Going out today</div><div class="v num">' + outs.length + '</div></a>' +
-    '<a class="tile" href="#schedule"><div class="k">' + I('in') + 'Coming back today</div><div class="v num">' + ins.length + '</div></a>' +
-    '<a class="tile" href="' + (can('cars.view') ? '#cars' : '#bookings/road') + '"><div class="k">' + I('car') + 'Cars on the road</div><div class="v num">' + onRoad + '<small> / ' + S.cars.filter(function (c) { return c.status === 'active'; }).length + '</small></div></a>' +
-    (money ? '<a class="tile" href="#money"><div class="k">' + I('cash') + 'Money in today</div><div class="v money hm-money">' + rm(typeof MONEY_TODAY === 'function' ? MONEY_TODAY() : 0) + '</div></a>'
-      : '<a class="tile" href="#bookings/upcoming"><div class="k">' + I('list') + 'Upcoming</div><div class="v num">' + S.bookings.filter(function (x) { return UPCOMING.indexOf(x.bookingStatus) >= 0 && new Date(x.start) > now; }).length + '</div></a>') + '</div>';
+  /* the hero (22 Dec 2026 design refresh): greeting and the day's numbers on the company's own colour */
+  var stat = function (href, n, label, extra) { return '<a class="hx-stat" href="' + href + '"><b class="num">' + n + (extra || '') + '</b><span>' + label + '</span></a>'; };
+  var hero = '<section class="hx"><div class="hx-hi">' + hi + ', ' + esc(firstName(myName())) + '</div>' +
+    '<div class="hx-sub">' + (todo.length ? todo.length + (field ? ' of your' : '') + ' handover' + (todo.length > 1 ? 's' : '') + ' still to do today' : field ? 'All your handovers done for today' : 'All handovers done for today') + '</div>' +
+    '<div class="hx-stats">' + stat('#schedule', outs.length, 'Going out') + stat('#schedule', ins.length, 'Coming back') +
+    stat(can('cars.view') ? '#cars' : '#bookings/road', onRoad, 'On the road', '<small>/' + S.cars.filter(function (c) { return c.status === 'active'; }).length + '</small>') + '</div>' +
+    (money ? '<a class="hx-money" href="#money"><span>Money in today</span><b class="num">' + rm(typeof MONEY_TODAY === 'function' ? MONEY_TODAY() : 0) + '</b>' + I('chev', 2.2) + '</a>' : '') +
+    '<div class="hx-upd">Updated ' + hm(HOME.updated) + '</div></section>';
 
   /* today board */
   var board = '<div class="sec"><h2>' + (field ? 'My jobs today' : 'Today') + '</h2><a href="#schedule">' + (field ? 'Everyone' : 'All') + '</a></div>' +
     (today.length ? '<div class="list">' + today.map(hoRow).join('') + '</div>' : '<div class="list"><div class="empty">No pick-ups or returns ' + (field ? 'for you ' : '') + 'today. Tomorrow has ' + handovers(new Date(now.getTime() + DAY)).filter(function (h) { return !field || myJob(h.b); }).length + '.</div></div>');
 
   var html = topbar(b.short, { sub: WD[now.getDay()] + ', ' + now.getDate() + ' ' + MO[now.getMonth()] }) + '<main class="hm-main"><div class="hm-ptr" id="hmPtr">' + I('reset', 2.2) + '<span>Pull to refresh</span></div>' + installBanner() +
-    '<div class="hm-hello"><div class="hm-hi">' + hi + ', ' + esc(firstName(myName())) + '</div><div class="muted small">' + (todo.length ? todo.length + (field ? ' of your' : '') + ' handover' + (todo.length > 1 ? 's' : '') + ' still to do today' : field ? 'All your handovers done for today' : 'All handovers done for today') + ' · Updated ' + hm(HOME.updated) + '</div></div>' +
+    hero +
     /* quick actions first, on the first screen; then what needs this person (19 Dec 2026 design review) */
-    (quick ? '<div class="sec"><h2>Quick actions</h2></div>' + quick : '') + needs + (drafts ? '<div class="hm-drafts">' + drafts + '</div>' : '') + next + '<div class="sec"><h2>At a glance</h2></div>' + tiles + board +
+    (quick ? '<div class="sec"><h2>Quick actions</h2></div>' + quick : '') + needs + (drafts ? '<div class="hm-drafts">' + drafts + '</div>' : '') + next + board +
     '<div class="sec"><h2>Latest</h2><a href="#inbox">All</a></div><div class="list">' + (myNotifs().slice(0, 3).map(notifRow).join('') || '<div class="empty">No news yet</div>') + '</div>' +
     '<p class="demo-note">Demo with made-up data · saved on this phone only</p></main>';
   return { html: html, after: function () {

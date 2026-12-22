@@ -191,6 +191,7 @@ var Quotes = (function () {
       '<div class="sheet-foot"><p class="small muted qt-foothint" id="qtHint"></p><button type="button" class="btn big" id="qtSave">' + I('file') + (old ? 'Save and preview' : 'Make the quotation') + '</button></div>';
     function redraw(part) { var map = { cust: ['#qtCustBox', custHtml], car: ['#qtCarBox', carHtml], days: ['#qtDays', daysHtml], cover: ['#qtCover', coverHtml], extras: ['#qtExtras', extrasHtml], sum: ['#qtSum', sumHtml] }; [].concat(part).forEach(function (k) { var e = $(map[k][0], sh); if (e) e.innerHTML = map[k][1](); }); wire(); hint(); }
     function hint() { var p = problems(), h = $('#qtHint', sh); if (h) h.textContent = p.length ? 'Still needed: ' + p.join(', ') + '.' : 'Total payable ' + rm(m(st).total) + '.'; }
+    function goField(sel) { var f = $(sel, sh); if (f) { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } }
     function wire() {
       $$('[data-t]', sh).forEach(function (el) { el.oninput = function () { st[el.dataset.t] = el.value; if (tried) hint(); else hint(); }; });
       var cb = $('#qtCust', sh); if (cb) cb.onclick = function () { Pickers.customer({ title: 'Quotation for', allowNew: true, onPick: function (c, typed) { if (c) { st.cust = c.id; st.name = c.name; st.phone = c.phone || ''; } else if (typed) { if (/\d{5,}/.test(typed)) st.phone = typed; else st.name = typed; } redraw('cust'); } }); };
@@ -220,7 +221,15 @@ var Quotes = (function () {
       sh = s; wire(); hint();
       $('#qtSave', sh).onclick = function () {
         tried = true; var p = problems();
-        if (p.length) { redraw(['cust', 'car']); say('Still needed: ' + p.join(', ')); return; }
+        if (p.length) {
+          /* every missing field says so itself; the first one is done last, so the page ends up there */
+          redraw(['cust', 'car']);
+          if (!(+st.daily > 0)) fieldErr('[data-m="daily"]', 'Type the daily rate', sh);
+          if (!String(st.vehicle || '').trim()) goField('[data-t="vehicle"]');
+          if (!(new Date(st.end) > new Date(st.start))) fieldErr('[data-d="end"]', 'The return must be after the pick-up', sh);
+          if (!String(st.name || '').trim()) goField('[data-t="name"]');
+          return;
+        }
         var now = new Date().toISOString(), q;
         st.extras = st.extras.filter(function (x) { return String(x.text || '').trim() && +x.qty > 0 && x.rate !== ''; });
         ['name', 'company', 'phone', 'vehicle', 'notes'].forEach(function (k) { st[k] = String(st[k] || '').trim(); });
@@ -279,7 +288,7 @@ var Quotes = (function () {
       '<div class="sheet-foot"><button type="button" class="btn big" id="qsSave">Save</button></div>', function (s) {
         $('#qsSave', s).onclick = function () {
           var pre = $('#qsPre', s).value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-          if (!pre) { say('Type what the numbers start with'); return; }
+          if (!pre) { fieldErr($('#qsPre', s), 'Type what the numbers start with'); return; }
           S.settings.legalName = $('#qsLegal', s).value.trim(); S.settings.quotePrefix = pre; S.settings.quoteNotes = $('#qsNotes', s).value.trim();
           audit('Changed the quotation set-up'); save(); closeSheet(false, true); say('Saved'); render(true);
         };

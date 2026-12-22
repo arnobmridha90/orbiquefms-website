@@ -1,0 +1,61 @@
+/* ---------- to-do list with alerts (22 Dec 2026) ---------- */
+.td .td-tabs { margin-top: 4px; margin-bottom: 10px; }
+.td .search { margin-bottom: 6px; }
+.td-card { display: flex; align-items: stretch; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 8px; overflow: hidden; }
+.td-card.late { border-color: #F2C3C7; box-shadow: inset 3px 0 0 var(--t-red); }
+.td-card.alerted { border-color: var(--t-red); box-shadow: 0 0 0 2px var(--t-red-bg), inset 3px 0 0 var(--t-red); }
+.td-card.done .td-t { text-decoration: line-through; color: var(--muted); }
+.td-tick { flex: none; width: 52px; display: flex; align-items: flex-start; justify-content: center; padding-top: 13px; background: none; border: 0; cursor: pointer; }
+.td-tick svg { width: 26px; height: 26px; padding: 4px; border-radius: 50%; border: 2px solid #B9BEC8; color: transparent; box-sizing: border-box; transition: .15s; }
+.td-tick[aria-pressed="true"] svg { background: var(--t-green); border-color: var(--t-green); color: #fff; }
+.td-tick:active svg { transform: scale(.9); }
+.td-tick.off svg { opacity: .35; }
+.td-main { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 12px 8px 12px 0; color: var(--text); font: inherit; cursor: pointer; }
+.td-t { font-size: 15.5px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.td-imp { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--t-red); color: #fff; font-size: 12px; font-weight: 800; margin-right: 6px; vertical-align: 1px; }
+.td-n { font-size: 13.5px; color: var(--muted); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.td-m { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.td-m span { display: inline-flex; align-items: center; gap: 4px; }
+.td-m svg { width: 14px; height: 14px; }
+.td-m .red, .td .red, .td-alitem .red, .sheet .red { color: var(--t-red); }
+.td-who .av.xs { margin-right: -4px; border: 2px solid var(--card); }
+.td-who .av.xs:last-of-type { margin-right: 2px; }
+.td-al { display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: var(--bg); font-size: 12.5px; color: #3B4250; line-height: 1.35; }
+.td-al svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+.td-al.red { background: var(--t-red-bg); color: var(--t-red); }
+.td-bell { flex: none; width: 48px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-left: 1px solid var(--line); color: var(--brand-ink); cursor: pointer; }
+.td-bell svg { width: 21px; height: 21px; }
+.td-person { margin-top: 14px; }
+.td-ph { display: flex; align-items: center; gap: 10px; margin: 0 2px 8px; }
+.td-ph b { display: block; font-size: 15px; }
+.td-ph small { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.td-alp svg { width: 16px; height: 16px; }
+.td-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 20px; text-align: center; }
+.td-empty svg { width: 40px; height: 40px; color: var(--faint); }
+.td-foot { text-align: center; margin: 12px 0 90px; }
+.td-ta { min-height: 76px; }
+.td-impr { display: flex; align-items: center; gap: 12px; padding: 12px 0 4px; }
+.td-impr b { display: block; }
+.td-impr small { color: var(--muted); font-size: 12.5px; }
+.td-allist { background: var(--bg); border-radius: 10px; padding: 8px 10px; margin-bottom: 12px; font-size: 13.5px; }
+.td-allist div { display: flex; gap: 6px; align-items: center; padding: 3px 0; }
+.td-allist svg { width: 14px; height: 14px; flex: none; color: var(--muted); }
+.td-alrow { display: flex; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.td-alrow svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--t-red); }
+.td-vnote { white-space: pre-wrap; }
+/* the alert I must answer */
+.td-alhead { display: flex; gap: 12px; align-items: flex-start; margin: 2px 0 12px; }
+.td-alhead > svg { width: 44px; height: 44px; flex: none; padding: 10px; border-radius: 50%; background: var(--t-red-bg); color: var(--t-red); box-sizing: border-box; animation: tdRing 1.2s ease-in-out 2; }
+.td-alhead h3 { margin: 2px 0 2px; font-size: 18px; }
+.td-alhead .lead { margin: 0; }
+.td-alitem { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; }
+.td-alitem b { display: block; font-size: 15px; }
+.td-alitem.ok { background: var(--t-green-bg); border-color: transparent; }
+.td-almsg { font-size: 13.5px; margin-top: 2px; color: #3B4250; }
+.td-alitem small { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 600; }
+.k-todo { background: #FCE9EA; color: #C8242F; }
+@keyframes tdRing { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 40% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } 80% { transform: rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .td-alhead > svg { animation: none; } }
+.td .td-tabs { display: flex; }
+.td .td-tabs a { flex: 1; white-space: nowrap; }
+.td-ph .grow { flex: 1; min-width: 0; }
