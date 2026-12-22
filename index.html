@@ -103,7 +103,7 @@ nav.links a:not(.btn):hover { color: var(--ink); }
 .window-bar .dots { display: flex; gap: 6px; }
 .window-bar .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--rule); }
 .window-bar .addr { flex: 1; min-width: 0; text-align: center; font-family: var(--f-mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.window-bar .sample { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--gold) 55%, var(--ink)); font-weight: 600; }
+.window-bar .sample { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--gold) 30%, var(--ink)); font-weight: 600; }
 .window-body { padding: 18px; }
 
 /* hero calendar */
@@ -117,9 +117,9 @@ nav.links a:not(.btn):hover { color: var(--ink); }
 .cal .car span { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); letter-spacing: .04em; }
 .cal .lane { grid-column: 2 / -1; position: relative; border-bottom: 1px solid var(--rule); background-image: linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: calc(100% / 7) 100%; }
 .bar { position: absolute; top: 9px; bottom: 9px; border-radius: 7px; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; transform-origin: left center; }
-.bar small { font-family: var(--f-mono); font-weight: 400; opacity: .8; }
+.bar small { font-family: var(--f-mono); font-weight: 400; }
 .bar.booked { background: var(--teal-soft); color: var(--teal); border: 1px solid color-mix(in srgb, var(--teal) 35%, transparent); }
-.bar.out { background: var(--gold-soft); color: color-mix(in srgb, var(--gold) 55%, var(--ink)); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); }
+.bar.out { background: var(--gold-soft); color: color-mix(in srgb, var(--gold) 30%, var(--ink)); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); }
 .bar.service { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--hatch) 6px 7px); color: var(--muted); border: 1px solid var(--hatch); }
 .bar.new { background: var(--teal); color: var(--surface); }
 .today-line { position: absolute; top: 46px; bottom: 0; width: 2px; background: var(--gold); left: calc(168px + (100% - 168px) / 7 * 2.45); }
@@ -182,7 +182,7 @@ section.feature { padding-block: 72px; border-top: 1px solid var(--rule); }
 .job small { font: 500 10.5px var(--f-mono); opacity: .85; }
 .job b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .job.out { background: var(--teal-soft); color: var(--teal); border-color: color-mix(in srgb, var(--teal) 35%, transparent); }
-.job.ret { background: var(--gold-soft); color: color-mix(in srgb, var(--gold) 55%, var(--ink)); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+.job.ret { background: var(--gold-soft); color: color-mix(in srgb, var(--gold) 30%, var(--ink)); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
 .job.task { background: var(--surface); color: var(--muted); border-color: var(--hatch); background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--hatch) 45%, transparent) 6px 7px); }
 .job.done::after { content: "✓"; position: absolute; right: 6px; top: 5px; width: 16px; height: 16px; border-radius: 50%; background: var(--teal); color: var(--surface); font-size: 10px; display: grid; place-items: center; }
 .sch-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
@@ -283,6 +283,8 @@ form.req .done { grid-column: 1 / -1; background: var(--teal-soft); color: var(-
 footer { border-top: 1px solid var(--rule); padding-block: 36px 48px; font-size: 14px; color: var(--muted); }
 footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; }
 footer b { color: var(--ink); font-weight: 600; }
+footer a { color: inherit; text-underline-offset: 3px; }
+footer .legal { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 
 /* tour: a working copy of the staff dashboard, clicked through by a cursor (GSAP timelines in the script below) */
 .tour { padding-block: 72px 80px; border-top: 1px solid var(--rule); }
@@ -334,7 +336,7 @@ footer b { color: var(--ink); font-weight: 600; }
 .tc { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; border: 1px solid; white-space: nowrap; }
 .tc.ok { color: var(--teal); background: var(--teal-soft); border-color: color-mix(in srgb, var(--teal) 30%, transparent); }
 .tc.bad { color: var(--red); background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 30%, transparent); }
-.tc.warn { color: color-mix(in srgb, var(--gold) 55%, var(--ink)); background: var(--gold-soft); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
+.tc.warn { color: color-mix(in srgb, var(--gold) 30%, var(--ink)); background: var(--gold-soft); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
 .tc.b { color: var(--b-ink); background: var(--b-soft); border-color: color-mix(in srgb, var(--b) 30%, transparent); }
 .tc.grey { color: var(--muted); background: var(--paper); border-color: var(--rule); }
 .t-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
@@ -629,9 +631,9 @@ footer b { color: var(--ink); font-weight: 600; }
 
 <header class="top band">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="Orbique FMS home">
+    <a class="brand" href="#top" aria-label="ORBIQUE FMS home">
       <svg viewBox="-50 -50 100 100" aria-hidden="true" id="mark"></svg>
-      <span class="brand-name">ORBIQUE<small>FMS</small></span>
+      <span class="brand-name">ORBIQUE <small>FMS</small></span>
     </a>
     <nav class="links" aria-label="Main">
       <a href="#tour">Tour</a>
@@ -666,7 +668,7 @@ footer b { color: var(--ink); font-weight: 600; }
       <div class="window" data-loop="calendar">
         <div class="window-bar"><span class="dots"><i></i><i></i><i></i></span><span class="addr">ventura.orbiquefms.com/calendar</span><span class="sample">Sample data</span></div>
         <div class="window-body cal-wrap">
-          <div class="cal-scroll">
+          <div class="cal-scroll" tabindex="0" role="region" aria-label="Booking calendar, sample week">
             <div class="cal" id="cal">
               <div class="hd" style="text-align:left">Car</div>
               <div class="hd">Mon<b>19</b></div><div class="hd">Tue<b>20</b></div><div class="hd today">Wed<b>21</b></div><div class="hd">Thu<b>22</b></div><div class="hd">Fri<b>23</b></div><div class="hd">Sat<b>24</b></div><div class="hd">Sun<b>25</b></div>
@@ -1177,7 +1179,7 @@ footer b { color: var(--ink); font-weight: 600; }
         <label for="f-phone">WhatsApp number<input id="f-phone" name="phone" type="tel" autocomplete="tel" placeholder="+60 12 345 6789" required></label>
         <label for="f-email">Email<input id="f-email" name="email" type="email" autocomplete="email" required></label>
         <label class="full" for="f-custom">A custom feature you would like (optional)<input id="f-custom" name="custom" placeholder="For example: a monthly report for our investors"></label>
-        <div class="full" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span class="note">This opens WhatsApp with your details filled in.</span><button class="btn btn-primary" type="submit">Request a demo on WhatsApp</button></div>
+        <div class="full" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span class="note">This opens WhatsApp with your details filled in. We use them only to arrange your demo. See our <a href="/privacy">privacy policy</a>.</span><button class="btn btn-primary" type="submit">Request a demo on WhatsApp</button></div>
         <div class="done" id="reqdone" hidden></div>
       </form>
     </div>
@@ -1186,8 +1188,8 @@ footer b { color: var(--ink); font-weight: 600; }
 
 <footer class="band">
   <div class="wrap">
-    <span><b>Orbique FMS</b> is made by Orbique Global Sdn. Bhd. (1648007-D), Kuala Lumpur.</span>
-    <span>© 2026 orbiquefms.com</span>
+    <span><b>Orbique FMS</b> is made by Orbique Global Sdn. Bhd. (1648007-D), Level 6 &amp; 7, Regus Tribeca, No. 215 Jalan Imbi, 55100 Kuala Lumpur. <a href="mailto:info@orbiqueglobal.com">info@orbiqueglobal.com</a> · <a href="tel:+60174698759">+60 17-469 8759</a></span>
+    <span class="legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><span>© 2026 orbiquefms.com</span></span>
   </div>
 </footer>
 
