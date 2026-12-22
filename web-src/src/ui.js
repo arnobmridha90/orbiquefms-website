@@ -932,6 +932,32 @@ var UI = (function () {
      Rows: plate in bold, then model and colour, then a badge: Free / Booked KLT-x until 21 Oct / In workshop / Not in use / Sold.
      With dates, free cars come first. Matching ignores spaces and dashes in the plate ('vkp4418' finds VKP 4418).
      ctrl.setDates(start, end, exceptId) re-checks the badges. */
+  /* An error under the field it is about (22 Dec 2026, design audit fix 5), instead of a toast that goes away.
+     UI.fieldErr(scope, key or element, message): marks the field red, writes the message under it, scrolls to it and
+     focuses it; it goes away as soon as the field changes. Answers false, so a dialog's onClick can return it. A key
+     that is not found falls back to a toast. UI.clearFieldErrs(scope) removes them all. */
+  U.fieldErr = function (scope, k, msg) {
+    scope = scope || document;
+    var el = typeof k === 'string' ? scope.querySelector('[data-key="' + k + '"]') || scope.querySelector('#' + k) : k;
+    var box = el ? el.closest('.inp') || el.closest('label') || (el.matches('input,select,textarea,button') ? el.parentElement : el) : null;
+    if (!box) { U.toast(msg, { tone: 'warn' }); return false; }
+    var old = box.querySelector(':scope > .ui-err.ui-ferr'); if (old) old.remove();
+    /* car, customer and date fields keep their value in a hidden input: the part people see is the button or box next to it */
+    var hid = el.type === 'hidden', see = hid ? box.querySelector('button,input:not([type="hidden"])') : el.matches('input,select,textarea,button') ? el : el.querySelector('input:not([type="hidden"]),select,textarea,button');
+    var m = document.createElement('span'); m.className = 'ui-err ui-ferr'; m.setAttribute('role', 'alert'); m.innerHTML = i('alert-circle'); m.appendChild(document.createTextNode(msg));
+    if (!box.querySelector(':scope > .ui-err')) box.appendChild(m);   /* the field may already say what is wrong */
+    box.classList.add('bad', 'ui-ferr-on');
+    var done = function () { m.remove(); box.classList.remove('bad', 'ui-ferr-on'); box.removeEventListener('input', done, true); box.removeEventListener('change', done, true); box.removeEventListener('click', done, true); };
+    box.addEventListener('input', done, true); box.addEventListener('change', done, true);
+    if (hid || !el.matches('input,select,textarea')) box.addEventListener('click', done, true);
+    try { box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch (x) {}
+    if (see) { try { see.focus({ preventScroll: true }); } catch (x) {} }
+    return false;
+  };
+  /* for forms that draw their own errors: go to the first field that is marked */
+  U.toFirstErr = function (scope) { var b = scope && scope.querySelector('.inp.bad'), f = b && b.querySelector('button,input:not([type="hidden"]),select,textarea'); if (b) b.scrollIntoView({ block: 'center' }); if (f) { try { f.focus({ preventScroll: true }); } catch (x) {} } return false; };
+  U.clearFieldErrs = function (scope) { (scope || document).querySelectorAll('.ui-ferr').forEach(function (m) { var b = m.parentElement; m.remove(); if (b) b.classList.remove('bad', 'ui-ferr-on'); }); };
+
   U.carPicker = function (el, o) {
     var a = mountArgs(el, o); el = a[0]; o = a[1];
     var opts = Object.assign({ key: 'car', label: 'Car', placeholder: 'Choose a car', title: 'Choose a car', searchPlaceholder: 'Plate, model or colour', recentKey: 'car-' + B().id, emptyText: 'No cars yet. Add one on the Cars page.', noMatchHelp: 'Try the numbers of the plate, or the model.' }, o);

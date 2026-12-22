@@ -1249,3 +1249,24 @@ function dtfEnhance(root) {
   var go = function () { mo.observe(document.body, { childList: true, subtree: true }); dtfEnhance(document.body); };
   if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
 })();
+
+/* An error message under the field it is about (22 Dec 2026, design audit fix 5), instead of a pop-up that goes away
+   after 2.6 seconds. fieldErr(input or its selector, message, scope?) marks the field red, puts the message under it,
+   moves to it and focuses it; the message goes away as soon as the field is changed. Answers false, so a check can
+   `return fieldErr(...)`. With no field found it falls back to say(). clearFieldErrs(scope) removes them all. */
+function fieldErr(f, msg, scope) {
+  var el = typeof f === 'string' ? (scope || document).querySelector(f) : f;
+  if (!el) { say(msg); return false; }
+  var box = el.closest('.field') || el.closest('label') || el.parentElement, at = box || el;
+  var old = at.querySelector(':scope > .ferr'); if (old) old.remove();
+  var m = document.createElement('small'); m.className = 'ferr'; m.setAttribute('role', 'alert');
+  m.innerHTML = I('warn') + '<span></span>'; m.lastChild.textContent = msg;
+  at.appendChild(m); at.classList.add('has-ferr');
+  var done = function () { m.remove(); at.classList.remove('has-ferr'); el.removeEventListener('input', done); el.removeEventListener('change', done); el.removeEventListener('click', done); };
+  el.addEventListener('input', done); el.addEventListener('change', done);
+  if (!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.addEventListener('click', done);
+  try { at.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch (e) {}
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) { try { el.focus({ preventScroll: true }); } catch (e) {} }
+  return false;
+}
+function clearFieldErrs(scope) { (scope || document).querySelectorAll('.ferr').forEach(function (m) { var p = m.parentElement; m.remove(); if (p) p.classList.remove('has-ferr'); }); }

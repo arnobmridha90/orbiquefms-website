@@ -161,21 +161,21 @@ var Summons = (function () {
     $('#sfp', sh).addEventListener('input', function () { clearTimeout(drawMatch.t); drawMatch.t = setTimeout(drawMatch, 300); });
     drawMatch();
     var collect = function (strict) {
-      var err = $('#sferr', sh), fail = function (t) { err.textContent = t; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); return null; };
-      err.hidden = true;
+      var err = $('#sferr', sh), fail = function (t, at) { if (at && $(at, sh)) { fieldErr($(at, sh), t); return null; } err.textContent = t; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); return null; };
+      err.hidden = true; clearFieldErrs(sh);
       var notice = $('#sfn', sh).value.trim().toUpperCase(), plate = $('#sfp', sh).value.trim().toUpperCase(), at = atNow(), amt = $('#sfm', sh).value.trim() ? parseMoney($('#sfm', sh).value) : NaN, off = $('#sfo', sh).value.trim();
       if (strict) {
-        if (!notice) return fail('Type the notice number.');
-        if (!plate) return fail('Type the plate.');
-        if (!at) return fail('Pick the date and time of the offence.');
-        if (at > new Date()) return fail('The offence time cannot be in the future.');
-        if (isNaN(amt) || amt <= 0) return fail('Type the fine as an amount, for example 150.');
+        if (!notice) return fail('Type the notice number.', '#sfn');
+        if (!plate) return fail('Type the plate.', '#sfp');
+        if (!at) return fail('Pick the date and time of the offence.', '#sfd');
+        if (at > new Date()) return fail('The offence time cannot be in the future.', '#sfd');
+        if (isNaN(amt) || amt <= 0) return fail('Type the fine as an amount, for example 150.', '#sfm');
       } else {
-        if (isNaN(amt) && $('#sfm', sh).value.trim()) return fail('Type the fine as an amount, for example 150.');
+        if (isNaN(amt) && $('#sfm', sh).value.trim()) return fail('Type the fine as an amount, for example 150.', '#sfm');
         if (!photo && !notice && !plate) return fail('Type at least the notice number or the plate, so you can find it later.');
       }
       var dup = notice && (S.summons || []).filter(function (x) { return x.notice && x.notice.toUpperCase() === notice && (!s || x.id !== s.id); })[0];
-      if (dup) return fail('This notice is already in the list (' + dup.status + ').');
+      if (dup) return fail('This notice is already in the list (' + dup.status + ').', '#sfn');
       var c = carByPlate(plate);
       return { notice: notice, plate: c ? c.plate : plate, car: c ? c.id : null, at: at ? at.toISOString() : null, amount: isNaN(amt) ? 0 : amt, offence: off, authority: auth };
     };

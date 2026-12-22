@@ -1066,7 +1066,9 @@
       if (!ups.length) { busy = false; return; }
       /* customers first, so a new booking's customer is there before it */
       ups.sort(function (a, b) { return (a.coll === 'customers' ? 0 : 1) - (b.coll === 'customers' ? 0 : 1); });
+      if (window.FmsUpload) FmsUpload.onRetry(function () { clearTimeout(netT); flush(); });
       ups.reduce(function (pr, u) { return pr.then(function () { return save(u); }); }, Promise.resolve())
+        .then(function () { if (window.FmsUpload) FmsUpload.clear(); })
         .catch(function (e) {
           console.error('FMS save', e);
           /* no connection: keep the change on this screen and try again by itself (every 10 s, and when back online) */
@@ -1156,7 +1158,7 @@
               return b.arrayBuffer().then(function (buf) { return crypto.subtle.digest('SHA-256', buf); }).then(function (h) {
                 var hex = Array.prototype.map.call(new Uint8Array(h), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
                 var ext = (b.type.split('/')[1] || 'bin').replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 5), path = 'app/' + coll + '/' + hex.slice(0, 40) + '.' + ext;
-                return sb.storage.from('company-files').upload(org.id + '/' + path, b, { contentType: b.type, upsert: true }).then(function (res) {
+                return (window.FmsUpload ? FmsUpload.put(sb, cfg, org.id + '/' + path, b) : sb.storage.from('company-files').upload(org.id + '/' + path, b, { contentType: b.type, upsert: true })).then(function (res) {
                   if (res.error && !/exists/i.test(res.error.message)) throw res.error;
                   urlCache[path] = v; o[k] = 'file:' + path;
                 });

@@ -123,8 +123,13 @@ VIEWS.schedule = function (r) {
     var on = !q && ((sched.range === 'today' && i === 0) || (sched.range === 'tomorrow' && i === 1) || (sched.range === 'date' && sched.date === dv));
     strip += '<button type="button" class="sc-day' + (on ? ' on' : '') + '" data-day="' + dv + '"><span>' + (i === 0 ? 'Today' : WD[d.getDay()]) + ' <b>' + d.getDate() + '</b></span><small>' + (o || n ? o + ' out · ' + n + ' back' : 'Nothing') + '</small></button>';
   }
-  var rangeChip = function (v, t) { return '<button type="button" class="fchip' + (!q && sched.range === v ? ' on' : '') + '" data-range="' + v + '">' + t + '</button>'; };
-  var pickTxt = sched.range === 'date' && sched.date ? dLong(fromInputs(sched.date, '00:00')) : 'Pick a date';
+  /* the wider ranges and the date picker sit at the end of the same strip (the separate chip row is gone, so the
+     header is one row shorter) */
+  var inStrip = sched.range === 'date' && sched.date && (fromInputs(sched.date, '00:00') - base) / DAY >= 0 && (fromInputs(sched.date, '00:00') - base) / DAY < 14;
+  var cntR = function (days) { var o = 0, n = 0, end = days ? base.getTime() + days * DAY : Infinity; all.forEach(function (e) { if (e.at >= base && e.at < end && (!sched.mine || schedMine(e.b))) { if (e.type === 'out') o++; else n++; } }); return o + ' out · ' + n + ' back'; };
+  strip += '<button type="button" class="sc-day sc-wide' + (!q && sched.range === 'week' ? ' on' : '') + '" data-range="week"><span>Next <b>7</b> days</span><small>' + cntR(7) + '</small></button>' +
+    '<button type="button" class="sc-day sc-wide' + (!q && sched.range === 'all' ? ' on' : '') + '" data-range="all"><span><b>All</b> upcoming</span><small>' + cntR(0) + '</small></button>' +
+    '<button type="button" class="sc-day sc-pick' + (!q && sched.range === 'date' && !inStrip ? ' on' : '') + '" id="scPick" aria-label="Pick a date">' + I('cal') + '<small>' + (sched.range === 'date' && !inStrip && sched.date ? esc(dLong(fromInputs(sched.date, '00:00'))) : 'Pick a date') + '</small></button>';
   var rangeName = late ? 'Needs attention' : q ? 'All upcoming days' : { today: 'Today', tomorrow: 'Tomorrow', week: 'Next 7 days', all: 'All upcoming', date: sched.date ? dLong(fromInputs(sched.date, '00:00')) : 'Today' }[sched.range];
 
   var body = '';
@@ -144,9 +149,7 @@ VIEWS.schedule = function (r) {
   var html = topbar('Schedule', { back: '#more', sub: rangeName + ' · ' + nOut + ' out, ' + nIn + ' back', right: '<button type="button" class="iconbtn" id="scRefresh" aria-label="Refresh">' + I('reset') + '</button>' }) +
     '<main class="sc"><div class="sc-ptr" id="scPtr"><span>' + I('reset') + '<i id="scPtrT">Pull to refresh</i></span></div>' +
     viewSeg + '<div class="sc-sticky"><label class="search">' + I('search') + '<input id="scQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="Name, plate, model, booking or phone" value="' + esc(sched.q) + '">' + (sched.q ? '<button type="button" class="sc-x" id="scX" aria-label="Clear search">' + I('x', 2.2) + '</button>' : '') + '</label></div>' +
-    (late ? '<div class="sc-searching">Late handovers from every day, oldest first</div>' : q ? '<div class="sc-searching">Searching all upcoming days</div>' : '<div class="chiprow sc-range">' + rangeChip('today', 'Today') + rangeChip('tomorrow', 'Tomorrow') + rangeChip('week', 'This week') +
-      '<button type="button" class="fchip' + (sched.range === 'date' ? ' on' : '') + '" id="scPick">' + I('cal') + esc(pickTxt) + '</button>' + rangeChip('all', 'All upcoming') + '</div>' +
-      '<div class="sc-days" id="scDays">' + strip + '</div>') +
+    (late ? '<div class="sc-searching">Late handovers from every day, oldest first</div>' : q ? '<div class="sc-searching">Searching all upcoming days</div>' : '<div class="sc-days" id="scDays">' + strip + '</div>') +
     '<input type="date" id="scDate" class="sc-date" value="' + esc(sched.date || toLocalInput(now)) + '" tabindex="-1" aria-hidden="true">' +
     '<div class="sc-tabs"><div class="seg2 sc-seg">' + [['all', 'All', inRange.length], ['out', 'Deliveries', nOut], ['in', 'Returns', nIn]].map(function (t) { return '<a href="javascript:void 0" role="button" data-tab="' + t[0] + '" class="' + (sched.tab === t[0] ? 'on' : '') + '">' + t[1] + ' <small>' + t[2] + '</small></a>'; }).join('') + '</div>' +
     '<button type="button" class="fchip sc-mine' + (sched.mine ? ' on' : '') + '" id="scMine" aria-pressed="' + sched.mine + '">' + I('user') + 'Mine</button></div>' +
