@@ -526,31 +526,38 @@
       });
       y += 7.8; font(10.5, 'bold', INK); pdf.text('Total payable', M, y); font(15, 'bold', pri); pdf.text(rm(mo.payable), W - M, y + 0.4, { align: 'right' });
 
-      /* ---------- page 2: the must know rules with their pictures, as the customer saw them on the booking form ---------- */
-      pdf.addPage(); header();
-      y = heading('Some must know rules', 38.6);
-      font(8.5, 'normal', MUTE); pdf.text('The Renter saw and agreed to these rules on the booking form before signing.', M, y + 5.2);
+      /* the must know rules with their pictures, under the total: 4 columns x 3 rows (a new page only if page 1 is too full) */
       (function () {
-        var colW = (CW - 6) / 2, rowH = 37.6, top = y + 9, tile = 30;
-        rules.forEach(function (r, k) {
-          var cx0 = M + (k % 2) * (colW + 6), cy0 = top + Math.floor(k / 2) * rowH;
-          if (r.png) pdf.addImage(r.png, 'PNG', cx0, cy0, tile, tile, 'rule' + k, 'FAST');
-          else { pdf.setFillColor(pri[0], pri[1], pri[2]); pdf.roundedRect(cx0, cy0, tile, tile, 3, 3, 'F'); }
-          var tx = cx0 + tile + 4, tw = colW - tile - 4;
-          font(10, 'bold', INK); var tl = lines(r.title, tw); pdf.text(tl, tx, cy0 + 4.6, { lineHeightFactor: 1.2 });
-          /* the text, with the amounts in bold brand colour as on the form */
-          var ty = cy0 + 4.6 + tl.length * 4.4 + 0.6, lx = tx, words = [];
+        var gap = 3.5, colW = (CW - 3 * gap) / 4, top = y + 9, bottom = 276;
+        if (bottom - top < 66) { pdf.addPage(); header(); top = 38.6; }
+        top = heading('Some must know rules', top) + 3;
+        var rowH = Math.min(30, (bottom - top) / 3), tile = Math.min(15, rowH - 4);
+        var tx0 = tile + 2.2, tw = colW - tx0;
+        /* the text with the amounts in bold brand colour, shrunk until it fits its cell */
+        var layout = function (r, fs) {
+          var out = [], ty = 0, lx = 0, words = [];
+          font(fs + 1, 'bold', INK); var tl = lines(r.title, tw); ty = tl.length * (fs + 1) * 0.42 + 0.6;
           String(r.text).split(/(\*\*.+?\*\*)/).forEach(function (part) { var bold = /^\*\*/.test(part); part.replace(/\*\*/g, '').split(/(\s+)/).forEach(function (w) { if (w) words.push({ w: w, b: bold }); }); });
           words.forEach(function (t) {
-            font(8.5, t.b ? 'bold' : 'normal', t.b ? pri : BODY); var ww = pdf.getTextWidth(t.w);
-            if (/^\s+$/.test(t.w)) { if (lx > tx) lx += ww; return; }
-            if (lx + ww > tx + tw && lx > tx) { lx = tx; ty += 3.9; }
-            pdf.text(t.w, lx, ty); lx += ww;
+            font(fs, t.b ? 'bold' : 'normal', BODY); var ww = pdf.getTextWidth(t.w);
+            if (/^\s+$/.test(t.w)) { if (lx > 0) lx += ww; return; }
+            if (lx + ww > tw && lx > 0 && !/^[.,;:!?)]/.test(t.w)) { lx = 0; ty += fs * 0.41; }
+            out.push({ w: t.w, b: t.b, x: lx, y: ty }); lx += ww;
           });
+          return { tl: tl, words: out, h: ty + 0.8 };
+        };
+        rules.forEach(function (r, k) {
+          var cx0 = M + (k % 4) * (colW + gap), cy0 = top + Math.floor(k / 4) * rowH;
+          if (r.png) pdf.addImage(r.png, 'PNG', cx0, cy0, tile, tile, 'rule' + k, 'FAST');
+          else { pdf.setFillColor(dark[0], dark[1], dark[2]); pdf.roundedRect(cx0, cy0, tile, tile, 2, 2, 'F'); }
+          var fs = 6.8, L = layout(r, fs); while (fs > 4.8 && L.h + (fs + 1) * 0.36 > rowH - 1.2) { fs -= 0.1; L = layout(r, fs); }
+          var tx = cx0 + tx0, base = cy0 + (fs + 1) * 0.36;
+          font(fs + 1, 'bold', INK); pdf.text(L.tl, tx, base, { lineHeightFactor: 1.2 });
+          L.words.forEach(function (t) { font(fs, t.b ? 'bold' : 'normal', t.b ? pri : BODY); pdf.text(t.w, tx + t.x, base + t.y); });
         });
       })();
 
-      /* ---------- page 3: inspection and handover ---------- */
+      /* ---------- page 2: inspection and handover ---------- */
       pdf.addPage(); header();
       y = heading('Vehicle inspection and handover report', 38.6);
       font(9, 'bold', INK); pdf.text('Customer inspection photos' + (P.customerAt ? '  ' : ''), M, 46.3);
@@ -580,7 +587,7 @@
       pdf.setFillColor(244, 245, 246); pdf.roundedRect(M, ny, CW, nh, 1.5, 1.5, 'F');
       font(8.5, 'bold', INK); pdf.text('Agent notes', M + 4, ny + 5.2); font(8.5, 'normal', BODY); pdf.text(nl, M + 4, ny + 10.4, { lineHeightFactor: 1.3 });
 
-      /* ---------- page 4: terms (two columns, in a box) and both signatures ---------- */
+      /* ---------- page 3: terms (two columns, in a box) and both signatures ---------- */
       var terms = termList(), half = Math.ceil(terms.length / 2), TW = 84, LH = 3.2;
       var colX = [M + 10.5, M + 108], numX = [M + 9.6, M + 107.1];
       var item = function (n) { var t = terms[n]; if (!t) return null; var head = t[0] ? t[0] + '. ' : ''; font(7, 'normal', BODY); return { n: n + 1, head: head, ls: lines(head + t[1], TW - 2) }; };
