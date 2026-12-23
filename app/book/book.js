@@ -531,7 +531,7 @@
         var gap = 3.5, colW = (CW - 3 * gap) / 4, top = y + 9, bottom = 276;
         if (bottom - top < 66) { pdf.addPage(); header(); top = 38.6; }
         top = heading('Some must know rules', top) + 3;
-        var rowH = Math.min(30, (bottom - top) / 3), tile = Math.min(15, rowH - 4);
+        var rowH = Math.min(30, (bottom - top) / 3), tile = Math.min(20, rowH - 3.5);
         var tx0 = tile + 2.2, tw = colW - tx0;
         /* the text with the amounts in bold brand colour, shrunk until it fits its cell */
         var layout = function (r, fs) {
@@ -546,11 +546,14 @@
           });
           return { tl: tl, words: out, h: ty + 0.8 };
         };
+        /* one text size for all 12, the largest at which every rule ends level with its picture's bottom edge */
+        var fits = function (f) { return rules.every(function (r) { return layout(r, f).h + (f + 1) * 0.36 <= tile; }); }, FS = 6.8;
+        while (FS > 4.2 && !fits(FS)) FS -= 0.1;
         rules.forEach(function (r, k) {
           var cx0 = M + (k % 4) * (colW + gap), cy0 = top + Math.floor(k / 4) * rowH;
           if (r.png) pdf.addImage(r.png, 'PNG', cx0, cy0, tile, tile, 'rule' + k, 'FAST');
           else { pdf.setFillColor(dark[0], dark[1], dark[2]); pdf.roundedRect(cx0, cy0, tile, tile, 2, 2, 'F'); }
-          var fs = 6.8, L = layout(r, fs); while (fs > 4.8 && L.h + (fs + 1) * 0.36 > rowH - 1.2) { fs -= 0.1; L = layout(r, fs); }
+          var fs = FS, L = layout(r, fs);
           var tx = cx0 + tx0, base = cy0 + (fs + 1) * 0.36;
           font(fs + 1, 'bold', INK); pdf.text(L.tl, tx, base, { lineHeightFactor: 1.2 });
           L.words.forEach(function (t) { font(fs, t.b ? 'bold' : 'normal', t.b ? pri : BODY); pdf.text(t.w, tx + t.x, base + t.y); });
