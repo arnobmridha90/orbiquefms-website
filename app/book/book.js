@@ -383,6 +383,21 @@
   }
   /* the logo for the dark band at the top: a dark logo on a clear background has its black and grey parts turned
      white (colours kept), as the original agreement shows the logo; a light logo or one on its own background stays as it is */
+  /* the band's company name, as on the original agreement: the name in heavy italic capitals with "Car rental agreement"
+     under it, in the form's own font (Raleway), drawn as a picture because the PDF's built-in fonts are only Helvetica / Times */
+  function wordmark(name) {
+    try {
+      if (!document.fonts || !document.fonts.check('italic 800 60px Raleway')) return null;
+      var nm = String(name || '').toUpperCase(), sub = 'Car rental agreement', cv = document.createElement('canvas'), cx = cv.getContext('2d');
+      var big = 'italic 800 120px Raleway', small = '500 66px Raleway';
+      cx.font = big; var w1 = cx.measureText(nm).width; cx.font = small; var w2 = cx.measureText(sub).width;
+      cv.width = Math.ceil(Math.max(w1 * 1.06, w2) + 16); cv.height = 236;
+      cx.fillStyle = '#fff'; cx.textBaseline = 'alphabetic';
+      cx.font = big; cx.save(); cx.translate(4, 110); cx.scale(1.06, 1); cx.fillText(nm, 0, 0); cx.restore();
+      cx.font = small; cx.fillText(sub, 6, 210);
+      return { data: cv.toDataURL('image/png'), w: cv.width, h: cv.height };
+    } catch (e) { return null; }
+  }
   function logoOnDark(im) {
     if (!im) return null;
     var k = Math.min(1, 420 / Math.max(im.naturalWidth, im.naturalHeight)), cv = canvasOf(im.naturalWidth * k, im.naturalHeight * k), x = cv.getContext('2d');
@@ -420,7 +435,8 @@
     var P = D.pdf, b = D.booking, c = D.car, cu = D.customer, co = D.company, mo = b.money;
     var cphotos = P.customerPhotos || [], ag = P.agent;
     var urls = [co.logo || co.logoSm, P.companySignature, P.signature].concat(cphotos).concat(ag ? [ag.handover, ag.id, ag.licence, ag.odometer] : []);
-    return Promise.all(urls.map(function (u, k) { return k === 0 ? loadEl(u).then(function (r) { return r || (co.logoSm && co.logoSm !== u ? loadEl(co.logoSm) : null); }) : loadEl(u); })).then(function (im) {
+    var fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('italic 800 60px Raleway'), document.fonts.load('500 30px Raleway')]).catch(function () {}) : Promise.resolve();
+    return fonts.then(function () { return Promise.all(urls.map(function (u, k) { return k === 0 ? loadEl(u).then(function (r) { return r || (co.logoSm && co.logoSm !== u ? loadEl(co.logoSm) : null); }) : loadEl(u); })); }).then(function (im) {
       var J = window.jspdf.jsPDF, pdf = new J({ unit: 'mm', format: 'a4' }), W = 210, H = 297, M = 7.5, CW = W - 2 * M;
       var hex = function (h, d) { h = String(h || d).replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); var n = parseInt(h, 16); if (isNaN(n)) return hex(d, d); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
       var pri = hex(co.primary, '#0F4C81'), dark = hex(co.dark, '#111111'), INK = [34, 34, 34], MUTE = [102, 102, 102], BODY = [68, 68, 68], RULE = [226, 226, 226];
@@ -428,7 +444,7 @@
       var font = function (s, st, col) { pdf.setFont('helvetica', st || 'normal'); pdf.setFontSize(s); var k = col || INK; pdf.setTextColor(k[0], k[1], k[2]); };
       var lines = function (t, w) { return pdf.splitTextToSize(String(t == null ? '' : t), w); };
       var trading = co.name || co.short || co.legal, short = co.short || co.name || '', country = COUNTRY[String(co.country || '60')] || 'Malaysia';
-      var logo = logoOnDark(im[0]), csig = pngOf(im[1], 700), sig = pngOf(im[2], 700);
+      var logo = logoOnDark(im[0]), mark = wordmark(short), csig = pngOf(im[1], 700), sig = pngOf(im[2], 700);
       var cimg = im.slice(3, 3 + cphotos.length), aimg = ag ? im.slice(3 + cphotos.length) : [];
       var idno = cu.passport && !/malaysia/i.test(cu.nationality || '') ? cu.passport : (cu.ic || cu.passport), idShown = maskId(idno);
       var signedAt = b.submittedAt, addr = String(cu.address || '').replace(/\s*\n\s*/g, ', ');
@@ -437,10 +453,14 @@
       /* every page: the dark band with the company name and logo, then the booking ID */
       var header = function () {
         pdf.setFillColor(dark[0], dark[1], dark[2]); pdf.roundedRect(M, 5.3, CW, 19, 2.6, 2.6, 'F');
-        var maxW = CW - (logo ? 58 : 12), fs = 18; font(fs, 'bolditalic', [255, 255, 255]);
-        var nm = String(short).toUpperCase(); while (fs > 10 && pdf.getTextWidth(nm) > maxW) { fs -= 1; pdf.setFontSize(fs); }
-        pdf.text(nm, M + 4.5, 13.8, { charSpace: 0.25 });
-        font(9.5, 'normal', [232, 232, 232]); pdf.text('Car rental agreement', M + 4.5, 20);
+        var maxW = CW - (logo ? 58 : 12);
+        if (mark) { var mh = 11.4, mw = mh * mark.w / mark.h; if (mw > maxW) { mw = maxW; mh = mw * mark.h / mark.w; } pdf.addImage(mark.data, 'PNG', M + 4.5, 5.3 + (19 - mh) / 2, mw, mh, 'comark', 'FAST'); }
+        else {
+          var fs = 18; font(fs, 'bolditalic', [255, 255, 255]);
+          var nm = String(short).toUpperCase(); while (fs > 10 && pdf.getTextWidth(nm) > maxW) { fs -= 1; pdf.setFontSize(fs); }
+          pdf.text(nm, M + 4.5, 13.8, { charSpace: 0.25 });
+          font(9.5, 'normal', [232, 232, 232]); pdf.text('Car rental agreement', M + 4.5, 20);
+        }
         if (logo) { var lh = 14, lw = lh * logo.w / logo.h; if (lw > 44) { lw = 44; lh = lw * logo.h / logo.w; } pdf.addImage(logo.data, 'PNG', W - M - 4.5 - lw, 5.3 + (19 - lh) / 2, lw, lh, 'cologo', 'FAST'); }
         font(10, 'bold', INK); pdf.text('Booking ID: ' + b.code, W / 2, 30.8, { align: 'center' });
       };
@@ -465,7 +485,7 @@
 
       /* ---------- page 1: renter, car, period and fees ---------- */
       header();
-      font(9.5, 'normal', BODY);
+      font(9, 'normal', BODY);
       var intro = 'This Rental Agreement is made between ' + (co.legal || trading) + (co.regNo ? ' (Company Registration No. ' + co.regNo + ')' : '') + ', a company incorporated and operating in ' + country + ', trading as ' + trading +
         ' (“the Company”), and ' + (cu.name || '-') + ', holder of IC/Passport No. ' + dash(idShown) + (addr ? ', residing at ' + addr : '') + ' (“the Renter”).';
       var il = lines(intro, CW); pdf.text(il, M, 36.6, { lineHeightFactor: 1.5 }); var y = 36.6 + (il.length - 1) * 4.9;
@@ -552,7 +572,7 @@
       pdf.setDrawColor(170, 170, 170); pdf.setLineWidth(0.3); pdf.line(lx[0], sy + 19.5, lx[0] + halfW, sy + 19.5); pdf.line(lx[1], sy + 19.5, lx[1] + halfW, sy + 19.5);
       font(10, 'bold', INK); pdf.text('For ' + trading, mid(0), sy + 24, { align: 'center' }); pdf.text('Renter: ' + (cu.name || ''), mid(1), sy + 24, { align: 'center' });
       font(8, 'normal', BODY);
-      if (P.companySigner) pdf.text(P.companySigner, mid(0), sy + 28, { align: 'center' });
+      if (P.companySigner) pdf.text(/\(/.test(P.companySigner) ? P.companySigner : P.companySigner + ' (Director)', mid(0), sy + 28, { align: 'center' });
       pdf.text(dmy(signedAt), mid(0), P.companySigner ? sy + 31.4 : sy + 28, { align: 'center' });
       pdf.text('Signed electronically on ' + when(signedAt), mid(1), sy + 28, { align: 'center' });
       pdf.text('IP address: ' + (P.signIp || 'not recorded'), mid(1), sy + 31.4, { align: 'center' });
