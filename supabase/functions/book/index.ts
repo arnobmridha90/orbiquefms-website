@@ -156,13 +156,14 @@ async function view(org: Rec, b: Rec, kind: string) {
       money: money(b), submitted: !!b.submitted && !resign, resign, submittedAt: b.submittedAt || null,
       customerDone: !!(ins.customer && ins.customer.at), agentDone: !!(ins.agent && ins.agent.at), blank
     },
-    car: { name: [car.make, car.model].filter(Boolean).join(' '), plate: car.plate || '', color: car.color || '', seats: car.seats || null, year: car.year || null, gear: car.gear || '',
+    car: { name: [car.make, car.model].filter(Boolean).join(' '), plate: car.plate || '', color: car.color || '', seats: car.seats || null, year: car.year || null, gear: car.gear || '', type: car.type || '',
       image: carImg, imageSm: carSm, roadTax: car.roadTax || car.tax || null },
     customer: { name: cu.name || '', phone: cu.phone || '', email: cu.email || '', address: cu.address || '', nationality: cu.nationality || '',
       ic: cu.ic || '', passport: cu.passport || '', licenceNo: cu.licenceNo || '', licenceExp: cu.licenceExp || '',
       emergency: cu.emergency || { name: '', phone: '', relation: '' } },
     docs: { icFront: !!(b.docs && b.docs.icFront) || !!(cu.docs && cu.docs.icFront), icBack: !!(b.docs && b.docs.icBack) || !!(cu.docs && cu.docs.icBack),
-      licence: !!(b.docs && b.docs.licence) || !!(cu.docs && cu.docs.licence) },
+      licence: !!(b.docs && b.docs.licence) || !!(cu.docs && cu.docs.licence), poa: !!(b.docs && b.docs.poa) || !!(cu.docs && cu.docs.poa),
+      visa: !!(b.docs && b.docs.visa) },
     returning: back
   };
   if (kind === 'pdf') {
@@ -238,11 +239,13 @@ async function submitForm(org: Rec, b: Rec, x: Rec, ip: string) {
     set('ic', s(d.ic, 40)); set('passport', s(d.passport, 40)); set('licenceNo', s(d.licenceNo, 40)); set('licenceExp', /^\d{4}-\d{2}-\d{2}$/.test(s(d.licenceExp)) ? s(d.licenceExp) : '');
     if (s(em.name) || s(em.phone)) cu.emergency = { name: s(em.name, 120), phone: s(em.phone, 40), relation: s(em.relation, 40) };
     cu.docs = cu.docs || {};
-    for (const k of ['icFront', 'icBack', 'licence']) { const r = mine(b, docs[k]); if (r) cu.docs[k] = r; }
+    for (const k of ['icFront', 'icBack', 'licence', 'poa']) { const r = mine(b, docs[k]); if (r) cu.docs[k] = r; }
+    const visa = mine(b, docs.visa); // visa or entry stamp: kept with the customer's other papers
+    if (visa) cu.docs.other = (Array.isArray(cu.docs.other) ? cu.docs.other : []).filter((o: unknown) => o !== visa).concat([visa]);
     await save(org.id, 'customers', cu, 'customer');
   }
   b.docs = b.docs || {};
-  for (const k of ['icFront', 'icBack', 'licence']) { const r = mine(b, docs[k]); if (r) b.docs[k] = r; }
+  for (const k of ['icFront', 'icBack', 'licence', 'poa', 'visa']) { const r = mine(b, docs[k]); if (r) b.docs[k] = r; }
   const resigned = !!b.submitted;
   if (b.submitted) { // signing again after a change: the earlier signature is kept with what it was for
     b.signHistory = [{ submittedAt: b.submittedAt || null, signature: b.signature || null, signatureTyped: b.signatureTyped || null, signIp: b.signIp || null, terms: b.signedTerms || null }].concat(b.signHistory || []).slice(0, 10);
