@@ -72,6 +72,21 @@
   function fines() { var f = D.company.fines || {}, mo = D.booking.money; return { smoking: f.smoking || 200, dashcam: f.dashcam || 200, key: f.key || 600, toll: f.toll || 10, late: f.late || 20 }; }
   function ruleList() {
     var f = fines(), co = D.company.short || D.company.name, sv = (window.RULE_SVGS || []).slice();
+    /* the same rules in fewer words, for the small boxes on the signed agreement */
+    var SHORT = [
+      'Only you may drive, unless ' + co + ' agrees in writing.',
+      'You pay all loss, damage and fines, even if insurance refuses.',
+      'Smoking in the car: **RM ' + f.smoking + ' fine**.',
+      'Touching the dashcam: **RM ' + f.dashcam + ' fine**.',
+      'A lost car key costs **RM ' + f.key + '**.',
+      'No racing, drifting, towing, off-road, e-hailing, delivery or sub-renting.',
+      'Late return: **RM ' + f.late + ' per started hour**. Extend ' + D.company.extendHours + ' hours ahead.',
+      'Private use in Malaysia only, unless ' + co + ' agrees in writing.',
+      'Accident, breakdown, warning light or police stop? Tell us at once.',
+      'Missing fuel is charged at the **current fuel price**.',
+      'Card balance is not refunded. A lost card costs **RM ' + f.toll + '**.',
+      'Fines, summonses, tolls and parking are yours to pay.'
+    ];
     if (sv.length === 12) {
       sv[2] = sv[2].replace('>RM 200<', '>RM ' + f.smoking + '<'); sv[3] = sv[3].replace('>RM 200<', '>RM ' + f.dashcam + '<');
       sv[4] = sv[4].replace('>RM 600<', '>RM ' + f.key + '<'); sv[6] = sv[6].replace('>RM 20 / HOUR<', '>RM ' + f.late + ' / HOUR<'); sv[10] = sv[10].replace('>LOST CARD RM 10<', '>LOST CARD RM ' + f.toll + '<');
@@ -89,7 +104,7 @@
       ['Return with the same fuel level', 'Missing fuel is charged at the **current fuel price**. Extra fuel cannot be paid back in cash.'],
       ['Toll card', 'If a Touch ’n Go card is provided, any balance left when you return it cannot be cashed out. A lost card costs **RM ' + f.toll + '**.'],
       ['Fines and tolls', 'Traffic fines, summonses, tolls and parking during your rental are yours to pay.']
-    ].map(function (r, k) { return { title: r[0], text: r[1], svg: sv[k] || '' }; });
+    ].map(function (r, k) { return { title: r[0], text: r[1], short: SHORT[k], svg: sv[k] || '' }; });
   }
   function termList() {
     var t = D.company.terms;
@@ -537,7 +552,7 @@
         var layout = function (r, fs) {
           var out = [], ty = 0, lx = 0, words = [];
           font(fs + 1, 'bold', INK); var tl = lines(r.title, tw); ty = tl.length * (fs + 1) * 0.42 + 0.6;
-          String(r.text).split(/(\*\*.+?\*\*)/).forEach(function (part) { var bold = /^\*\*/.test(part); part.replace(/\*\*/g, '').split(/(\s+)/).forEach(function (w) { if (w) words.push({ w: w, b: bold }); }); });
+          String(r.short || r.text).split(/(\*\*.+?\*\*)/).forEach(function (part) { var bold = /^\*\*/.test(part); part.replace(/\*\*/g, '').split(/(\s+)/).forEach(function (w) { if (w) words.push({ w: w, b: bold }); }); });
           words.forEach(function (t) {
             font(fs, t.b ? 'bold' : 'normal', BODY); var ww = pdf.getTextWidth(t.w);
             if (/^\s+$/.test(t.w)) { if (lx > 0) lx += ww; return; }
@@ -547,8 +562,8 @@
           return { tl: tl, words: out, h: ty + 0.8 };
         };
         /* one text size for all 12, the largest at which every rule ends level with its picture's bottom edge */
-        var fits = function (f) { return rules.every(function (r) { return layout(r, f).h + (f + 1) * 0.36 <= tile; }); }, FS = 6.8;
-        while (FS > 4.2 && !fits(FS)) FS -= 0.1;
+        var fits = function (f) { return rules.every(function (r) { return layout(r, f).h + (f + 1) * 0.36 <= tile; }); }, FS = 9;
+        while (FS > 5 && !fits(FS)) FS -= 0.1;
         rules.forEach(function (r, k) {
           var cx0 = M + (k % 4) * (colW + gap), cy0 = top + Math.floor(k / 4) * rowH;
           if (r.png) pdf.addImage(r.png, 'PNG', cx0, cy0, tile, tile, 'rule' + k, 'FAST');
