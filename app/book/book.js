@@ -41,7 +41,7 @@
   var SLUG = qs.get('co') || (m && ['app', 'www', 'staff-preview'].indexOf(m[1]) < 0 ? m[1] : '');
 
   function api(body) {
-    body.slug = SLUG; body.kind = KIND; body.key = KEY;
+    body.slug = SLUG; body.kind = body.kind || KIND; body.key = KEY;
     return fetch(CFG.url + '/functions/v1/book', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', apikey: CFG.key, Authorization: 'Bearer ' + CFG.key }, CFG.region ? { 'x-region': CFG.region } : {}), body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong. Please try again.'); return j; }); },
         function () { throw new Error('No internet connection. Check it and try again.'); });
@@ -255,7 +255,7 @@
     var pdf = location.pathname.replace(/\/+$/, '') + '/download' + location.search;
     return '<div class="bf-scroll"><header class="bf-hd" style="justify-content:center">' + brand() + '</header><div class="bf-done"><div class="bf-tick"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div><h1 class="bf-h1">You’re all set' + (first(D.customer.name) ? ', ' + esc(first(D.customer.name)) : '') + '</h1><p class="bf-lead">Your rental agreement for booking ' + esc(b.code) + ' is signed' + (b.submittedAt ? ' (' + dt(b.submittedAt) + ')' : '') + '. A copy is ready below.</p></div>' +
       '<div class="bf-next"><h3>What happens next</h3><div class="it"><span class="n">1</span><div><b>Pick-up, ' + dShort(b.start) + ' at ' + tm(b.start) + '</b>Bring your IC or passport and driving licence.</div></div><div class="it"><span class="n">2</span><div><b>Photo check within 15 minutes</b>We’ll send you the inspection link at handover.</div></div><div class="it"><span class="n">3</span><div><b>Return ' + dShort(b.end) + ' at ' + tm(b.end) + '</b>Same fuel level. Your deposit is refunded within ' + D.company.refundHours + ' hours after the car is checked.</div></div></div><div style="height:16px"></div></div>' +
-      '<div class="bf-act nb"><a class="bf-p" style="text-decoration:none" href="' + esc(pdf) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download agreement (PDF)</a>' + waBtn('WhatsApp ' + (D.company.short || D.company.name), 'Hi, about booking ' + b.code + ': ') + '</div>';
+      (S.pdfState === 'err' ? '<div class="bk-err" role="alert" style="margin:0 20px 12px">The PDF didn’t download. Try again.</div>' : '') + '<div class="bf-act nb"><a class="bf-p" style="text-decoration:none' + (S.pdfState === 'making' ? ';opacity:.7;pointer-events:none' : '') + '" href="' + esc(S.pdfState === 'done' && S.pdfUrl ? S.pdfUrl : pdf) + '"' + (S.pdfState === 'done' && S.pdfUrl ? ' download="rental-agreement-' + esc(b.code) + '.pdf"' : '') + '><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg' + (S.pdfState === 'making' ? '>Preparing PDF…</a>' : '>Download agreement (PDF)</a>') + '' + waBtn('WhatsApp ' + (D.company.short || D.company.name), 'Hi, about booking ' + b.code + ': ') + '</div>';
   }
   /* the document slots, as on the original form: MyKad = IC front, IC back, licence, proof of address; passport = photo page, visa or entry stamp, licence, proof of address */
   function docSlots() {
@@ -313,7 +313,7 @@
     S.busy = true; S.err = ''; draw();
     api({ op: 'submit', agree: true, signature: S.sigMode === 'draw' ? S.sig : null, typed: S.sigMode === 'type' ? S.typed : '', docs: docs,
       details: { name: cu.name, phone: cu.phone, email: cu.email, address: cu.address, nationality: cu.nationality, ic: S.idType === 'ic' ? cu.ic : '', passport: S.idType === 'pp' ? (cu.passport || cu.ic) : '', licenceNo: cu.licenceNo, licenceExp: cu.licenceExp, emergency: cu.emergency } })
-      .then(function () { S.busy = false; D.booking.submitted = true; D.booking.resign = null; D.booking.submittedAt = new Date().toISOString(); S.screen = 6; draw(true); })
+      .then(function () { S.busy = false; D.booking.submitted = true; D.booking.resign = null; D.booking.submittedAt = new Date().toISOString(); S.screen = 6; draw(true); autoPdf(); })
       .catch(function (e) { S.busy = false; S.err = e.message; draw(); });
   }
 
@@ -584,11 +584,23 @@
     return '<div class="bk-center">' + brand() + '<div class="bf-tick" style="width:64px;height:64px;border-radius:50%;background:#1E8E46;display:grid;place-items:center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div><h1>Download Complete!</h1><p>Your rental agreement PDF has been downloaded.</p>' +
       '<a class="bf-p" style="text-decoration:none" href="' + S.pdfUrl + '" download="rental-agreement-' + esc(b.code) + '.pdf">Download again</a><a class="bf-s" style="text-decoration:none" href="' + esc(location.pathname.replace(/\/download\/?$/, '') + location.search) + '">View Booking Details</a></div>';
   }
+  function loadJsPdf() {
+    return window.jspdf ? Promise.resolve() : new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = '/m/js/vendor/jspdf-2.5.1.umd.min.js'; sc.onload = res; sc.onerror = function () { rej(new Error('No internet connection.')); }; document.head.appendChild(sc); });
+  }
+  function saveBlob(blob) { S.pdfUrl = URL.createObjectURL(blob); var a = document.createElement('a'); a.href = S.pdfUrl; a.download = 'rental-agreement-' + D.booking.code + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); }
   function buildPdf() {
     S.pdfErr = ''; S.pdfUrl = ''; draw();
-    var go = function () { makePdf().then(function (blob) { S.pdfUrl = URL.createObjectURL(blob); draw(); var a = document.createElement('a'); a.href = S.pdfUrl; a.download = 'rental-agreement-' + D.booking.code + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); }).catch(function (e) { S.pdfErr = (e && e.message) || 'Please try again.'; draw(); }); };
-    if (window.jspdf) return go();
-    var sc = document.createElement('script'); sc.src = '/m/js/vendor/jspdf-2.5.1.umd.min.js'; sc.onload = go; sc.onerror = function () { S.pdfErr = 'No internet connection.'; draw(); }; document.head.appendChild(sc);
+    loadJsPdf().then(makePdf).then(function (blob) { saveBlob(blob); draw(); }).catch(function (e) { S.pdfErr = (e && e.message) || 'Please try again.'; draw(); });
+  }
+  /* right after signing: the signed agreement downloads by itself, as on the original form (the button stays for phones that block it) */
+  function autoPdf() {
+    S.pdfState = 'making'; S.pdfUrl = ''; draw();
+    Promise.all([api({ op: 'get', kind: 'pdf' }), loadJsPdf()]).then(function (r) {
+      var d = r[0]; if (!d.pdf) throw new Error('not ready');
+      D.pdf = d.pdf; if (d.car && d.car.roadTax) D.car.roadTax = d.car.roadTax; if (d.booking) D.booking.submittedAt = d.booking.submittedAt || D.booking.submittedAt;
+      return makePdf();
+    }).then(function (blob) { saveBlob(blob); S.pdfState = 'done'; if (S.screen === 6) draw(); })
+      .catch(function () { S.pdfState = 'err'; if (S.screen === 6) draw(); });
   }
 
   /* =================== drawing and taps =================== */
