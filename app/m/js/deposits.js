@@ -188,7 +188,7 @@ var Deposit = (function () {
         h += '<div class="card dep-done"><div class="dep-done-h">' + I('check', 2.4) + '<div class="grow"><b>' + (r.amt > 0 ? (x.refunds.length > 1 ? 'Returned the rest' : 'Returned to the customer') : 'Closed, nothing returned') + '</b><small>' + esc(dFull(r.at)) + ', ' + hm(r.at) + ' · recorded by ' + esc(who(r.by)) + '</small></div><div class="dep-big money">' + rm(r.amt) + '</div></div>' +
           (r.amt > 0 ? '<div class="kv"><div><div class="k">How</div><div class="v">' + esc(r.method) + (by ? '<small>Refunded by ' + esc(who(by)) + '</small>' : '') + '</div></div><div><div class="k">Reference</div><div class="v">' + esc(r.ref || 'None') + '</div></div></div>' : '') +
           (r.note ? '<p class="small muted dep-note">' + esc(r.note) + '</p>' : '') +
-          (r.slip ? '<div class="thumbs dep-slip"><button type="button" class="thumb" id="depSlip"><img alt="Refund slip" src="' + imgSrc(r.slip) + '"></button><span class="small muted">Refund slip</span></div>' : '') + '</div>';
+          (r.slip ? '<div class="thumbs dep-slip"><button type="button" class="thumb" id="depSlip">' + (isPdf(r.slip) ? '<span class="dep-pdf">PDF</span>' : '<img alt="Refund slip" src="' + imgSrc(r.slip) + '">') + '</button><span class="small muted">Refund slip</span></div>' : '') + '</div>';
       } else {
         h += '<div class="card dep-net' + (x.over ? ' over' : '') + '"><div class="dep-net-row"><span>Amount to return</span><b class="money" id="depNet">' + rm(x.net) + '</b></div>' +
           '<div class="dep-calc small muted">' + rm(x.basis) + ' received' + (x.takenOff ? ' minus ' + rm(x.takenOff) + ' taken off' : '') + (x.earlier.length ? ' minus ' + rm(x.returned) + ' already returned' : '') + '</div>' +
@@ -244,6 +244,7 @@ var Deposit = (function () {
     open(bId, { focus: '.dep-back', afterReturn: true });
   }
   function viewPic(src, title) {
+    if (isPdf(src)) { var u = imgSrc(src); if (/^data:/.test(u)) { try { var b = atob(u.split(',')[1]), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); u = URL.createObjectURL(new Blob([a], { type: 'application/pdf' })); } catch (e) {} } window.open(u, '_blank'); return; }
     sheet(sheetHead(title || 'Photo') + '<div class="dep-pic"><img alt="" src="' + imgSrc(src) + '"></div>', { stack: true });
   }
 
@@ -317,6 +318,21 @@ var Deposit = (function () {
   }
 
   /* record how the deposit went back */
+  function isPdf(x) { return /^data:application\/pdf|\.pdf(\?|$)/i.test(String(x || '')); }
+  /* one "Upload files" button: a photo (the phone offers the camera too), a screenshot or a PDF */
+  function pickSlipFile() {
+    return new Promise(function (resolve, reject) {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.style.cssText = 'position:fixed;left:-999px;top:0;opacity:0'; document.body.appendChild(inp);
+      inp.onchange = function () {
+        var f = (inp.files || [])[0]; inp.remove(); if (!f) { reject('none'); return; }
+        var pdf = /pdf/i.test(f.type) || /\.pdf$/i.test(f.name || '');
+        if (!pdf && !/^image\//.test(f.type)) { say('Only a photo, a screenshot or a PDF can be used as the slip'); reject('type'); return; }
+        if (pdf && f.size > 10 * 1048576) { say('This PDF is bigger than 10 MB'); reject('size'); return; }
+        Media.fromFile(f, { maxPx: 1800, quality: .72 }).then(function (r) { if (pdf && !/^data:application\/pdf/.test(r.dataUrl)) r.dataUrl = r.dataUrl.replace(/^data:[^;,]*/, 'data:application/pdf'); resolve(r); }, function () { say('This file could not be opened'); reject('read'); });
+      };
+      inp.click();
+    });
+  }
   /* does a name read from a slip look like the customer's? (any word of 3+ letters in common) */
   function nameLike(a, b) { var w = String(b || '').toUpperCase().split(/[^A-Z]+/).filter(function (x) { return x.length > 2 && ['BIN', 'BINTI', 'A/L', 'A/P'].indexOf(x) < 0; }); var A = String(a || '').toUpperCase(); return !w.length || w.some(function (x) { return A.indexOf(x) >= 0; }); }
   function refundSheet(b, x, done) {
@@ -340,10 +356,10 @@ var Deposit = (function () {
         /* the slip comes first: it is read, and fills the method, amount, date, time and reference */
         var rd = st.read, toBad = rd && rd.to && !nameLike(rd.to, cu.name);
         h += '<div class="field rf-slipf"><span>Refund slip</span>' + (st.slip ?
-          '<div class="dep-ph"><span class="thumb"><img alt="Slip" src="' + imgSrc(st.slip) + '"></span><div class="grow small">' + (st.busy ? '<span class="dep-reading">Reading the slip…</span>' : rd ? (rd.amount != null || rd.ref ? 'Read from the slip: ' + esc([rd.amount != null ? rm(rd.amount) : '', rd.date ? dFull(rd.date + 'T00:00') : '', rd.time && rd.date ? hm(fromInputs(rd.date, rd.time)) : '', rd.ref ? 'ref ' + rd.ref : '', rd.to ? 'to ' + rd.to : ''].filter(Boolean).join(', ')) + '. Check they are right.' : 'Nothing could be read from this slip. Type the details below.') : '') + '</div><button type="button" class="btn sm ghost" id="rfSlipX" aria-label="Remove the slip">' + I('trash') + '</button></div>' +
+          '<div class="dep-ph"><span class="thumb">' + (isPdf(st.slip) ? '<span class="dep-pdf">PDF</span>' : '<img alt="Slip" src="' + imgSrc(st.slip) + '">') + '</span><div class="grow small">' + (st.busy ? '<span class="dep-reading">Reading the slip…</span>' : rd ? (rd.amount != null || rd.ref ? 'Read from the slip: ' + esc([rd.amount != null ? rm(rd.amount) : '', rd.date ? dFull(rd.date + 'T00:00') : '', rd.time && rd.date ? hm(fromInputs(rd.date, rd.time)) : '', rd.ref ? 'ref ' + rd.ref : '', rd.to ? 'to ' + rd.to : ''].filter(Boolean).join(', ')) + '. Check they are right.' : 'Nothing could be read from this slip. Type the details below.') : '') + '</div><button type="button" class="btn sm ghost" id="rfSlipX" aria-label="Remove the slip">' + I('trash') + '</button></div>' +
             (toBad ? '<small class="err">The slip names ' + esc(rd.to) + ', but the customer is ' + esc(cu.name) + '. Check it went to the right person.</small>' : '') :
-          '<div class="rf-slip-add"><div class="rf-slip-ic">' + I('receipt') + '</div><div class="grow"><b>Start with the slip</b><small>Add the bank transfer slip or a screenshot of it. The amount, date, time and reference are read for you.</small></div></div>' +
-            '<div class="btnrow"><button type="button" class="btn ghost" id="rfSlipT">' + I('camera') + 'Take a photo</button><button type="button" class="btn ghost" id="rfSlipG">' + I('image') + 'Choose a screenshot</button>' + (window.FMS_CONFIG ? '' : '<button type="button" class="btn ghost" id="rfSlipS">' + I('image') + 'Sample slip</button>') + '</div>' +
+          '<div class="rf-slip-add"><div class="rf-slip-ic">' + I('receipt') + '</div><div class="grow"><b>Start with the slip</b><small>Upload the bank transfer slip: a photo, a screenshot or a PDF. The amount, date, time and reference are read for you.</small></div></div>' +
+            '<div class="btnrow"><button type="button" class="btn" id="rfSlipU">' + I('upload') + 'Upload files</button>' + (window.FMS_CONFIG ? '' : '<button type="button" class="btn ghost" id="rfSlipS">' + I('image') + 'Sample slip</button>') + '</div>' +
             '<small class="hint">No slip? Returned in cash or to the card: choose how below.</small>') +
           '<small class="err" id="rfErr_slip"></small></div>';
         h += '<div class="field"><span>How did it go back?</span><div class="seg dep-meth" id="rfMeth">' + REFUND_METHODS.map(function (m) { return '<button type="button" data-m="' + m.v + '" class="' + (st.method === m.v ? 'on' : '') + '">' + I(m.icon) + m.v + '</button>'; }).join('') + '</div>' +
@@ -369,7 +385,7 @@ var Deposit = (function () {
       var amtEl = $('#rf_amt', sh); if (amtEl) amtEl.onchange = function () { grab(); draw(); };
       var take = function (sample) {
         grab();
-        var p = sample === true ? Media.sample('slip', 'Refund slip').then(function (r) { return { dataUrl: 'demo:slip:Refund slip', hash: r.hash }; }) : Media.photo({ maxPx: 1400, quality: .7, capture: sample === 'gallery' ? false : undefined });
+        var p = sample === true ? Media.sample('slip', 'Refund slip').then(function (r) { return { dataUrl: 'demo:slip:Refund slip', hash: r.hash }; }) : pickSlipFile();
         p.then(function (r) {
           var dup = slipUsed(r.hash, '');
           if (dup) { say('This slip was already uploaded: it is on ' + dup + '. The same slip cannot be recorded twice.'); return; }
@@ -386,9 +402,8 @@ var Deposit = (function () {
           });
         }, function () {});
       };
-      if ($('#rfSlipT', sh)) $('#rfSlipT', sh).onclick = function () { take(false); };
+      if ($('#rfSlipU', sh)) $('#rfSlipU', sh).onclick = function () { take(false); };
       if ($('#rfSlipS', sh)) $('#rfSlipS', sh).onclick = function () { take(true); };
-      if ($('#rfSlipG', sh)) $('#rfSlipG', sh).onclick = function () { take('gallery'); };
       if ($('#rfSlipX', sh)) $('#rfSlipX', sh).onclick = function () { grab(); st.slip = null; st.slipHash = null; st.read = null; st.busy = false; draw(); };
       if ($('#rfBy', sh)) $('#rfBy', sh).onclick = function () { grab(); Pickers.staff({ title: 'Who handed the cash back?', selected: [st.by], includeOff: true, onPick: function (p) { if (p) { st.by = p.id; draw(); } } }); };
       $('#rfSave', sh).onclick = function () { grab(); save1(); };

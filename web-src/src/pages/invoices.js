@@ -1142,7 +1142,7 @@ function invUploadSlips() {
   function readSlip(c) {
     if (cards.indexOf(c) < 0) return;
     keepAll(); c.status = 'reading'; redraw();
-    if (/pdf/.test(c.file.type) || typeof SlipRead === 'undefined') { c.status = 'new'; c.readOk = false; redraw(); return; }
+    if (typeof SlipRead === 'undefined') { c.status = 'new'; c.readOk = false; redraw(); return; }
     SlipRead.read(c.file.dataUrl).then(function (r) {
       if (cards.indexOf(c) < 0) return;
       keepAll(); c.status = 'new';
