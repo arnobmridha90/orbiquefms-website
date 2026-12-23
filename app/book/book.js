@@ -398,6 +398,22 @@
       return { data: cv.toDataURL('image/png'), w: cv.width, h: cv.height };
     } catch (e) { return null; }
   }
+  /* a must know rule picture as a PNG tile in the brand colour, as on the booking form (the pictures are drawn still) */
+  function rulePng(svg, bg) {
+    return new Promise(function (res) {
+      if (!svg) return res(null);
+      var im = new Image(), src = svg.replace(/width="100%" height="100%"/, 'width="480" height="480"').replace(/^<svg(?![^>]*xmlns=)/, '<svg xmlns="http://www.w3.org/2000/svg"');
+      im.onload = function () {
+        try {
+          var cv = document.createElement('canvas'); cv.width = cv.height = 480; var cx = cv.getContext('2d');
+          cx.fillStyle = bg; if (cx.roundRect) { cx.beginPath(); cx.roundRect(0, 0, 480, 480, 48); cx.fill(); } else cx.fillRect(0, 0, 480, 480);
+          cx.drawImage(im, 24, 24, 432, 432); res(cv.toDataURL('image/png'));
+        } catch (e) { res(null); }
+      };
+      im.onerror = function () { res(null); };
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+    });
+  }
   function logoOnDark(im) {
     if (!im) return null;
     var k = Math.min(1, 420 / Math.max(im.naturalWidth, im.naturalHeight)), cv = canvasOf(im.naturalWidth * k, im.naturalHeight * k), x = cv.getContext('2d');
@@ -436,7 +452,8 @@
     var cphotos = P.customerPhotos || [], ag = P.agent;
     var urls = [co.logo || co.logoSm, P.companySignature, P.signature].concat(cphotos).concat(ag ? [ag.handover, ag.id, ag.licence, ag.odometer] : []);
     var fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('italic 800 60px Raleway'), document.fonts.load('500 30px Raleway')]).catch(function () {}) : Promise.resolve();
-    return fonts.then(function () { return Promise.all(urls.map(function (u, k) { return k === 0 ? loadEl(u).then(function (r) { return r || (co.logoSm && co.logoSm !== u ? loadEl(co.logoSm) : null); }) : loadEl(u); })); }).then(function (im) {
+    var rules = ruleList(), rulePics = Promise.all(rules.map(function (r) { return rulePng(r.svg, co.dark || co.primary || '#16181D'); }));
+    return fonts.then(function () { return rulePics; }).then(function (rp) { rules.forEach(function (r, k) { r.png = rp[k]; }); }).then(function () { return Promise.all(urls.map(function (u, k) { return k === 0 ? loadEl(u).then(function (r) { return r || (co.logoSm && co.logoSm !== u ? loadEl(co.logoSm) : null); }) : loadEl(u); })); }).then(function (im) {
       var J = window.jspdf.jsPDF, pdf = new J({ unit: 'mm', format: 'a4' }), W = 210, H = 297, M = 7.5, CW = W - 2 * M;
       var hex = function (h, d) { h = String(h || d).replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); var n = parseInt(h, 16); if (isNaN(n)) return hex(d, d); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
       var pri = hex(co.primary, '#0F4C81'), dark = hex(co.dark, '#111111'), INK = [34, 34, 34], MUTE = [102, 102, 102], BODY = [68, 68, 68], RULE = [226, 226, 226];
@@ -509,7 +526,31 @@
       });
       y += 7.8; font(10.5, 'bold', INK); pdf.text('Total payable', M, y); font(15, 'bold', pri); pdf.text(rm(mo.payable), W - M, y + 0.4, { align: 'right' });
 
-      /* ---------- page 2: inspection and handover ---------- */
+      /* ---------- page 2: the must know rules with their pictures, as the customer saw them on the booking form ---------- */
+      pdf.addPage(); header();
+      y = heading('Some must know rules', 38.6);
+      font(8.5, 'normal', MUTE); pdf.text('The Renter saw and agreed to these rules on the booking form before signing.', M, y + 5.2);
+      (function () {
+        var colW = (CW - 6) / 2, rowH = 37.6, top = y + 9, tile = 30;
+        rules.forEach(function (r, k) {
+          var cx0 = M + (k % 2) * (colW + 6), cy0 = top + Math.floor(k / 2) * rowH;
+          if (r.png) pdf.addImage(r.png, 'PNG', cx0, cy0, tile, tile, 'rule' + k, 'FAST');
+          else { pdf.setFillColor(pri[0], pri[1], pri[2]); pdf.roundedRect(cx0, cy0, tile, tile, 3, 3, 'F'); }
+          var tx = cx0 + tile + 4, tw = colW - tile - 4;
+          font(10, 'bold', INK); var tl = lines(r.title, tw); pdf.text(tl, tx, cy0 + 4.6, { lineHeightFactor: 1.2 });
+          /* the text, with the amounts in bold brand colour as on the form */
+          var ty = cy0 + 4.6 + tl.length * 4.4 + 0.6, lx = tx, words = [];
+          String(r.text).split(/(\*\*.+?\*\*)/).forEach(function (part) { var bold = /^\*\*/.test(part); part.replace(/\*\*/g, '').split(/(\s+)/).forEach(function (w) { if (w) words.push({ w: w, b: bold }); }); });
+          words.forEach(function (t) {
+            font(8.5, t.b ? 'bold' : 'normal', t.b ? pri : BODY); var ww = pdf.getTextWidth(t.w);
+            if (/^\s+$/.test(t.w)) { if (lx > tx) lx += ww; return; }
+            if (lx + ww > tx + tw && lx > tx) { lx = tx; ty += 3.9; }
+            pdf.text(t.w, lx, ty); lx += ww;
+          });
+        });
+      })();
+
+      /* ---------- page 3: inspection and handover ---------- */
       pdf.addPage(); header();
       y = heading('Vehicle inspection and handover report', 38.6);
       font(9, 'bold', INK); pdf.text('Customer inspection photos' + (P.customerAt ? '  ' : ''), M, 46.3);
@@ -539,7 +580,7 @@
       pdf.setFillColor(244, 245, 246); pdf.roundedRect(M, ny, CW, nh, 1.5, 1.5, 'F');
       font(8.5, 'bold', INK); pdf.text('Agent notes', M + 4, ny + 5.2); font(8.5, 'normal', BODY); pdf.text(nl, M + 4, ny + 10.4, { lineHeightFactor: 1.3 });
 
-      /* ---------- page 3: terms (two columns, in a box) and both signatures ---------- */
+      /* ---------- page 4: terms (two columns, in a box) and both signatures ---------- */
       var terms = termList(), half = Math.ceil(terms.length / 2), TW = 84, LH = 3.2;
       var colX = [M + 10.5, M + 108], numX = [M + 9.6, M + 107.1];
       var item = function (n) { var t = terms[n]; if (!t) return null; var head = t[0] ? t[0] + '. ' : ''; font(7, 'normal', BODY); return { n: n + 1, head: head, ls: lines(head + t[1], TW - 2) }; };
