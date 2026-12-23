@@ -149,6 +149,7 @@ var I = (function () {
     receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
     share: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7h14v-7"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
     image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 3-3 4 4"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     trash: '<path d="M5 7h14M10 7V4h4v3M6.5 7l1 13h9l1-13"/>',
@@ -1051,7 +1052,7 @@ var Media = {
      slips get made-up readings. Resolves {amount (null when not found), date, time (now when not found), ref, bank, from, found[], confidence} */
   readSlip: function (dataUrl, opts) {
     opts = opts || {};
-    var raster = /^data:image\/(jpe?g|png|webp)/i.test(dataUrl || '') || /^(https?:|blob:)/.test(dataUrl || '');
+    var raster = /^data:(image\/(jpe?g|png|webp)|application\/pdf)/i.test(dataUrl || '') || /^(https?:|blob:)/.test(dataUrl || '');
     if (raster && typeof SlipRead !== 'undefined') {
       var src = String(dataUrl).replace(/(base64,[A-Za-z0-9+\/=]+)[^A-Za-z0-9+\/=].*$/, '$1');
       return SlipRead.read(src, { onProgress: opts.onProgress }).then(function (r) {

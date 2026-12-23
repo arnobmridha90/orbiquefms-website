@@ -190,10 +190,10 @@ function depRecordRefund(z, after) {
   function redraw() { keep(dl.body); dl.refresh(); dl.setFoot(foot()); }
   /* redraw() reads the fields back first, so a new amount goes into its field before that */
   function setAmt() { var a = dl.body.querySelector('[data-key="amount"]'); if (a) a.value = st.amount; }
-  function mount() { var el = dl.body.querySelector('[data-dz]'); if (el) UI.dropzone(el, { accept: 'image/jpeg,image/png,image/webp,.pdf', label: 'Drop the slip here', hint: 'JPG, PNG, WEBP or PDF. Paste with Ctrl+V works too. Big photos are made smaller.', camera: true, onFiles: function (fs) { UI.readImage(fs[0]).then(function (r) { keep(dl.body); st.slip = invFileSlip(r); st.readNote = ''; if (st.method === 'Stripe') st.method = 'Bank transfer'; st.slipUsed = invSlipUsed(st.slip.hash, { refundOf: z.booking }); st.reading = !st.slipUsed; dl.refresh(); dl.setFoot(foot()); if (st.reading) setTimeout(read, 60); }); } }); }
+  function mount() { var el = dl.body.querySelector('[data-dz]'); if (el) UI.dropzone(el, { accept: 'image/jpeg,image/png,image/webp,.pdf', label: 'Upload the slip: drop it here', hint: 'A photo, a screenshot or a PDF (JPG, PNG, WEBP or PDF). All are read. Paste with Ctrl+V works too.', camera: true, onFiles: function (fs) { UI.readImage(fs[0]).then(function (r) { keep(dl.body); st.slip = invFileSlip(r); st.readNote = ''; if (st.method === 'Stripe') st.method = 'Bank transfer'; st.slipUsed = invSlipUsed(st.slip.hash, { refundOf: z.booking }); st.reading = !st.slipUsed; dl.refresh(); dl.setFoot(foot()); if (st.reading) setTimeout(read, 60); }); } }); }
   function read() {
     if (dl.closed) return; keep(dl.body);
-    if (/pdf/.test(st.slip.type) || typeof SlipRead === 'undefined') { st.reading = false; st.readNote = 'Nothing could be read from this slip. Type the details in.'; dl.refresh(); dl.setFoot(foot()); return; }
+    if (typeof SlipRead === 'undefined') { st.reading = false; st.readNote = 'Nothing could be read from this slip. Type the details in.'; dl.refresh(); dl.setFoot(foot()); return; }
     var slip = st.slip;
     SlipRead.read(slip.dataUrl).then(function (r) {
       if (dl.closed || st.slip !== slip) return; keep(dl.body); st.reading = false;

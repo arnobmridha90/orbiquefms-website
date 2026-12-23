@@ -855,8 +855,48 @@ var SlipRead = (function () {
     }
     return r;
   }
+  /* ---------- PDF slips: the text inside the PDF is read directly; a scanned PDF (only a picture) is drawn and read like a photo ---------- */
+  var PDFBASE = (window.FMS_VENDOR || '/m/js/vendor/') + 'pdfjs/', pdfP = null;
+  function pdfLib() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return pdfP || (pdfP = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = PDFBASE + 'pdf.min.js';
+      s.onload = function () { if (!window.pdfjsLib) { pdfP = null; rej(new Error('pdf')); return; } window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFBASE + 'pdf.worker.min.js'; res(window.pdfjsLib); };
+      s.onerror = function () { pdfP = null; rej(new Error('Could not load the PDF reader. Check the internet connection.')); };
+      document.head.appendChild(s);
+    }));
+  }
+  function pdfBytes(src) { var b = atob(String(src).split(',')[1] || ''), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  /* the PDF's words put back into lines, top to bottom, left to right */
+  function pdfLines(items) {
+    var rows = [];
+    items.forEach(function (it) {
+      var t = String(it.str || ''); if (!t.trim()) return;
+      var y = it.transform[5], x = it.transform[4], h = Math.abs(it.transform[3]) || 8, row = null;
+      for (var i = 0; i < rows.length; i++) if (Math.abs(rows[i].y - y) < h * .5) { row = rows[i]; break; }
+      if (!row) { row = { y: y, parts: [] }; rows.push(row); }
+      row.parts.push({ x: x, t: t });
+    });
+    rows.sort(function (a, b) { return b.y - a.y; });
+    return rows.map(function (r) { r.parts.sort(function (a, b) { return a.x - b.x; }); return r.parts.map(function (p) { return p.t; }).join(' '); }).join('\n');
+  }
+  function readPdf(src, o) {
+    return pdfLib().then(function (lib) { return lib.getDocument({ data: pdfBytes(src), isEvalSupported: false }).promise; }).then(function (doc) {
+      return doc.getPage(1).then(function (pg) {
+        return pg.getTextContent().then(function (tc) {
+          var text = pdfLines(tc.items), r = parse(text);
+          if (r.amount != null || r.ref) { r.text = text; r.confidence = 95; r.pdf = 'text'; return r; }
+          var vp = pg.getViewport({ scale: Math.min(3, 1800 / Math.max(1, pg.getViewport({ scale: 1 }).width)) }), cv = document.createElement('canvas');
+          cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+          var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+          return pg.render({ canvasContext: cx, viewport: vp }).promise.then(function () { return read(cv, o); }).then(function (r2) { r2.pdf = 'picture'; return r2; });
+        });
+      });
+    });
+  }
   function read(src, o) {
     o = o || {}; var step = function (p) { if (o.onProgress) o.onProgress(p); };
+    if (/^data:application\/pdf/i.test(src || '')) return readPdf(src, o);
     return Promise.all([IdRead.worker(), IdRead.toCanvas(src)]).then(function (a) {
       var w = a[0], cv = a[1], scale = Math.max(1, Math.min(2.2, 1800 / Math.max(cv.width, 1))), texts = [], conf = 0;
       step(.3);
@@ -867,7 +907,7 @@ var SlipRead = (function () {
         /* not everything: once more in black and white, then take what each found */
         return IdRead.pass(w, IdRead.prep(cv, null, Math.round(cv.width * scale), true), 6).then(function (q) {
           texts.push(q.text); conf = Math.max(conf, q.conf); var r2 = parse(q.text);
-          ['amount', 'date', 'time', 'ref', 'bank', 'from'].forEach(function (k) { if ((r[k] == null || r[k] === '') && r2[k] != null && r2[k] !== '') { r[k] = r2[k]; if (r.found.indexOf(k) < 0 && k !== 'from') r.found.push(k); } });
+          ['amount', 'date', 'time', 'ref', 'bank', 'from', 'to'].forEach(function (k) { if ((r[k] == null || r[k] === '') && r2[k] != null && r2[k] !== '') { r[k] = r2[k]; if (r.found.indexOf(k) < 0 && k !== 'from' && k !== 'to') r.found.push(k); } });
           return r;
         });
       }).then(function (r) { r.text = texts.join('\n'); r.confidence = Math.round(conf); step(1); return r; });
