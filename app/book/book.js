@@ -121,6 +121,8 @@
       ['Cancellation', 'Cancel 72 hours or more before pick-up for a full refund of the rent. Inside 72 hours, one day’s rent is kept. No-shows are not refunded.']
     ];
   }
+  var NATIONALITIES = ['Malaysian', 'Singaporean', 'Indonesian', 'Bruneian', 'Thai', 'Filipino', 'Vietnamese', 'Cambodian', 'Myanmar', 'Lao', 'Bangladeshi', 'Indian', 'Pakistani', 'Sri Lankan', 'Nepali', 'Chinese', 'Hong Konger', 'Taiwanese', 'Japanese', 'Korean', 'Australian', 'New Zealander', 'British', 'Irish', 'French', 'German', 'Dutch', 'Italian', 'Spanish', 'Swedish', 'Norwegian', 'Danish', 'Swiss', 'Russian', 'American', 'Canadian', 'Saudi', 'Emirati', 'Omani', 'Qatari', 'Kuwaiti', 'Egyptian', 'Turkish', 'Iranian', 'Iraqi', 'Yemeni', 'Nigerian', 'South African', 'Other'];
+  var RELATIONS = ['Spouse', 'Father', 'Mother', 'Sibling', 'Child', 'Relative', 'Friend', 'Colleague', 'Other'];
   var ruleText = function (t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); };
 
   /* ---------- photos: shrink on the phone, then send ---------- */
@@ -199,8 +201,8 @@
       return '<div class="bf-scroll"><header class="bf-hd"><div>' + brand() + '<small>Booking ' + esc(b.code) + '</small></div></header>' +
         '<div class="bf-pic">' + (c.image ? '<img class="bg" src="' + esc(c.imageSm || c.image) + '" alt="" aria-hidden="true">' + img(c.imageSm, c.image, c.name) : CAR) + '</div>' + resignNote() +
         '<div style="display:flex;flex-direction:column;gap:6px;padding:20px 20px 0"><div class="bf-step">Step 1 of ' + STEPS + ' · Check your booking</div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h1 class="bf-h1">' + esc(c.name || 'Your car') + '</h1>' + (c.plate ? '<span class="bf-plate">' + esc(c.plate) + '</span>' : '') + '</div>' +
-        '<div class="bf-chips">' + [c.color, c.seats ? c.seats + ' seats' : '', c.gear === 'Auto' ? 'Automatic' : c.gear === 'Manual' ? 'Manual' : '', c.year].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>' +
-        '<div class="bf-dates"><div class="bf-date"><span>Pick-up</span><b>' + dShort(b.start) + '</b><small>' + tm(b.start) + (b.pickup ? ' · ' + esc(b.pickup) : '') + '</small></div><div class="bf-date"><span>Return</span><b>' + dShort(b.end) + '</b><small>' + tm(b.end) + (b.dropoff ? ' · ' + esc(b.dropoff) : '') + '</small></div></div>' +
+        '<div class="bf-chips">' + [c.color, c.seats ? c.seats + ' seats' : '', c.type || (c.gear === 'Auto' ? 'Automatic' : c.gear === 'Manual' ? 'Manual' : ''), c.roadTax && String(c.roadTax).slice(0, 10) >= fmt(new Date().toISOString(), { year: 'numeric', month: '2-digit', day: '2-digit' }).split('/').reverse().join('-') ? 'Road tax valid' : ''].filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>' +
+        '<div class="bf-dates"><div class="bf-date"><span>Pick-up</span><b>' + dShort(b.start) + '</b><small>' + tm(b.start) + '</small>' + (b.pickup ? '<small class="pl">' + esc(b.pickup) + '</small>' : '') + '</div><div class="bf-date"><span>Return</span><b>' + dShort(b.end) + '</b><small>' + tm(b.end) + ' · ' + durationText(mo) + '</small>' + (b.dropoff ? '<small class="pl">' + esc(b.dropoff) + '</small>' : '') + '</div></div>' +
         '<section class="bf-sum">' + moneyRows().map(function (r) { return '<div class="r"><span>' + esc(r[0]) + '</span><b>' + rm(r[1]) + '</b></div>'; }).join('') + (mo.discount ? '<div class="r"><span>Discount</span><b>- ' + rm(mo.discount) + '</b></div>' : '') +
         '<div class="r"><span>Deposit<em>refundable</em></span><b>' + rm(mo.deposit) + '</b></div><hr><div class="tot"><span>Total payable</span><b>' + rm(mo.payable) + '</b></div>' +
         (mo.paid ? '<div class="bk-pay ' + (mo.due ? 'due' : 'paid') + '"><span>Paid ' + rm(mo.paid) + '</span><span>' + (mo.due ? 'Still due ' + rm(mo.due) : 'Paid in full') + '</span></div>' : '') + '</section><div style="height:16px"></div></div>' +
@@ -214,38 +216,40 @@
         '<div class="bf-act nb"><div class="bf-dots" aria-hidden="true"><i class="' + (page === 0 ? 'on' : '') + '"></i><i class="' + (page === 1 ? 'on' : '') + '"></i></div><div style="display:flex;gap:10px"><button type="button" class="bf-s" style="width:auto;height:54px;padding:0 20px;font-weight:800;font-size:15px" data-go="' + (sc - 1) + '">Back</button><button type="button" class="bf-p" style="flex:1" data-go="' + (sc + 1) + '">' + (page === 1 ? 'I understand, continue' : 'Got it, next') + '</button></div></div>';
     }
     if (sc === 3) {
-      var cu = D.customer, em = cu.emergency || {}, foreign = cu.nationality && !/malaysia/i.test(cu.nationality);
-      var fl = function (k, label, val, extra, req) { return '<div class="bf-f"><label for="f_' + k + '">' + label + (req ? ' <em class="bk-req">*</em>' : '') + '</label>' + (extra === 'area' ? '<textarea id="f_' + k + '" data-k="' + k + '" autocomplete="street-address">' + esc(val) + '</textarea>' : '<input id="f_' + k + '" data-k="' + k + '" value="' + esc(val) + '"' + (extra || '') + '>') + '</div>'; };
+      var cu = D.customer, em = cu.emergency || {}, foreign = cu.nationality && !/malaysia/i.test(cu.nationality), fe = S.fieldErr || {};
+      var msg = function (k) { return fe[k] ? '<div class="bf-fe">' + esc(fe[k]) + '</div>' : ''; };
+      var fl = function (k, label, val, extra, ph) { return '<div class="bf-f"><label for="f_' + k + '">' + label + '</label>' + (extra === 'area' ? '<textarea id="f_' + k + '" data-k="' + k + '" autocomplete="street-address" placeholder="' + esc(ph || '') + '"' + (fe[k] ? ' class="bad"' : '') + '>' + esc(val) + '</textarea>' : '<input id="f_' + k + '" data-k="' + k + '" value="' + esc(val) + '" placeholder="' + esc(ph || '') + '"' + (fe[k] ? ' class="bad"' : '') + (extra || '') + '>') + msg(k) + '</div>'; };
+      var sel = function (k, label, val, opts, ph) { return '<div class="bf-f"><label for="f_' + k + '">' + label + '</label><select id="f_' + k + '" data-k="' + k + '"' + (fe[k] ? ' class="bad"' : '') + '>' + (ph ? '<option value="">' + esc(ph) + '</option>' : '') + opts.map(function (o) { return '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>' + msg(k) + '</div>'; };
+      var nat = cu.nationality || 'Malaysian', nats = NATIONALITIES.indexOf(nat) < 0 ? [nat].concat(NATIONALITIES) : NATIONALITIES;
+      var rels = RELATIONS.indexOf(em.relation) < 0 && em.relation ? RELATIONS.concat([em.relation]) : RELATIONS;
       return '<div class="bf-scroll">' + hdBack(2) + intro(3, 'Your details', 'documents', 'Your details', 'Type them exactly as on your IC or passport.') +
-        '<div class="bf-form">' + errBox() + fl('name', 'Full name', cu.name, ' autocomplete="name"', 1) + fl('phone', 'Phone number', cu.phone, ' type="tel" inputmode="tel" autocomplete="tel"', 1) + fl('email', 'Email <em>(optional, for your copy)</em>', cu.email, ' type="email" autocomplete="email"') + fl('address', 'Home address', cu.address, 'area', 1) +
-        '<div class="bf-two"><div class="bf-f"><label for="f_nationality">Nationality</label><input id="f_nationality" data-k="nationality" list="natlist" value="' + esc(cu.nationality || 'Malaysian') + '"><datalist id="natlist"><option>Malaysian</option><option>Singaporean</option><option>Indonesian</option><option>Bangladeshi</option><option>Indian</option><option>Chinese</option><option>British</option></datalist></div>' +
-        fl('idno', foreign ? 'Passport no.' : 'IC / Passport no.', foreign ? (cu.passport || cu.ic) : (cu.ic || cu.passport), '', 1) + '</div>' +
-        '<div class="bf-two">' + fl('licenceNo', 'Driving licence no.', cu.licenceNo, '', 1) + fl('licenceExp', 'Licence expiry', cu.licenceExp, ' type="date"') + '</div>' +
-        '<div class="bf-sub">Emergency contact</div><p class="bf-lead" style="margin:0">Someone we can call if we can’t reach you.</p><div class="bf-two">' + fl('emName', 'Name', em.name, '', 1) + fl('emPhone', 'Phone', em.phone, ' type="tel" inputmode="tel"', 1) + '</div>' +
-        '<div class="bf-f"><label for="f_emRel">Relationship</label><select id="f_emRel" data-k="emRel">' + ['Family', 'Spouse', 'Parent', 'Sibling', 'Friend', 'Colleague', 'Other'].map(function (o) { return '<option' + (o === em.relation ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div></div></div>' +
+        '<div class="bf-form">' + fl('name', 'Full name', cu.name, ' autocomplete="name"', 'As shown on your IC') + fl('phone', 'Phone number', cu.phone, ' type="tel" inputmode="tel" autocomplete="tel"', '+60 12 345 6789') + fl('email', 'Email <em>(optional, for your copy)</em>', cu.email, ' type="email" autocomplete="email"', 'you@example.com') + fl('address', 'Home address', cu.address, 'area', 'House no., street, postcode, city') +
+        sel('nationality', 'Nationality', nat, nats) +
+        fl('idno', 'IC / Passport no.', foreign ? (cu.passport || cu.ic) : (cu.ic || cu.passport), '', foreign ? 'Passport no.' : '900101-14-5678') +
+        '<div class="bf-two">' + fl('licenceNo', 'Licence no.', cu.licenceNo, '') + fl('licenceExp', 'Licence expiry', cu.licenceExp, ' type="date"') + '</div>' +
+        '<div class="bf-sub">Emergency contact</div><p class="bf-lead" style="margin:-8px 0 0">Someone we can call if we can’t reach you.</p>' + fl('emName', 'Name', em.name, '') + '<div class="bf-two">' + fl('emPhone', 'Phone', em.phone, ' type="tel" inputmode="tel"') +
+        sel('emRel', 'Relationship', em.relation || '', rels, 'Pick one') + '</div>' + errBox() + '</div></div>' +
         '<div class="bf-act"><button type="button" class="bf-p" data-a="details">Continue to documents</button></div>';
     }
     if (sc === 4) {
-      var dd = D.docs, ic = S.idType === 'ic', need = docsMissing();
+      var ic = S.idType === 'ic', miss = docsMissing(true);
       return '<div class="bf-scroll">' + hdBack(3) + intro(3, 'Documents', 'agree and sign', 'Photos of your documents', 'Take a photo with your phone or pick one from your gallery. Any size is fine, we shrink it for you.') +
         '<div class="bf-form">' + errBox() + '<div class="bf-segs"><button type="button" class="' + (ic ? 'on' : '') + '" data-id="ic">MyKad (IC)</button><button type="button" class="' + (!ic ? 'on' : '') + '" data-id="pp">Passport</button></div>' +
-        (ic ? shot({ id: 'icFront', title: 'IC front', val: S.docs.icFront, need: !dd.icFront, onFile: dd.icFront }) + shot({ id: 'icBack', title: 'IC back', val: S.docs.icBack, need: !dd.icBack, onFile: dd.icBack })
-          : shot({ id: 'icFront', title: 'Passport photo page', val: S.docs.icFront, need: !dd.icFront, onFile: dd.icFront })) +
-        shot({ id: 'licence', title: 'Driving licence', val: S.docs.licence, need: !dd.licence, onFile: dd.licence, hint: 'Front of the card, no glare' }) +
-        '<div class="bf-lock"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5154" stroke-width="2" style="flex:none;margin-top:1px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Your documents are only seen by ' + esc(D.company.name) + ' staff and are used for this rental agreement.</span></div></div></div>' +
-        '<div class="bf-act"><button type="button" class="bf-p" data-go="5"' + (need ? ' disabled' : '') + '>Continue to agree and sign</button>' + (need ? '<div style="text-align:center;font-size:12px;font-weight:600;color:#4B5154">Add ' + esc(need) + ' to continue</div>' : '') + '</div>';
+        docSlots().map(docSlot).join('') +
+        '<div class="bf-lock"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5154" stroke-width="2" style="flex:none;margin-top:1px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Your documents are only seen by ' + esc(D.company.short || D.company.name) + ' staff and are used for this rental agreement.</span></div></div></div>' +
+        '<div class="bf-act">' + (miss.length ? '<div style="text-align:center;font-size:12px;font-weight:600;color:#4B5154">Add ' + esc(listText(miss)) + ' to continue</div>' : '') + '<button type="button" class="bf-p" data-a="todocs">Continue to agree and sign</button></div>';
     }
     if (sc === 5) {
-      var terms = termList(), shown = S.termsOpen ? terms : terms.slice(0, 5);
-      return '<div class="bf-scroll">' + hdBack(4) + intro(4, '', '', 'Agree and sign', esc(c.name) + ' · ' + dShort(b.start) + ' to ' + dShort(b.end) + '. You already checked the price on the first page.') +
+      var terms = termList(), shown = S.termsOpen ? terms : terms.slice(0, 3);
+      return '<div class="bf-scroll">' + hdBack(4) + intro(4, 'Agree and sign', '', 'Agree and sign', esc(c.name) + ' · ' + dShort(b.start) + ' to ' + dShort(b.end) + '. You already checked the price on the first page.') +
         '<div class="bf-terms"><div class="hd"><span>Rental terms</span><small>' + terms.length + ' terms</small></div><ol>' + shown.map(function (t) { return '<li>' + (t[0] ? '<b>' + esc(t[0]) + '.</b> ' : '') + esc(t[1]) + '</li>'; }).join('') + '</ol>' +
-        (terms.length > 5 ? '<button type="button" class="bf-more" data-a="terms">' + (S.termsOpen ? 'Show fewer' : 'Show all ' + terms.length + ' terms') + '</button>' : '') +
+        (terms.length > 3 ? '<button type="button" class="bf-more" data-a="terms">' + (S.termsOpen ? 'Show fewer' : 'Read all ' + terms.length + ' terms') + '</button>' : '') +
         '<div class="bf-agree' + (S.agreed ? ' on' : '') + '" data-a="agree" role="checkbox" aria-checked="' + S.agreed + '" tabindex="0"><span class="bx">' + (S.agreed ? TICK : '') + '</span><span>I have read and agree to all ' + terms.length + ' rental terms, including the must know rules.</span></div></div>' +
         '<div class="bf-sig"><div class="tp"><b>Your signature</b><div class="bf-segs sm" style="width:130px"><button type="button" class="' + (S.sigMode === 'draw' ? 'on' : '') + '" data-sm="draw">Draw</button><button type="button" class="' + (S.sigMode === 'type' ? 'on' : '') + '" data-sm="type">Type</button></div></div>' +
         (S.sigMode === 'draw' ? '<div class="bf-pad"><canvas id="sigpad" aria-label="Sign here with your finger"></canvas><div class="ln"></div><div class="ft"><span>Sign with your finger</span><u data-a="clear">Clear</u></div></div>'
-          : '<div class="bf-pad"><input class="bk-typed" id="typed" placeholder="Type your full name" value="' + esc(S.typed || D.customer.name) + '" autocomplete="name"></div>') +
+          : '<div class="bf-f" style="margin-bottom:10px"><input id="typed" placeholder="Type your full name" value="' + esc(S.typed) + '" autocomplete="name"></div><div class="bf-pad"><div class="bk-typed" id="typedpv">' + (S.typed.trim() ? esc(S.typed) : '<span>Your signature appears here</span>') + '</div></div>') +
         '</div><div style="padding:12px 20px 0">' + errBox() + '</div><div style="height:16px"></div></div>' +
-        '<div class="bf-act"><button type="button" class="bf-p" data-a="sign"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Sending…' : 'Sign and submit') + '</button><div style="text-align:center;font-size:12px;font-weight:600;color:#4B5154">You’ll get the signed agreement as a PDF.</div></div>';
+        '<div class="bf-act"><button type="button" class="bf-p" data-a="sign"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Submitting…' : 'Sign and submit') + '</button><div style="text-align:center;font-size:12px;font-weight:600;color:#4B5154">You’ll get the signed agreement as a PDF.</div></div>';
     }
     /* done */
     var pdf = location.pathname.replace(/\/+$/, '') + '/download' + location.search;
@@ -253,12 +257,28 @@
       '<div class="bf-next"><h3>What happens next</h3><div class="it"><span class="n">1</span><div><b>Pick-up, ' + dShort(b.start) + ' at ' + tm(b.start) + '</b>Bring your IC or passport and driving licence.</div></div><div class="it"><span class="n">2</span><div><b>Photo check within 15 minutes</b>We’ll send you the inspection link at handover.</div></div><div class="it"><span class="n">3</span><div><b>Return ' + dShort(b.end) + ' at ' + tm(b.end) + '</b>Same fuel level. Your deposit is refunded within ' + D.company.refundHours + ' hours after the car is checked.</div></div></div><div style="height:16px"></div></div>' +
       '<div class="bf-act nb"><a class="bf-p" style="text-decoration:none" href="' + esc(pdf) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download agreement (PDF)</a>' + waBtn('WhatsApp ' + (D.company.short || D.company.name), 'Hi, about booking ' + b.code + ': ') + '</div>';
   }
-  function docsMissing() {
-    var dd = D.docs, has = function (k) { return (S.docs[k] && S.docs[k].ref) || dd[k]; };
-    if (!has('icFront')) return S.idType === 'ic' ? 'the IC front' : 'the passport photo page';
-    if (S.idType === 'ic' && !has('icBack')) return 'the IC back';
-    if (!has('licence')) return 'the driving licence';
-    return '';
+  /* the document slots, as on the original form: MyKad = IC front, IC back, licence, proof of address; passport = photo page, visa or entry stamp, licence, proof of address */
+  function docSlots() {
+    var ic = S.idType === 'ic';
+    return (ic ? [{ id: 'icFront', title: 'IC front', hint: 'The side with your photo', card: true }, { id: 'icBack', title: 'IC back', hint: 'The side with the chip', card: true }]
+      : [{ id: 'icFront', title: 'Passport photo page', hint: 'The page with your photo', card: false }, { id: 'visa', title: 'Visa or entry stamp', hint: 'Your latest entry stamp or visa', card: false }])
+      .concat([{ id: 'licence', title: 'Driving licence', hint: 'The front of your licence', card: true }, { id: 'poa', title: 'Proof of address', hint: 'Optional · a recent utility bill', card: false, optional: true }]);
+  }
+  function hasDoc(k) { return !!((S.docs[k] && S.docs[k].ref) || D.docs[k]); }
+  function docsMissing(all) {
+    var m = docSlots().filter(function (o) { return !o.optional && !hasDoc(o.id); }).map(function (o) { return o.title.replace(/^IC/, 'IC').replace(/^Driving/, 'driving').replace(/^Passport/, 'passport').replace(/^Visa/, 'visa'); });
+    return all ? m : m[0] || '';
+  }
+  function listText(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  function docSlot(o) {
+    var v = S.docs[o.id] || {}, onFile = !v.ref && D.docs[o.id], open = S.slot === o.id && !v.busy, needed = S.docsTried && !o.optional && !hasDoc(o.id);
+    var CHK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>';
+    var IDI = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14 10h4M14 13h3"/></svg>';
+    var head = '<div class="bk-doc-h"><div class="ic">' + (v.busy ? '<div class="bk-spin sm"></div>' : v.preview ? '<img src="' + esc(v.preview) + '" alt="">' : (v.ref || onFile) ? CHK : IDI) + '</div><div class="tx"><b>' + esc(o.title) + '</b>' +
+      (v.busy ? '<small>Preparing…</small>' : v.ref ? '<small class="ok">Uploaded</small>' : onFile ? '<small class="ok">Already on file</small>' : needed ? '<small class="bad">Needed</small>' : '<small>' + esc(o.hint) + '</small>') + '</div>' +
+      (v.busy ? '' : open ? '<button type="button" class="bk-doc-b" data-slot="">Close</button>' : '<button type="button" class="bk-doc-b' + (v.ref || onFile ? ' rep' : '') + '" data-slot="' + o.id + '">' + (v.ref || onFile ? 'Replace' : 'Add') + '</button>') + '</div>';
+    var body = open ? '<div class="bk-doc-o"><div class="fr' + (o.card ? ' card' : '') + '"><span>' + (o.card ? 'Fit the card inside the frame, no glare' : 'Whole page in view, no glare') + '</span></div><div class="bt"><button type="button" class="bf-p" data-shot="' + o.id + '" data-cam="1">' + CAM + 'Take photo</button><button type="button" class="bf-s" data-shot="' + o.id + '">Gallery</button></div></div>' : '';
+    return '<div class="bk-doc' + (v.ref || onFile ? ' done' : needed ? ' need' : '') + (open ? ' open' : '') + '">' + head + body + '</div>';
   }
   function readDetails() {
     var v = {}; Array.prototype.forEach.call(app.querySelectorAll('[data-k]'), function (el) { v[el.dataset.k] = el.value.trim(); });
@@ -267,10 +287,11 @@
     if (foreign) { cu.passport = v.idno; } else { cu.ic = v.idno; }
     cu.emergency = { name: v.emName, phone: v.emPhone, relation: v.emRel };
     if (foreign) S.idType = 'pp';
-    var miss = ['name', 'phone', 'address', 'idno', 'licenceNo', 'emName', 'emPhone'].filter(function (k) { return !v[k]; });
-    Array.prototype.forEach.call(app.querySelectorAll('[data-k]'), function (el) { el.classList.toggle('bad', miss.indexOf(el.dataset.k) >= 0); });
-    if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return 'That email address does not look right.';
-    return miss.length ? 'Please fill in the boxes marked in red.' : '';
+    var need = { name: 'Enter your full name', phone: 'Enter a phone number we can reach', address: 'Enter your home address', nationality: 'Pick your nationality', idno: 'Enter your IC or passport number', licenceNo: 'Enter your licence number', licenceExp: 'Pick the expiry date', emName: 'Enter a name', emPhone: 'Enter a phone number', emRel: 'Pick one' }, fe = {};
+    Object.keys(need).forEach(function (k) { if (!v[k]) fe[k] = need[k]; });
+    if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) fe.email = 'Check the email address';
+    S.fieldErr = fe;
+    return Object.keys(fe).length ? 'Some details are missing. They’re marked in red above.' : '';
   }
   function bindPad() {
     var cv = document.getElementById('sigpad'); if (!cv) return;
@@ -284,8 +305,8 @@
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   }
   function submitForm() {
-    if (!S.agreed) { S.err = 'Tick “I have read and agree” first.'; return draw(); }
-    if (S.sigMode === 'draw' && !S.sig) { S.err = 'Sign in the box first, with your finger.'; return draw(); }
+    if (!S.agreed) { S.err = 'Tick the box to agree to the rental terms.'; return draw(); }
+    if (S.sigMode === 'draw' && !S.sig) { S.err = 'Sign in the box with your finger.'; return draw(); }
     if (S.sigMode === 'type' && !(S.typed || '').trim()) { S.err = 'Type your full name to sign.'; return draw(); }
     var cu = D.customer, docs = {};
     Object.keys(S.docs).forEach(function (k) { if (S.docs[k] && S.docs[k].ref) docs[k] = S.docs[k].ref; });
@@ -557,15 +578,15 @@
   function pdfScreen() {
     var b = D.booking;
     if (b.resign) return '<div class="bk-center">' + brand() + '<h1>Please sign again</h1><p>Booking ' + esc(b.code) + ' was changed after you signed. Check the new details and sign again, then you can download the new agreement.</p><a class="bf-p" style="text-decoration:none" href="' + esc(location.pathname.replace(/\/download\/?$/, '') + location.search) + '">Open the booking form</a></div>';
-    if (!b.submitted) return '<div class="bk-center">' + brand() + '<h1>Not signed yet</h1><p>The agreement for booking ' + esc(b.code) + ' can be downloaded once the booking form is signed.</p><a class="bf-p" style="text-decoration:none" href="' + esc(location.pathname.replace(/\/download\/?$/, '') + location.search) + '">Open the booking form</a></div>';
+    if (!b.submitted) return '<div class="bk-center">' + brand() + '<h1>Form Not Submitted</h1><p>This booking form has not been submitted yet. PDF download is only available after the form is completed.</p><a class="bf-p" style="text-decoration:none" href="' + esc(location.pathname.replace(/\/download\/?$/, '') + location.search) + '">Complete Booking Form</a></div>';
     if (S.pdfErr) return '<div class="bk-center">' + brand() + '<h1>Could not make the PDF</h1><div class="bk-err">' + esc(S.pdfErr) + '</div><button type="button" class="bf-p" data-a="pdfagain">Try again</button></div>';
-    if (!S.pdfUrl) return '<div class="bk-center">' + brand() + '<div class="bk-spin"></div><p>Preparing your agreement…</p></div>';
-    return '<div class="bk-center">' + brand() + '<div class="bf-tick" style="width:64px;height:64px;border-radius:50%;background:#1E8E46;display:grid;place-items:center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div><h1>Rental agreement ' + esc(b.code) + '</h1><p>Signed ' + esc(dt(b.submittedAt)) + '.</p>' +
-      '<a class="bf-p" style="text-decoration:none" href="' + S.pdfUrl + '" download="rental-agreement-' + esc(b.code) + '.pdf">Download PDF</a><a class="bf-s" style="text-decoration:none" href="' + S.pdfUrl + '" target="_blank" rel="noopener">Open it</a></div>';
+    if (!S.pdfUrl) return '<div class="bk-center">' + brand() + '<div class="bk-spin"></div><h1>Car rental agreement</h1><p>Preparing your PDF…</p></div>';
+    return '<div class="bk-center">' + brand() + '<div class="bf-tick" style="width:64px;height:64px;border-radius:50%;background:#1E8E46;display:grid;place-items:center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div><h1>Download Complete!</h1><p>Your rental agreement PDF has been downloaded.</p>' +
+      '<a class="bf-p" style="text-decoration:none" href="' + S.pdfUrl + '" download="rental-agreement-' + esc(b.code) + '.pdf">Download again</a><a class="bf-s" style="text-decoration:none" href="' + esc(location.pathname.replace(/\/download\/?$/, '') + location.search) + '">View Booking Details</a></div>';
   }
   function buildPdf() {
     S.pdfErr = ''; S.pdfUrl = ''; draw();
-    var go = function () { makePdf().then(function (blob) { S.pdfUrl = URL.createObjectURL(blob); draw(); }).catch(function (e) { S.pdfErr = (e && e.message) || 'Please try again.'; draw(); }); };
+    var go = function () { makePdf().then(function (blob) { S.pdfUrl = URL.createObjectURL(blob); draw(); var a = document.createElement('a'); a.href = S.pdfUrl; a.download = 'rental-agreement-' + D.booking.code + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); }).catch(function (e) { S.pdfErr = (e && e.message) || 'Please try again.'; draw(); }); };
     if (window.jspdf) return go();
     var sc = document.createElement('script'); sc.src = '/m/js/vendor/jspdf-2.5.1.umd.min.js'; sc.onload = go; sc.onerror = function () { S.pdfErr = 'No internet connection.'; draw(); }; document.head.appendChild(sc);
   }
@@ -575,28 +596,30 @@
     var h = KIND === 'form' ? formScreen() : KIND === 'customer' ? customerScreen() : KIND === 'agent' ? agentScreen() : pdfScreen();
     app.innerHTML = '<div class="bf">' + h + '<div class="bk-foot">' + esc(D.company.name) + ' · powered by Orbique FMS</div></div>';
     if (KIND === 'form' && S.screen === 5 && S.sigMode === 'draw') bindPad();
-    var ty = document.getElementById('typed'); if (ty) ty.oninput = function () { S.typed = ty.value; };
+    var ty = document.getElementById('typed'); if (ty) ty.oninput = function () { S.typed = ty.value; var pv = document.getElementById('typedpv'); if (pv) pv.innerHTML = ty.value.trim() ? esc(ty.value) : '<span>Your signature appears here</span>'; };
     var km = document.getElementById('km'); if (km) km.oninput = function () { S.km = km.value.replace(/[^\d]/g, ''); };
     var an = document.getElementById('anote'); if (an) an.oninput = function () { S.note = an.value; };
     Array.prototype.forEach.call(app.querySelectorAll('[data-note]'), function (el) { el.oninput = function () { var s = S.shots.filter(function (x) { return x.id === el.dataset.note; })[0]; if (s) s.note = el.value; }; });
     if (top) window.scrollTo(0, 0);
-    var e = app.querySelector('.bk-err'); if (e && !top) e.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    var e = app.querySelector('.bf-f .bad') || app.querySelector('.bk-err'); if (e && !top) e.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
   app.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-go],[data-a],[data-id],[data-sm],[data-shot],[data-rm]'); if (!t) return;
-    if (t.dataset.go != null) { S.err = ''; if (S.screen === 3) readDetails(); S.screen = +t.dataset.go; return draw(true); }
-    if (t.dataset.id) { S.idType = t.dataset.id; S.err = ''; return draw(); }
-    if (t.dataset.sm) { S.sigMode = t.dataset.sm; S.err = ''; return draw(); }
+    var t = ev.target.closest('[data-go],[data-a],[data-id],[data-sm],[data-shot],[data-rm],[data-slot]'); if (!t) return;
+    if (t.dataset.slot != null) { S.slot = t.dataset.slot || null; S.err = ''; return draw(); }
+    if (t.dataset.go != null) { S.err = ''; if (S.screen === 3) { readDetails(); S.fieldErr = null; } S.screen = +t.dataset.go; return draw(true); }
+    if (t.dataset.id) { S.idType = t.dataset.id; S.slot = null; S.err = ''; return draw(); }
+    if (t.dataset.sm) { S.sigMode = t.dataset.sm; if (S.sigMode === 'type' && !S.typed) S.typed = D.customer.name || ''; S.err = ''; return draw(); }
     if (t.dataset.rm) { S.shots = S.shots.filter(function (s) { return s.id !== t.dataset.rm; }); return draw(); }
     if (t.dataset.shot) {
       var id = t.dataset.shot, set = function (v) {
         if (KIND === 'form') S.docs[id] = v; else if (KIND === 'agent') S.aShots[id] = v;
         else { var s = S.shots.filter(function (x) { return x.id === id; })[0]; if (s) s.val = v; }
       }, old = KIND === 'form' ? S.docs[id] : KIND === 'agent' ? S.aShots[id] : (S.shots.filter(function (x) { return x.id === id; })[0] || {}).val;
-      return pickPhoto(KIND === 'form' ? id : KIND === 'agent' ? 'agent-' + id : 'car-' + id, function (err, v) { if (err) { set(old); S.err = err.message; } else { set(v); if (!v.busy) S.err = ''; } draw(); }, { pdf: KIND === 'form', camera: KIND !== 'form' });
+      return pickPhoto(KIND === 'form' ? id : KIND === 'agent' ? 'agent-' + id : 'car-' + id, function (err, v) { if (err) { set(old); S.err = /too big|too large|413/i.test(err.message) ? 'That PDF is too large. Take a photo of the document instead.' : err.message; } else { set(v); if (!v.busy) { S.err = ''; if (S.slot === id) S.slot = null; } } draw(); }, { pdf: KIND === 'form' && !t.dataset.cam, camera: KIND !== 'form' || !!t.dataset.cam });
     }
     var a = t.dataset.a;
     if (a === 'details') { var er = readDetails(); S.err = er; if (!er) S.screen = 4; return draw(!er); }
+    if (a === 'todocs') { S.docsTried = true; if (docsMissing()) return draw(); S.screen = 5; return draw(true); }
     if (a === 'terms') { S.termsOpen = !S.termsOpen; return draw(); }
     if (a === 'agree') { S.agreed = !S.agreed; S.err = ''; return draw(); }
     if (a === 'clear') { S.sig = null; return draw(); }
@@ -624,12 +647,12 @@
   if (!KIND || !KEY) { center('<h1>Link not complete</h1><p>Please open the full link the company sent you.</p>'); return; }
   if (!SLUG) { center('<h1>Link not complete</h1><p>This link is missing the company. Please open the full link the company sent you.</p>'); return; }
   if (!CFG.url) { center('<h1>Something went wrong</h1><p>Please try again in a minute.</p>'); return; }
-  center('<div class="bk-spin"></div><p>Opening…</p>');
+  center('<div class="bk-spin"></div><p>' + (KIND === 'form' ? 'Loading your booking…' : 'Opening…') + '</p>');
   api({ op: 'get' }).then(function (d) {
     D = d; if (d.company && d.company.tz) { try { new Intl.DateTimeFormat('en-GB', { timeZone: d.company.tz }); TZ = d.company.tz; } catch (e) { } } colours();   /* times in the company's own time zone */
     if (KIND === 'form' && D.customer.nationality && !/malaysia/i.test(D.customer.nationality)) S.idType = 'pp';
     if (KIND === 'agent' && navigator.geolocation) navigator.geolocation.getCurrentPosition(function (p) { S.gps = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }; if (!S.busy) draw(); }, function () {}, { enableHighAccuracy: true, timeout: 15000 });
     draw();
     if (KIND === 'pdf' && D.booking.submitted) buildPdf();
-  }).catch(function (e) { center('<h1>We could not open this page</h1><p>' + esc(e.message) + '</p>'); });
+  }).catch(function (e) { center(KIND === 'form' && !/internet/i.test(e.message) ? '<h1>We couldn’t open this booking</h1><p>Check the link you were sent, or message us and we’ll help.</p>' : '<h1>We could not open this page</h1><p>' + esc(e.message) + '</p>'); });
 })();
