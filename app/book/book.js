@@ -541,37 +541,63 @@
       });
       y += 7.8; font(10.5, 'bold', INK); pdf.text('Total payable', M, y); font(15, 'bold', pri); pdf.text(rm(mo.payable), W - M, y + 0.4, { align: 'right' });
 
-      /* the must know rules with their pictures, under the total: 4 columns x 3 rows (a new page only if page 1 is too full) */
+      /* the must know rules with their pictures, under the total: 4 columns x 3 rows (a new page only if page 1 is too full).
+         Layout guides: each title starts level with its picture's top; in a row every rule's text starts on the same line;
+         text is justified (last line left) and ends no lower than the picture's bottom edge. */
       (function () {
         var gap = 3.5, colW = (CW - 3 * gap) / 4, top = y + 9, bottom = 276;
         if (bottom - top < 66) { pdf.addPage(); header(); top = 38.6; }
         top = heading('Some must know rules', top) + 3;
         var rowH = Math.min(30, (bottom - top) / 3), tile = Math.min(20, rowH - 3.5);
-        var tx0 = tile + 2.2, tw = colW - tx0;
-        /* the text with the amounts in bold brand colour, shrunk until it fits its cell */
-        var layout = function (r, fs) {
-          var out = [], ty = 0, lx = 0, words = [];
-          font(fs + 1, 'bold', INK); var tl = lines(r.title, tw); ty = tl.length * (fs + 1) * 0.42 + 0.6;
-          String(r.short || r.text).split(/(\*\*.+?\*\*)/).forEach(function (part) { var bold = /^\*\*/.test(part); part.replace(/\*\*/g, '').split(/(\s+)/).forEach(function (w) { if (w) words.push({ w: w, b: bold }); }); });
-          words.forEach(function (t) {
-            font(fs, t.b ? 'bold' : 'normal', BODY); var ww = pdf.getTextWidth(t.w);
-            if (/^\s+$/.test(t.w)) { if (lx > 0) lx += ww; return; }
-            if (lx + ww > tw && lx > 0 && !/^[.,;:!?)]/.test(t.w)) { lx = 0; ty += fs * 0.41; }
-            out.push({ w: t.w, b: t.b, x: lx, y: ty }); lx += ww;
+        var tx0 = tile + 2.4, tw = colW - tx0, PT = 0.3528;
+        var tLH = function (fs) { return (fs + 1) * PT * 1.18; }, bLH = function (fs) { return fs * PT * 1.22; };
+        /* words of a rule, the amounts in bold, broken into lines of the column width */
+        var bodyLines = function (r, fs) {
+          var words = [], out = [], cur = [], w = 0;
+          String(r.short || r.text).split(/(\*\*.+?\*\*)/).forEach(function (part) {
+            var bold = /^\*\*/.test(part); part.replace(/\*\*/g, '').split(/\s+/).forEach(function (t) { if (t) words.push({ w: t, b: bold }); });
           });
-          return { tl: tl, words: out, h: ty + 0.8 };
+          font(fs, 'normal', BODY); var sp = pdf.getTextWidth(' ');
+          words.forEach(function (t) {
+            font(fs, t.b ? 'bold' : 'normal', BODY); t.ww = pdf.getTextWidth(t.w);
+            var glue = cur.length && /^[.,;:!?)]/.test(t.w);   /* punctuation stays with the word before it */
+            if (cur.length && !glue && w + sp + t.ww > tw) { out.push(cur); cur = []; w = 0; }
+            if (glue) { var pv = cur[cur.length - 1]; pv.tail = (pv.tail || []).concat([t]); w += t.ww; }
+            else { w += (cur.length ? sp : 0) + t.ww; cur.push(t); }
+          });
+          if (cur.length) out.push(cur);
+          return { lines: out, sp: sp };
         };
-        /* one text size for all 12, the largest at which every rule ends level with its picture's bottom edge */
-        var fits = function (f) { return rules.every(function (r) { return layout(r, f).h + (f + 1) * 0.36 <= tile; }); }, FS = 9;
-        while (FS > 5 && !fits(FS)) FS -= 0.1;
-        rules.forEach(function (r, k) {
-          var cx0 = M + (k % 4) * (colW + gap), cy0 = top + Math.floor(k / 4) * rowH;
-          if (r.png) pdf.addImage(r.png, 'PNG', cx0, cy0, tile, tile, 'rule' + k, 'FAST');
-          else { pdf.setFillColor(dark[0], dark[1], dark[2]); pdf.roundedRect(cx0, cy0, tile, tile, 2, 2, 'F'); }
-          var fs = FS, L = layout(r, fs);
-          var tx = cx0 + tx0, base = cy0 + (fs + 1) * 0.36;
-          font(fs + 1, 'bold', INK); pdf.text(L.tl, tx, base, { lineHeightFactor: 1.2 });
-          L.words.forEach(function (t) { font(fs, t.b ? 'bold' : 'normal', t.b ? pri : BODY); pdf.text(t.w, tx + t.x, base + t.y); });
+        var titleLines = function (r, fs) { font(fs + 1, 'bold', INK); return lines(r.title, tw); };
+        /* height a row needs: the tallest title in the row, then each rule's text */
+        var rowNeed = function (row, fs) {
+          var tmax = Math.max.apply(null, row.map(function (r) { return titleLines(r, fs).length; }));
+          var bmax = Math.max.apply(null, row.map(function (r) { return bodyLines(r, fs).lines.length; }));
+          return (fs + 1) * PT * 0.8 + (tmax - 1) * tLH(fs) + 1.4 + bmax * bLH(fs);
+        };
+        var rows = [rules.slice(0, 4), rules.slice(4, 8), rules.slice(8, 12)];
+        /* one text size for all 12: the largest at which every row fits within the picture's height */
+        var FS = 9.5; while (FS > 5 && rows.some(function (row) { return rowNeed(row, FS) > tile; })) FS -= 0.1;
+        rows.forEach(function (row, ri) {
+          var cy0 = top + ri * rowH, tmax = Math.max.apply(null, row.map(function (r) { return titleLines(r, FS).length; }));
+          var tBase = cy0 + (FS + 1) * PT * 0.8, bTop = tBase + (tmax - 1) * tLH(FS) + 1.4;   /* the row's guides */
+          row.forEach(function (r, ci) {
+            var k = ri * 4 + ci, cx0 = M + ci * (colW + gap), tx = cx0 + tx0;
+            if (r.png) pdf.addImage(r.png, 'PNG', cx0, cy0, tile, tile, 'rule' + k, 'FAST');
+            else { pdf.setFillColor(dark[0], dark[1], dark[2]); pdf.roundedRect(cx0, cy0, tile, tile, 2, 2, 'F'); }
+            font(FS + 1, 'bold', INK); pdf.text(titleLines(r, FS), tx, tBase, { lineHeightFactor: 1.18 });
+            var B = bodyLines(r, FS);
+            B.lines.forEach(function (ln, li) {
+              var by = bTop + (li + 1) * bLH(FS) - FS * PT * 0.22;
+              var widths = ln.map(function (t) { return t.ww + (t.tail || []).reduce(function (a, x) { return a + x.ww; }, 0); });
+              var used = widths.reduce(function (a, x) { return a + x; }, 0), last = li === B.lines.length - 1;
+              var space = !last && ln.length > 1 ? (tw - used) / (ln.length - 1) : B.sp, x = tx;
+              ln.forEach(function (t, wi) {
+                [t].concat(t.tail || []).forEach(function (p) { font(FS, p.b ? 'bold' : 'normal', p.b ? pri : BODY); pdf.text(p.w, x, by); x += p.ww; });
+                x += wi < ln.length - 1 ? space : 0;
+              });
+            });
+          });
         });
       })();
 
